@@ -89,7 +89,7 @@ environment.
 ### Harvestable resource map
 
 A 3D map of the Stanton, Pyro and Nyx systems showing **what can be harvested where**: every
-planet, moon, asteroid belt, Lagrange point, mining base and station, with its resources. Planets
+planet, moon, asteroid belt, Lagrange point, mining base, station and city, with its resources. Planets
 and moons show their real surface colours and stations their in-game shapes, both built from the
 game's files. It opens in Star-Panel's own map window.
 
@@ -99,7 +99,9 @@ game's files. It opens in Star-Panel's own map window.
   mining**, **hand mining**, **plants and surface items**, and **salvage**. Each comes with its
   share of the rocks or deposits there.
 - Nyx I's ship-mining shares (marked ≈) are estimates worked out from the planet's own maps.
-- **Find a resource** searches every system at once and shows where it can be found.
+- **Find a resource or service** searches every system at once: ores and plants, or station services
+  such as a refinery, a hospital or vehicle rental.
+- Clicking a station or city lists its **services**: landing, repairs, medical, trade and shops.
 - Clicking a refinery station shows its bonuses for each ore, from the same data as the
   Refinery calculator.
 - The **Map** button on the window's Resources card opens the map at your current location.
@@ -140,7 +142,7 @@ Every crafting blueprint you've been rewarded, kept for good. The **Blueprints**
 - **Receivable only** (the default) limits the lists to blueprints the game actually rewards.
 - **Export / import** your list as JSON, to move it to another PC or keep a backup.
 
-The catalog (about 1,700 blueprints, 857 receivable) is generated from the game's data files, so
+The catalog (1,717 blueprints, 857 of them from missions) is generated from the game's data files, so
 new blueprints are known as soon as the data is regenerated for a patch.
 
 #### Which missions give a blueprint
