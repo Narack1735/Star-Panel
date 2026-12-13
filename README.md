@@ -62,6 +62,9 @@ environment.
 - **Turret view**: in a turret the centre of the window switches to your guns: how many are ready,
   each weapon's state, decoys and noise, light amplification, the threat level and the ship's
   shields, hull and warning lights. The picture is the same turret on every ship.
+- **Ground vehicles and ATLS suits**: the game only tells Star-Panel which seat you're in, so the
+  window shows the vehicle's picture and name, your vitals and surroundings, and what you can mine
+  with it (ROC: ground vehicle mining, ATLS GEO: hand mining).
 - **Quantum**: destination, ETA, spool, master mode, plus a trip log (distance, flights, jumps).
 - **Resources here**: what the harvestable map lists where you are (ship mining, hand mining,
   salvage), with the best refinery for each ore. **Map** opens the map at that place in its own
@@ -75,6 +78,8 @@ environment.
 
 ![The session summary](docs/images/session-summary.png)
 - **Auto size**: the window fits its height to the panels.
+
+![In a Greycat ROC](docs/images/ground-vehicle.png)
 
 <img src="docs/images/turret-view.png" alt="The turret view during a missile warning" width="420">
 
@@ -324,6 +329,10 @@ How it behaves:
 
 - It switches only when your situation changes and has held for a second. A page you pick by
   hand stays until your situation changes again.
+- With **several decks**, each one goes down the rules on its own and takes the first match whose
+  page it has. Their pages can have different names: add a rule for each deck's page. A page you
+  pick by hand holds only that deck, and a deck you plug in later joins in by itself.
+- A deck without the page you chose for *no telemetry* goes to its Default page.
 - Use Star-Panel's **Profile switch** key rather than other plugins' profile keys, because
   OpenDeck lets only one plugin switch pages at a time.
 - **In combat** turns on with RADR / MISL / HIT warnings, shields or hull dropping, or your own
@@ -413,7 +422,8 @@ it must also be under GPL-3.0 with its source available. It comes with no warran
 The licence covers Star-Panel's own code and files. These keep their own terms:
 
 - Star Citizen names, game data and trademarks belong to Cloud Imperium Games. So do the planet
-  textures and station models on the map and the turret picture, which are made from game files.
+  textures and station models on the map and the turret and ATLS pictures, which are made from
+  game files.
 - Ship pictures by Star-Destroyer (scorg.tools) are used with permission and aren't covered by
   the GPL.
 - The "Alba" voice is CC BY 4.0 (see [Credits](#credits)).
