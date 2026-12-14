@@ -194,7 +194,7 @@ Drawn status keys and ship-function keys for [OpenDeck](https://github.com/neken
 (Stream Deck and compatible decks). Function keys press **your own game bindings** and light up
 with the ship's real state: gear, VTOL, lights, doors, locks, master mode and more.
 
-![Function keys in the four deck styles](docs/images/deck-keys-buttons.png)
+![Function keys in the five deck styles](docs/images/deck-keys-buttons.png)
 
 Eight grouped actions cover everything:
 
@@ -209,17 +209,25 @@ Eight grouped actions cover everything:
 | **Auto profile** | Switches pages for what you're doing (see below) |
 | **Profile switch** | Jumps to one of your pages |
 
-Four **deck styles** (Industrial, Cockpit steel, Glass HUD, Retro CRT) apply to all keys at once
-from the **Deck** pill. Any single key can keep its own style.
+Five **deck styles** (Industrial, Cockpit steel, Glass HUD, Retro CRT, Modern) apply to all keys at
+once from the **Deck** pill. Any single key can keep its own style. All five show the same real
+hardware, each in its own light: amber in a hazard frame, full colour in bolted steel, holograms on
+glass, green phosphor, or a plain dark face. Ship functions are fighter-jet parts, ground vehicles
+tank and anti-air kit, and on-foot keys infantry kit.
 
-![Status keys in the four deck styles](docs/images/deck-keys-info.png)
+Levels are gauges (needles on Modern, rings on Glass HUD and Retro CRT, bars on Industrial and
+Cockpit steel) and warnings are lit tiles. A key's name is green when its function is on,
+yellow while something moves or needs attention, and red when it's off or critical. Keys that only
+send a press have a plain name, and a dimmed key means the game isn't reporting it.
 
-![Character and environment keys](docs/images/deck-keys-vitals.png)
+![The Modern deck style](docs/images/deck-style-modern.png)
+
+![Status keys in the five deck styles](docs/images/deck-keys-info.png)
 
 Targeting, weapons, missile and bomb keys (cycle hostiles, nearest hostile, reticle lock, pinned
 targets, PIP modes, convergence, EMP and QED presets, missile and guns modes, bomb aim and range):
 
-![Targeting, weapons and missile keys in the four styles](docs/images/deck-keys-combat.png)
+![Targeting, weapons and missile keys in the five styles](docs/images/deck-keys-combat.png)
 
 PIP and gunnery toggles light up from the game's live state. Food, water, hydrogen and quantum
 keys **blink** at 15 % or less, like the window.
@@ -232,17 +240,21 @@ game's Controls. New bindings are picked up by themselves.
 Two dial actions for decks with dials:
 
 - **Ship dial**: each click taps your own game key once (power distribution, mining laser power,
-  beam spacing, salvage modifiers, zoom, convergence, decoy burst, armed missiles, targets, turret,
-  limiter, zeroing…), and pressing the dial sends a second key. Fast spins are capped, so the game
-  never keeps turning after you stop.
-- **Readout dial**: live values on the touch strip, sending nothing to the game: fuel, flight,
-  defence (shields as a ring of faces, decoys, noise), vitals and needs, and **travel**, which
-  follows what you're doing: quantum travel (ETA, destination, spool), landing assist (radar
+  beam spacing, salvage modifiers, speed limiter, acceleration limit, weapon group, missile type,
+  decoy burst, armed missiles, hostiles, friendlies, sub-targets, ship screens, turret, walking
+  speed, zeroing…), and pressing the dial sends a second key. Where the game uses the mouse wheel, a
+  click sends one wheel step. Fast spins are capped, so the game never keeps turning after you stop.
+  The game ships "previous target" without a key: until you bind one, a left turn steps through
+  attackers (or the next sub-target), and the strip says so.
+- **Readout dial**: live values on the touch strip, sending nothing to the game: fuel with the time
+  left, flight and G-force, defence (shields as a ring of faces, decoys, noise), hull and guns, all
+  ten warning lights, vitals, health and needs, your surroundings, place and law, contract, wallet,
+  connection, and **travel**, which follows what you're doing: quantum travel (ETA, destination, spool), landing assist (radar
   altitude, sink rate against a safe rate, gear) when you're low, speed otherwise.
 
-The strip is drawn in the deck style, blinks red at low levels or when you sink too fast, and
+The strip is drawn in the lettering and colours of the deck style, blinks red at low levels or when you sink too fast, and
 shows **TAKING HITS**, **MISSILE** or **LOCKED ON** over the dials they concern. Values the game
-doesn't report (power pips, laser power) are never guessed: the strip shows the function and your
+doesn't report (power pips, laser power, the speed limit) are never guessed: the strip shows the function and your
 last step.
 
 ![Touch strip presets](docs/images/strip-presets.png)
@@ -350,6 +362,16 @@ How it behaves:
 - Key presses go to the focused window, like a real keyboard: keep the game focused.
 - Your rebinds are read from the game's `actionmaps.xml` automatically. Defaults are built in.
 - After a game patch the window says so, and names can be rebuilt with **Rebuild names**.
+- **Updates:** the version button in the window's top bar lights up when something newer is out. To
+  know, Star-Panel reads one small file from this GitHub project at start, at most every 6 hours.
+  Nothing about you is sent, and nothing is installed without your click.
+  - **Update** (a new Star-Panel): shows what's new, with a link to the download page.
+  - **Data update** (a game patch, same Star-Panel): one click fetches the new blueprints,
+    missions, names, resources and map, about 5 MB. The file is signed, and only used if the
+    signature is right and everything in it loads. It's used after a restart of Star-Panel
+    (and of OpenDeck, for the deck keys). **Go back to the previous data** undoes it.
+  - **Update plugin**: appears if the OpenDeck plugin is older than the window. Close OpenDeck,
+    click it, and start OpenDeck again. Placed keys and their settings stay as they are.
 
 **Linux**
 
@@ -388,6 +410,9 @@ cargo test --release
 | `tools/package_linux.sh` | Build `dist/star-panel-linux-x86_64.tar.gz` in the Ubuntu 24.04 builder (needs podman) |
 | `tools/build_linux_compat.sh` | Build the Linux binaries in the Ubuntu 24.04 builder (`target/compat/`) |
 | `tools/package_windows.sh` | Cross-compile `dist/star-panel-windows.zip` (needs `rustup target add x86_64-pc-windows-gnu` and mingw-w64) |
+| `tools/make_key_pictures.sh` | Render the deck's key pictures in every style (needs Blender) |
+| `tools/package_data.py` | Sign the game data as a pack for data updates (needs the maker's key) |
+| `tools/set_version.py` | Set the version number and "what's new" line the next build announces |
 | `tools/gen_resources.py` | Regenerate the resource table from the harvestable map |
 | `tools/gen_blueprints.py` | Regenerate the blueprint catalog from a game-data export |
 | `tools/gen_missions.py` | Regenerate the missions that reward blueprints (briefs, rewards, enemies, unlocks) |
@@ -400,6 +425,8 @@ cargo test --release
 - **Voice callouts:** [Piper](https://github.com/rhasspy/piper) text-to-speech, voice "Alba"
   (en_GB-alba-medium), trained on a [University of Edinburgh dataset](https://datashare.ed.ac.uk/handle/10283/3270),
   licensed CC BY 4.0.
+- **Key lettering:** made from the Ubuntu fonts by Canonical (Ubuntu Font Licence 1.0) and DejaVu
+  Sans; details in `data/fonts`.
 - **Ship pictures:** renders by Star-Destroyer at [scorg.tools](https://scorg.tools), used with
   permission.
 - **Prices:** [UEX Corp](https://uexcorp.space), community-reported averages, fetched at most
