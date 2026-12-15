@@ -3,10 +3,16 @@
     "version": "1.0.0",
     "notes": "Star-Panel 1.0: talk to your ship with voice control (Linux), dress the window in hazard tape, holograms or carbon fibre, read every deck key at a glance, plus fixes for earnings and Windows light mode."
   },
+  "data2": {
+    "pack": 3,
+    "format": 2,
+    "game": "PTU 5.0.205.6879",
+    "size": 437960
+  },
   "data": {
-    "pack": 2,
+    "pack": 3,
     "format": 1,
-    "game": "PTU 5.0.204.60236",
-    "size": 4834866
+    "game": "PTU 5.0.205.6879",
+    "size": 4835162
   }
 }
