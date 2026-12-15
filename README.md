@@ -21,6 +21,7 @@ input it ever sends to the game is the key binding of a deck key **you press you
   - [Blueprints](#blueprints)
   - [OpenDeck plugin](#opendeck-plugin)
   - [Dials and touch strip (Stream Deck + and + XL)](#dials-and-touch-strip-stream-deck--and--xl)
+  - [Voice control](#voice-control)
   - [Ready-made deck pages and automatic switching](#ready-made-deck-pages-and-automatic-switching)
 - [Install](#install)
 - [Setting up Auto profile by hand](#setting-up-auto-profile-by-hand)
@@ -49,9 +50,13 @@ environment.
   plays only when it rises, and a hazard stripe shows under the top bar.
 - **Time left** for hydrogen, oxygen and body temperature while they're running down. Food, water,
   hydrogen and quantum fuel bars **flash** once they're at 15 % or less.
+- **Four window styles** (**Options > Window style**): brushed steel, hazard tape, holographic (cyan, ice,
+  amber or neon) and carbon fibre (black, red or blue). The dots under a style's name pick its colour.
+  Green, yellow and red keep their meaning in all of them; where the style itself is yellow or amber,
+  "attention" turns orange.
 - **Voice callouts**: a calm ship-computer voice ("Missile lock", "Rear shields down", "Oxygen
   low", "Quantum drive ready", "Check altitude", "Terrain"…). Radiation ticks like a Geiger
-  counter. One **Sound** pill turns everything on or off and picks the kinds of callout you hear.
+  counter. **Options > Sound** turns everything on or off and picks the kinds of callout you hear.
 - **Radar altitude callouts** on the way down: "Five hundred", "Four hundred" … "Ten", "Five",
   each said once per descent (their own category in the Sound settings).
 - **Flight**: speed, heading, altitude, radar altitude, climb rate, air density, a **Landed /
@@ -78,6 +83,8 @@ environment.
 
 ![The session summary](docs/images/session-summary.png)
 - **Auto size**: the window fits its height to the panels.
+
+![The four window styles and their colours](docs/images/window-styles.png)
 
 ![In a Greycat ROC](docs/images/ground-vehicle.png)
 
@@ -142,7 +149,7 @@ Every crafting blueprint you've been rewarded, kept for good. The **Blueprints**
 - **Receivable only** (the default) limits the lists to blueprints the game actually rewards.
 - **Export / import** your list as JSON, to move it to another PC or keep a backup.
 
-The catalog (1,717 blueprints, 857 of them from missions) is generated from the game's data files, so
+The catalog (1,721 blueprints, 857 of them from missions) is generated from the game's data files, so
 new blueprints are known as soon as the data is regenerated for a patch.
 
 #### Which missions give a blueprint
@@ -210,7 +217,7 @@ Eight grouped actions cover everything:
 | **Profile switch** | Jumps to one of your pages |
 
 Five **deck styles** (Industrial, Cockpit steel, Glass HUD, Retro CRT, Modern) apply to all keys at
-once from the **Deck** pill. Any single key can keep its own style. All five show the same real
+once from **Options > Deck**. Any single key can keep its own style. All five show the same real
 hardware, each in its own light: amber in a hazard frame, full colour in bolted steel, holograms on
 glass, green phosphor, or a plain dark face. Ship functions are fighter-jet parts, ground vehicles
 tank and anti-air kit, and on-foot keys infantry kit.
@@ -261,9 +268,29 @@ last step.
 
 ![Travel, landing and combat warnings on the strip](docs/images/strip-travel-landing-combat.png)
 
+### Voice control
+
+Say a command and Star-Panel presses your own key for it: "computer, lower landing gear". **Options > Voice
+control** in the window has everything:
+
+- **133 commands** in ten groups (power, flight, targets, weapons, mining, on foot…). Change what you
+  say, add your own, or switch off what you don't want.
+- **Two ways to talk:** a wake word ("computer", or one you pick), or hold a Talk key: in the window, or
+  the **Voice control** key on your deck. The microphone is open only while it listens or you hold Talk.
+- **One command, one key press.** Nothing is pressed until you tick *Press my keys in the game*, when the
+  game says it's already so (gear down, engines on), or when the command belongs on foot and you're in a
+  seat. Risky ones, like power off or jettison cargo, ask you to confirm.
+- **Training:** if it misunderstands you, say a phrase three times and it learns how you say it.
+
+It needs a speech engine, [Vosk](https://alphacephei.com/vosk) (49 MB on Linux, 57 MB on Windows), which
+the Linux installer or the Voice page downloads if you want it. It runs on your computer: no sound is saved or sent anywhere.
+
+On Windows it presses keys only while Star Citizen is the window in front. On a Wayland desktop on Linux
+Star-Panel can't always tell which window is in front, so switch key pressing off when you leave the game.
+
 ### Ready-made deck pages and automatic switching
 
-The **Deck** pill (with OpenDeck closed) builds ready-made pages: **Startup, Flight, Combat,
+**Options > Deck** (with OpenDeck closed) builds ready-made pages: **Startup, Flight, Combat,
 Missiles, Mining, Salvage, Turret, On foot and Ground**, laid out for 15-key, 32-key, Stream Deck +
 (8 keys, 4 dials) and + XL (36 keys, 6 dials) decks, dials included. With two decks, pick which
 ones to build on; pages get the same names on every deck so they switch together. It
@@ -422,6 +449,8 @@ cargo test --release
 
 ## Credits
 
+- **Voice control:** [Vosk](https://alphacephei.com/vosk) speech engine and English models by Alpha Cephei,
+  Apache Licence 2.0 (downloaded separately, not part of the packages).
 - **Voice callouts:** [Piper](https://github.com/rhasspy/piper) text-to-speech, voice "Alba"
   (en_GB-alba-medium), trained on a [University of Edinburgh dataset](https://datashare.ed.ac.uk/handle/10283/3270),
   licensed CC BY 4.0.

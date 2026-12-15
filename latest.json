@@ -1,12 +1,12 @@
 {
   "app": {
-    "version": "0.2.0",
-    "notes": "All deck keys redrawn with realistic hardware in five styles; nine new dials, eight new touch strip readouts and mouse-wheel controls; sessions survive a telemetry drop; station services on the map; new versions and game data announced in the window."
+    "version": "1.0.0",
+    "notes": "Star-Panel 1.0: talk to your ship with voice control (Linux), dress the window in hazard tape, holograms or carbon fibre, read every deck key at a glance, plus fixes for earnings and Windows light mode."
   },
   "data": {
-    "pack": 1,
+    "pack": 2,
     "format": 1,
-    "game": "PTU 5.0.204.47090",
-    "size": 4834093
+    "game": "PTU 5.0.204.60236",
+    "size": 4834866
   }
 }
