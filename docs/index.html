@@ -294,6 +294,17 @@
             <p>Star-Panel isn't code-signed yet, so SmartScreen warns about it like any new program from the internet. Click <b>More info</b>, then <b>Run anyway</b>. You only need to do this once.</p>
             <p>To skip the warning altogether: before unpacking, right-click the zip, choose <b>Properties</b>, tick <b>Unblock</b> and click <b>OK</b>.</p>
           </div>
+          <div class="win-note">
+            <b>Windows: "Virus detected"?</b>
+            <p>Some people get this when downloading. We think it's a false alarm: Star-Panel isn't code-signed, and it presses keys for you and can use your microphone for voice control, which scanners are wary of. We're working on clearing it.</p>
+            <p>Please don't turn off your antivirus. If it blocks the download, wait for a cleared version, and <a class="link" href="https://github.com/Narack1735/Star-Panel/issues" target="_blank" rel="noopener">tell us the name it gives</a> (Windows Security, <b>Protection history</b>).</p>
+          </div>
+          <details class="sums">
+            <summary>Check your download (SHA-256)</summary>
+            <p>Windows: in PowerShell, run <code>Get-FileHash star-panel-windows.zip</code>. A match means you have the file we published.</p>
+            <p>Windows zip<br><code id="sha-windows">6bde21c74cfd6a9a9623fd06c42251b96a9683aa07f438f14a021ecbc3c74235</code></p>
+            <p>Linux tar.gz<br><code id="sha-linux">7c9221b457ef15396ae5cf232b6c3f4f179f87e4a2365829c991bafa7d17852b</code></p>
+          </details>
         </div>
         <div class="download-icon">
           <img src="images/star-panel-icon.png" alt="Star-Panel icon" width="200" height="200" loading="lazy">

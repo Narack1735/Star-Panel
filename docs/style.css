@@ -209,6 +209,10 @@ h1 em, h2 em { font-style: normal; color: var(--blue-txt); }
 .win-note > b { display: block; font-weight: 500; color: var(--warn); font-size: 14px; margin-bottom: 4px; }
 .win-note p { font-size: 14px; margin: 4px 0 0; color: #aab7c6; }
 .win-note p b { font-weight: 500; color: var(--text); }
+.sums { margin-top: 18px; max-width: 560px; font-size: 14px; color: #aab7c6; }
+.sums summary { cursor: pointer; color: var(--blue-txt); }
+.sums p { font-size: 14px; margin: 10px 0 0; }
+.sums code { font: 400 13px var(--mono); color: var(--text); overflow-wrap: anywhere; }
 .footer p a { color: var(--dim); text-decoration: underline; }
 .download-icon { display: grid; place-items: center; gap: 10px; text-align: center; }
 .download-icon img { width: 200px; height: 200px; filter: drop-shadow(0 0 30px rgba(58, 168, 232, .35)); }
