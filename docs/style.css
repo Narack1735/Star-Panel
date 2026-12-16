@@ -227,6 +227,20 @@ h1 em, h2 em { font-style: normal; color: var(--blue-txt); }
 .footer p { font-size: 12px; color: var(--faint); margin: 0; }
 .footer > a:last-child { margin-left: auto; }
 
+/* Code signing policy */
+.policy { max-width: 780px; margin: 0 auto; padding: 48px 24px 90px; color: #aab7c6; }
+.policy h1 { font-size: clamp(34px, 5vw, 48px); font-weight: 300; color: var(--text); margin-bottom: 20px; }
+.policy h2 { font-size: 22px; color: var(--text); margin: 36px 0 10px; }
+.policy a { color: var(--blue-txt); }
+.policy a:hover { text-decoration: underline; }
+.policy b { font-weight: 500; color: var(--text); }
+.policy li { margin-bottom: 6px; }
+.policy code { font: 400 14px var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.policy table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 16px; }
+.policy th, .policy td { text-align: left; vertical-align: top; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); }
+.policy th { color: var(--dim); font-weight: 400; }
+.download .sign-link { margin: 18px 0 0; font-size: 14px; }
+
 /* 404 */
 .lost { max-width: 640px; margin: 14vh auto; padding: 0 20px; }
 .lost h1 { font-size: 48px; font-weight: 300; margin: 14px 0; }

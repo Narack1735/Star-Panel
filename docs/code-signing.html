@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code signing policy — Star-Panel</title>
+  <meta name="description" content="How Star-Panel releases are built, approved and signed, and what the program sends and downloads.">
+  <meta name="theme-color" content="#070b11">
+  <link rel="canonical" href="https://narack1735.github.io/Star-Panel/code-signing.html">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="Star-Panel home">
+      <img src="images/star-panel-icon.png" alt="" width="40" height="40">
+      <span class="brand-text"><b>Star-Panel</b><span>Star Citizen cockpit companion</span></span>
+    </a>
+    <a class="pill pill-ok" href="index.html#download">Download</a>
+  </header>
+  <main class="policy">
+    <h1>Code signing policy</h1>
+    <p><b>Star-Panel for Windows isn't code-signed yet.</b> We plan to apply to the <a href="https://signpath.org" target="_blank" rel="noopener">SignPath Foundation</a>, which signs open source projects for free. This page says how releases are made, and will name the certificate once there is one.</p>
+
+    <h2>How a release is made</h2>
+    <ul>
+      <li>The source is public, under GPL-3.0, on the <a href="https://github.com/Narack1735/Star-Panel/tree/source" target="_blank" rel="noopener">source branch</a>.</li>
+      <li>Releases up to 1.1.0 were built on the maintainer's own PC. Only packages that <a href="https://github.com/Narack1735/Star-Panel/actions" target="_blank" rel="noopener">GitHub's machines</a> build from the public source will be signed.</li>
+      <li>Each signed release will be approved by hand, and only Star-Panel's own programs will be signed.</li>
+    </ul>
+
+    <h2>Who does what</h2>
+    <ul>
+      <li>Committer and reviewer: <a href="https://github.com/Narack1735" target="_blank" rel="noopener">Narack1735</a></li>
+      <li>Approver: <a href="https://github.com/Narack1735" target="_blank" rel="noopener">Narack1735</a></li>
+    </ul>
+    <p>Changes proposed by anyone else are reviewed before they go in.</p>
+
+    <h2 id="privacy">Privacy</h2>
+    <p>Star-Panel has no account, no adverts and no usage tracking. It reads the game's telemetry and log files on your own PC, and your sessions, lists and settings stay there. Voice control runs on your PC: no sound is saved or sent.</p>
+    <p>It does fetch some files from the internet. Like any download, that shows the other side your IP address. Nothing else about you is sent.</p>
+    <table>
+      <thead><tr><th>From</th><th>What</th><th>When</th></tr></thead>
+      <tbody>
+        <tr><td>GitHub</td><td>A small file saying what the newest version is</td><td>By itself, at most every 6 hours</td></tr>
+        <tr><td>GitHub</td><td>New game data</td><td>When you click Data update</td></tr>
+        <tr><td>scorg.tools</td><td>A picture of the ship you're in</td><td>By itself, once for each ship</td></tr>
+        <tr><td>UEX Corp</td><td>Public commodity prices</td><td>While the Refinery view is open, at most once an hour. Off with Live prices</td></tr>
+        <tr><td>GitHub and alphacephei.com</td><td>The voice control engine and speech model</td><td>When you ask for voice control</td></tr>
+      </tbody>
+    </table>
+    <p>Their own policies apply to those requests: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub</a>, <a href="https://uexcorp.space" target="_blank" rel="noopener">UEX Corp</a>, <a href="https://scorg.tools" target="_blank" rel="noopener">scorg.tools</a> and <a href="https://alphacephei.com" target="_blank" rel="noopener">Alpha Cephei</a>.</p>
+
+    <h2>What it changes on your PC</h2>
+    <p>On its first start Star-Panel turns on the game's own telemetry setting (the user variable <code>GRPC_CLIENT_SERVER_ENABLED</code>). It tells you so, with an Undo button. The README says <a href="https://github.com/Narack1735/Star-Panel#install" target="_blank" rel="noopener">how to remove everything</a>.</p>
+
+    <h2>Report a problem</h2>
+    <p>If a file looks wrong, or your antivirus names it, please <a href="https://github.com/Narack1735/Star-Panel/issues" target="_blank" rel="noopener">open an issue</a>.</p>
+  </main>
+</body>
+</html>

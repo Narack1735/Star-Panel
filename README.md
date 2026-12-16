@@ -29,6 +29,7 @@ input it ever sends to the game is the key binding of a deck key **you press you
 - [Setting up Auto profile by hand](#setting-up-auto-profile-by-hand)
 - [Notes](#notes)
 - [Building from source](#building-from-source)
+- [Code signing policy](#code-signing-policy)
 - [Credits](#credits)
 - [Licence](#licence)
 
@@ -356,6 +357,12 @@ systems, [build from source](#building-from-source).
 > unpacking it, choose **Properties**, tick **Unblock** at the bottom and click **OK**.
 > The full source is on GitHub if you'd like to check or build it yourself.
 
+To remove it on Windows, delete the unpacked folder, then (if you want nothing left):
+
+- your settings in `%APPDATA%\star-panel`, and sessions, cache and downloads in `%LOCALAPPDATA%\star-panel`,
+- the OpenDeck plugin in `%APPDATA%\opendeck\plugins\com.scforge.netmon.sdPlugin`,
+- the game's telemetry setting: `reg delete HKCU\Environment /v GRPC_CLIENT_SERVER_ENABLED /f`
+
 To install the OpenDeck plugin:
 
 ```powershell
@@ -468,6 +475,12 @@ How it behaves:
 
 ## Building from source
 
+The source is on the [`source` branch](https://github.com/Narack1735/Star-Panel/tree/source):
+
+```bash
+git clone --branch source --single-branch https://github.com/Narack1735/Star-Panel.git
+```
+
 You need stable Rust. `protoc` isn't needed. On Linux, building the map window also needs
 `libwebkit2gtk-4.1-dev`.
 
@@ -489,6 +502,14 @@ cargo test --release
 | `tools/gen_blueprints.py` | Regenerate the blueprint catalog from a game-data export |
 | `tools/gen_missions.py` | Regenerate the missions that reward blueprints (briefs, rewards, enemies, unlocks) |
 | `tools/check_telemetry_schema.py` | Compare a new game build's telemetry schema with Star-Panel's |
+
+---
+
+## Code signing policy
+
+Star-Panel for Windows **isn't code-signed yet**. How releases are built and approved, who does it, and
+everything the program sends or downloads is in the
+[code signing policy](https://narack1735.github.io/Star-Panel/code-signing.html).
 
 ---
 
