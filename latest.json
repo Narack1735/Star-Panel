@@ -1,7 +1,7 @@
 {
   "app": {
-    "version": "1.0.0",
-    "notes": "Star-Panel 1.0: talk to your ship with voice control (Linux), dress the window in hazard tape, holograms or carbon fibre, read every deck key at a glance, plus fixes for earnings and Windows light mode."
+    "version": "1.0.1",
+    "notes": "Fixes for Windows: the map opens again, and a new Telemetry check shows why there's no data and can start the launcher with it on. Ready for the 5.0 PTU's telemetry passphrase. Session earnings are listed by contract, new Nyx bounties are in, and data updates are ten times smaller."
   },
   "data2": {
     "pack": 3,

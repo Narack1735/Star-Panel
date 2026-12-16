@@ -78,7 +78,8 @@ environment.
 - **Session**: wallet, earnings, aUEC per hour and recent events. Two seconds after you close
   the game, a **session summary** opens: time, earnings and aUEC per hour, wallet and fuel graphs
   over the session, and how long you spent (and earned) on foot, flying, in quantum, in combat,
-  mining and salvaging. Money paid after the work (selling ore) counts for that work. The
+  mining and salvaging. Contract pay is listed by contract, from
+  the game's log; money from selling ore or salvage counts for that work. The
   summary is saved with the session.
 
 ![The session summary](docs/images/session-summary.png)
@@ -338,7 +339,18 @@ banner (with Undo):
   keeps a backup as `user.reg.star-panel.bak`.
 
 Then fully close the RSI Launcher (including its tray icon) and the game, and start them again.
-That's the only setup step. Restart OpenDeck after installing the plugin, and look for the
+That's the only setup step.
+
+**On the 5.0 PTU** the game has its own switch as well: turn on **Options > Game Telemetry**, click **Game
+Telemetry Passphrase** to copy it, and paste it into Star-Panel's **Telemetry check** (below). It's kept on
+your PC and only sent to the game.
+
+**No telemetry?** Click the status in the top bar (**Telemetry off** or **Game not running**) for the
+**Telemetry check**: it shows each step from the setting to the game and what to do about the one that's
+missing. The usual cause is a launcher that was still in the tray. On Windows the check can also start the
+RSI Launcher with telemetry on; a shortcut to `star-panel.exe --launch` does the same every time.
+
+Restart OpenDeck after installing the plugin, and look for the
 **Star-Panel** category.
 
 > Auto profile and Profile switch need OpenDeck, because Elgato's Stream Deck app only lets a
@@ -394,7 +406,7 @@ How it behaves:
   Nothing about you is sent, and nothing is installed without your click.
   - **Update** (a new Star-Panel): shows what's new, with a link to the download page.
   - **Data update** (a game patch, same Star-Panel): one click fetches the new blueprints,
-    missions, names, resources and map, about 5 MB. The file is signed, and only used if the
+    missions, names, resources and map data, about half a MB. The file is signed, and only used if the
     signature is right and everything in it loads. It's used after a restart of Star-Panel
     (and of OpenDeck, for the deck keys). **Go back to the previous data** undoes it.
   - **Update plugin**: appears if the OpenDeck plugin is older than the window. Close OpenDeck,
@@ -416,7 +428,8 @@ How it behaves:
   blocks the key presses.
 - The program isn't code-signed yet, so SmartScreen warns the first time (see
   [Install](#install) for how to get past it).
-- The map window uses WebView2 (part of Windows 10 and 11).
+- The map window uses WebView2 (part of Windows 11, and of Windows 10 with Edge). Without it the map
+  opens in your browser. Keep `WebView2Loader.dll` beside `star-panel-map.exe`.
 - Files: settings in `%APPDATA%\star-panel`, sessions and cache in `%LOCALAPPDATA%\star-panel`.
 
 ---
@@ -440,7 +453,7 @@ cargo test --release
 | `tools/make_key_pictures.sh` | Render the deck's key pictures in every style (needs Blender) |
 | `tools/package_data.py` | Sign the game data as a pack for data updates (needs the maker's key) |
 | `tools/set_version.py` | Set the version number and "what's new" line the next build announces |
-| `tools/gen_resources.py` | Regenerate the resource table from the harvestable map |
+| `tools/build_map.py` | Put the map's data (`data/map-data.json`) into the map page |
 | `tools/gen_blueprints.py` | Regenerate the blueprint catalog from a game-data export |
 | `tools/gen_missions.py` | Regenerate the missions that reward blueprints (briefs, rewards, enemies, unlocks) |
 | `tools/check_telemetry_schema.py` | Compare a new game build's telemetry schema with Star-Panel's |
