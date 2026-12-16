@@ -1,7 +1,7 @@
 # Star-Panel
 
 **A cockpit companion for Star Citizen on Linux and Windows:** a live status window, a refinery
-calculator, a blueprint tracker, and an OpenDeck plugin that turns your Stream Deck into a
+calculator, a blueprint tracker, Wikelo checklists, and an OpenDeck plugin that turns your Stream Deck into a
 ship's control panel.
 
 ![The Star-Panel window in a MISC Prospector](docs/images/window-ship.png)
@@ -18,7 +18,9 @@ input it ever sends to the game is the key binding of a deck key **you press you
   - [Cockpit window](#cockpit-window)
   - [Harvestable resource map](#harvestable-resource-map)
   - [Refinery calculator](#refinery-calculator)
+  - [Storage](#storage)
   - [Blueprints](#blueprints)
+  - [Wikelo](#wikelo)
   - [OpenDeck plugin](#opendeck-plugin)
   - [Dials and touch strip (Stream Deck + and + XL)](#dials-and-touch-strip-stream-deck--and--xl)
   - [Voice control](#voice-control)
@@ -133,6 +135,17 @@ Plan a refinery job, compare every method, and start a countdown. The **Refinery
   callout.
 - The engine is checked against **1,331 in-game observations** in the test suite.
 
+### Storage
+
+Keep track of the materials you hold, with their quality. It's in the Refinery view and beside
+every recipe in the craft view.
+
+- **Yield to storage**: a job you start keeps its yield. Once it's ready, type each ore's quality
+  (200 to 1000), tick the ones you want and save them.
+- **Add what you have** by hand: ore, gems (counted in pieces) and anything else a recipe uses.
+- Amounts can be corrected or removed at any time. Star-Panel can't read your inventory from the
+  game, so it knows only what you save here.
+
 ### Blueprints
 
 Every crafting blueprint you've been rewarded, kept for good. The **Blueprints** pill opens it.
@@ -186,6 +199,9 @@ instead.
 - **Craft**: set how many to make (amounts and craft time scale with it), and type the quality
   of each material from your scanner. It shows the value that quality counts as, and what each
   slot does to each stat.
+- **You have**: the qualities and amounts in your Storage. Click one to use it, see what would be
+  left, and **Subtract materials** (with Undo) when you've crafted.
+- Slots where the game asks for a **minimum quality** say so, and refuse anything lower.
 - **Result**: the finished item's stats against a standard one, as a value or a %, on a bar
   from worst to best materials, then the item's **other stats** (damage, ranges, fire modes,
   magazine, regeneration, cooldown, damage reduction …) at their standard values.
@@ -195,6 +211,22 @@ instead.
 The maths follows the game, checked with test crafts: a material's quality counts as its quality
 band's value, each slot scales its stats in a straight line, and slots that move the same stat
 add up. Refining keeps quality. The quality you type is remembered for each material.
+
+### Wikelo
+
+A checklist for each of Wikelo's trades, so you have everything before you go. The **Wikelo** pill
+opens it.
+
+![A Wikelo checklist](docs/images/wikelo.png)
+
+- Pick from 76 trades: ships and vehicles, armor, weapons, favors and parts. Each shows what its
+  contract is called in game, what you get, and what Wikelo wants.
+- Every tracked trade keeps **its own count**, so the same item is never counted for two trades.
+- **Use** moves a material from your Storage to that trade; stop tracking and it goes back.
+- **All trades** lists everything you still have to find.
+- **Turned in** clears a finished trade from the list.
+
+The trades come from the game's files. One being listed doesn't mean Wikelo offers it right now.
 
 ### OpenDeck plugin
 
