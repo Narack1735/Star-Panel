@@ -363,11 +363,8 @@ To remove it on Windows, delete the unpacked folder, then (if you want nothing l
 - the OpenDeck plugin in `%APPDATA%\opendeck\plugins\com.scforge.netmon.sdPlugin`,
 - the game's telemetry setting: `reg delete HKCU\Environment /v GRPC_CLIENT_SERVER_ENABLED /f`
 
-To install the OpenDeck plugin:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\install_opendeck.ps1
-```
+**OpenDeck plugin:** start OpenDeck once, then open **Options > Deck** in Star-Panel and click
+**Install plugin**. (On Linux, `./install.sh` does this for you.)
 
 **Turning on the game's telemetry.** On its first start Star-Panel does this for you and shows a
 banner (with Undo):
@@ -498,7 +495,7 @@ cargo test --release
 | `tools/make_key_pictures.sh` | Render the deck's key pictures in every style (needs Blender) |
 | `tools/package_data.py` | Sign the game data as a pack for data updates (needs the maker's key) |
 | `tools/set_version.py` | Set the version number and "what's new" line the next build announces |
-| `tools/build_map.py` | Put the map's data (`data/map-data.json`) into the map page |
+| `tools/build_map.py` | Put the map's data (`data/map-data.json`) into the map page (`map/`), which is built into the program |
 | `tools/gen_blueprints.py` | Regenerate the blueprint catalog from a game-data export |
 | `tools/gen_missions.py` | Regenerate the missions that reward blueprints (briefs, rewards, enemies, unlocks) |
 | `tools/check_telemetry_schema.py` | Compare a new game build's telemetry schema with Star-Panel's |
