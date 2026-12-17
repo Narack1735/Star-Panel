@@ -33,6 +33,8 @@ pub struct MapView {
     area: Option<Rect>,
     /// what went wrong, said in the view
     problem: Option<String>,
+    /// a menu, popup or dialog was open last frame: Escape is for closing that, not the map
+    overlay: bool,
     #[cfg(windows)]
     web: Option<inside::Web>,
 }
@@ -52,7 +54,7 @@ impl MapView {
 
     /// The view, in the window's central area.
     pub fn view(&mut self, ui: &mut egui::Ui) {
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if !self.overlay && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.open = false;
             return;
         }
@@ -80,6 +82,7 @@ impl MapView {
     /// After everything is drawn: create, move, show or hide the web view.
     #[allow(unused_variables)]
     pub fn sync(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+        self.overlay = ctx.memory(|m| m.areas().visible_layer_ids().into_iter().any(|l| matches!(l.order, egui::Order::Middle | egui::Order::Foreground)));
         let area = self.area.take().filter(|_| self.open);
         #[cfg(windows)]
         {

@@ -134,6 +134,12 @@ fn copy_in(plugin: &Path, root: &Path, exe: &Path, dest: &Path) -> std::io::Resu
     }
     // up to 1.1.0 the map page lay beside the program; it's built in now
     let _ = std::fs::remove_file(dest.join("harvestable_map.html"));
+    // Windows: the program needs WebView2's loader beside it (the map inside the window) or it
+    // doesn't start at all, so the plugin's copy gets one too
+    let loader = exe.with_file_name("WebView2Loader.dll");
+    if loader.exists() {
+        crate::dirs::save(&dest.join("bin").join("WebView2Loader.dll"), std::fs::read(&loader)?)?;
+    }
     let bin = dest.join("bin").join(EXE);
     crate::dirs::save(&bin, std::fs::read(exe)?)?;
     #[cfg(unix)]
@@ -180,6 +186,7 @@ mod tests {
         put("pkg/data/mfd/notes.txt", "not a keycap");
         put("deck/harvestable_map.html", "the map page up to 1.1.0");
         put("pkg/app", "new program");
+        put("pkg/WebView2Loader.dll", "the loader");
         put("deck/manifest.json", r#"{"Version":"0.2.0"}"#);
         put("deck/pi/ship.html", "old settings page");
         put(&format!("deck/bin/{EXE}"), "old program");
@@ -196,6 +203,7 @@ mod tests {
         assert_eq!(read("deck/mfd/mine.png"), "a picture of the user's own");
         assert!(!d.join("deck/harvestable_map.html").exists());
         assert_eq!(read(&format!("deck/bin/{EXE}")), "new program");
+        assert_eq!(read("deck/bin/WebView2Loader.dll"), "the loader", "the program can't start without it on Windows");
         assert!(!d.join("deck/mfd/notes.txt").exists());
         #[cfg(unix)]
         {
