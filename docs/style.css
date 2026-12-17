@@ -200,6 +200,13 @@ h1 em, h2 em { font-style: normal; color: var(--blue-txt); }
 .points b { font-weight: 400; font-size: 16px; }
 .points p { font-size: 14px; color: var(--dim); margin: 2px 0 0; }
 
+/* Reviews */
+.review-intro p { color: #aab7c6; font-size: 15px; max-width: 640px; }
+.review-intro .actions { margin: 20px 0 0; }
+.review-intro .review-note { margin: 16px 0 0; font-size: 13px; color: var(--dim); }
+.reviews button.pill { cursor: pointer; font-family: var(--sans); }
+#reviews-here:not(:empty) { margin-top: 24px; }
+
 /* Download */
 .download { display: grid; grid-template-columns: 1.3fr .7fr; gap: 24px; align-items: center; }
 .download h2 { margin: 12px 0 14px; }

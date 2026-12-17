@@ -45,6 +45,7 @@
       <a class="pill" href="#features">Features</a>
       <a class="pill" href="#screenshots">Screenshots</a>
       <a class="pill" href="#how-it-works">How it works</a>
+      <a class="pill" href="#reviews">Reviews</a>
       <a class="pill pill-ok" href="#download">Download</a>
     </nav>
   </header>
@@ -278,6 +279,24 @@
       </div>
     </section>
 
+    <section class="section" id="reviews">
+      <div class="section-heading">
+        <div><div class="section-tag">Reviews</div><h2>What pilots say.</h2></div>
+        <p class="muted">Good or bad, honest reviews help others decide, and help Star-Panel get better.</p>
+      </div>
+      <div class="plate reviews">
+        <div class="review-intro">
+          <p>Used Star-Panel? Say what you fly, what works for you and what doesn't. You need a free GitHub account, so every review comes from a real one.</p>
+          <div class="actions">
+            <button class="pill pill-big pill-fill" id="reviews-open" type="button">Read and write reviews</button>
+            <a class="pill pill-big" href="https://github.com/Narack1735/Star-Panel" target="_blank" rel="noopener">★ Star on GitHub</a>
+          </div>
+          <p class="muted review-note" id="reviews-note">Reviews are kept in our GitHub Discussions and shown by giscus.app. Nothing is loaded from either until you press the button.</p>
+        </div>
+        <div id="reviews-here" aria-live="polite"></div>
+      </div>
+    </section>
+
     <section class="section" id="download">
       <div class="plate download">
         <div>
@@ -285,8 +304,8 @@
           <h2>Take your place<br><em>in the cockpit.</em></h2>
           <p>Download Star-Panel for your platform. Install steps and the latest changes are in the repository.</p>
           <div class="actions">
-            <a class="pill pill-big pill-fill" href="https://github.com/Narack1735/Star-Panel/raw/refs/heads/main/star-panel-windows.zip">Windows ↓</a>
-            <a class="pill pill-big pill-fill" href="https://github.com/Narack1735/Star-Panel/raw/refs/heads/main/star-panel-linux-x86_64.tar.gz">Linux ↓</a>
+            <a class="pill pill-big pill-fill" href="https://github.com/Narack1735/Star-Panel/releases/latest/download/star-panel-windows.zip">Windows ↓</a>
+            <a class="pill pill-big pill-fill" href="https://github.com/Narack1735/Star-Panel/releases/latest/download/star-panel-linux-x86_64.tar.gz">Linux ↓</a>
           </div>
           <div class="download-meta">Free · open source (GPL-3.0) · always the latest build</div>
           <div class="win-note">
@@ -339,6 +358,37 @@
       nav.classList.remove('nav-open');
       toggle.setAttribute('aria-expanded', 'false');
     }));
+
+    // Reviews: giscus shows one GitHub discussion. Both ids come from giscus.app once its app is on
+    // the repository and the category exists; without them the button opens Discussions instead.
+    const giscus = { repo: 'Narack1735/Star-Panel', repoId: 'R_kgDOWLGT_w', category: 'Reviews', categoryId: '' };
+    const openReviews = document.getElementById('reviews-open');
+    if (!giscus.categoryId) {
+      openReviews.textContent = 'Reviews on GitHub ↗';
+      document.getElementById('reviews-note').textContent = 'Reviews are kept in our GitHub Discussions.';
+    }
+    openReviews.addEventListener('click', () => {
+      if (!giscus.categoryId) {
+        window.open('https://github.com/' + giscus.repo + '/discussions', '_blank', 'noopener');
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = 'https://giscus.app/client.js';
+      s.async = true;
+      s.crossOrigin = 'anonymous';
+      const set = {
+        repo: giscus.repo, 'repo-id': giscus.repoId, category: giscus.category, 'category-id': giscus.categoryId,
+        mapping: 'specific', term: 'Star-Panel reviews', strict: '1', 'reactions-enabled': '1',
+        'emit-metadata': '0', 'input-position': 'top', theme: 'dark', lang: 'en'
+      };
+      for (const [k, v] of Object.entries(set)) s.setAttribute('data-' + k, v);
+      const here = document.getElementById('reviews-here');
+      s.addEventListener('error', () => {
+        here.innerHTML = '<p>The reviews couldn\'t be loaded. They\'re also <a class="link" href="https://github.com/' + giscus.repo + '/discussions" target="_blank" rel="noopener">on GitHub</a>.</p>';
+      });
+      here.append(s);
+      openReviews.hidden = true;
+    });
   </script>
 </body>
 </html>
