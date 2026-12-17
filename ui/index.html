@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SC NetMon</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #121821; --panel2: #18202b; --line: #243042;
+    --text: #d8e1ec; --dim: #8796a8; --faint: #5b6879;
+    --ok: #3ddc97; --warn: #f5b942; --bad: #ff5d6c; --info: #4cc3ff; --violet: #b18cff;
+    --c-backend: #4cc3ff; --c-game: #3ddc97; --c-cdn: #f5b942; --c-udp: #8796a8; --c-local: #b18cff; --c-unknown: #ff8a5c;
+    --mono: ui-monospace, "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: linear-gradient(#111823, #0d131b); position: sticky; top: 0; z-index: 5; }
+  .brand { font-weight: 700; letter-spacing: .14em; font-size: 15px; }
+  .brand span { color: var(--info); }
+  .pill { font: 12px var(--mono); padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--dim); white-space: nowrap; }
+  .pill.ro { color: var(--ok); border-color: #1f5a43; }
+  .spacer { flex: 1; }
+  .live { display: flex; align-items: center; gap: 8px; font: 12px var(--mono); color: var(--dim); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--faint); flex: none; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .dot.bad { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+  .dot.pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  main { padding: 16px 20px 28px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 380px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  .tiles { grid-column: 1 / -1; display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 1000px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; border-top: 3px solid var(--faint); min-height: 132px; }
+  .tile.ok { border-top-color: var(--ok); } .tile.warn { border-top-color: var(--warn); } .tile.bad { border-top-color: var(--bad); } .tile.info { border-top-color: var(--info); }
+  .tile h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .big { font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .big.ok { color: var(--ok); } .big.warn { color: var(--warn); } .big.bad { color: var(--bad); } .big.info { color: var(--info); }
+  .sub { color: var(--dim); font-size: 12.5px; margin-top: 6px; }
+  .sub code, .mono { font-family: var(--mono); font-size: 12px; color: var(--text); }
+  .tile .sub code { overflow-wrap: anywhere; }
+  .kv { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .tag { font: 11.5px var(--mono); padding: 2px 7px; border-radius: 5px; background: var(--panel2); border: 1px solid var(--line); color: var(--dim); }
+  .tag.on { color: var(--ok); border-color: #1f5a43; } .tag.off { color: var(--faint); }
+
+  section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .panel-h { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-bottom: 1px solid var(--line); background: var(--panel2); }
+  .panel-h h2 { margin: 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .count { font: 12px var(--mono); color: var(--text); background: var(--bg); border-radius: 999px; padding: 1px 8px; }
+  .left { display: grid; gap: 16px; align-content: start; min-width: 0; }
+
+  .summary { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 16px 4px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 12.5px; }
+  .chip b { font-family: var(--mono); }
+  .sw { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+  canvas#spark { display: block; width: 100%; height: 54px; padding: 0 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 600; color: var(--faint); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 16px; border-bottom: 1px solid #1a2330; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.mono { white-space: nowrap; }
+  tr.new td { animation: flash 2.5s ease-out; }
+  @keyframes flash { from { background: rgba(61,220,151,.18); } to { background: transparent; } }
+  .st { font: 11px var(--mono); padding: 1px 6px; border-radius: 4px; background: var(--panel2); color: var(--dim); }
+  .st.ESTAB { color: var(--ok); }
+  .toggle { background: none; border: 1px solid var(--line); color: var(--dim); border-radius: 6px; padding: 3px 9px; font-size: 12px; cursor: pointer; }
+  .toggle:hover { color: var(--text); border-color: var(--dim); }
+  .empty { padding: 18px 16px; color: var(--faint); }
+
+  .services { display: flex; flex-wrap: wrap; gap: 7px; padding: 14px 16px; }
+  .svc { font: 12px var(--mono); padding: 4px 9px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); color: var(--dim); }
+  .svc.tele { color: var(--info); border-color: #1d4a63; background: #0f2230; }
+  .svc small { color: var(--faint); margin-left: 6px; }
+
+  aside { min-width: 0; }
+  aside section.panel { position: sticky; top: 72px; }
+  .events { max-height: calc(100vh - 140px); overflow: auto; }
+  .ev { display: grid; grid-template-columns: 74px 1fr; gap: 8px; padding: 8px 16px; border-bottom: 1px solid #1a2330; font-size: 12.5px; border-left: 3px solid transparent; }
+  .ev time { font: 11.5px var(--mono); color: var(--faint); padding-top: 1px; }
+  .ev.k-tele { border-left-color: var(--info); } .ev.k-open { border-left-color: var(--ok); } .ev.k-close { border-left-color: var(--faint); }
+  .ev.k-up { border-left-color: var(--ok); background: rgba(61,220,151,.07); } .ev.k-down, .ev.k-bad { border-left-color: var(--bad); background: rgba(255,93,108,.07); }
+  .ev.k-game { border-left-color: var(--warn); } .ev.k-grpc { border-left-color: var(--violet); }
+  .filters { display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .filters button { background: var(--panel2); border: 1px solid var(--line); color: var(--dim); border-radius: 999px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
+  .filters button.on { color: var(--text); border-color: var(--info); }
+  footer { grid-column: 1 / -1; color: var(--faint); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 20px; }
+  footer .mono { color: var(--dim); word-break: break-all; }
+  /* live telemetry */
+  section.livepanel { grid-column: 1 / -1; }
+  .live-body { display: grid; gap: 12px; padding: 14px 16px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .card { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; min-width: 0; }
+  .card h4 { margin: 0 0 10px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .card h4 .r { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--faint); font-family: var(--mono); }
+  .gauge { display: grid; grid-template-columns: 92px 1fr 72px; align-items: center; gap: 8px; margin: 6px 0; font-size: 12.5px; }
+  .gauge .lbl { color: var(--dim); }
+  .gauge .val { text-align: right; font-family: var(--mono); font-size: 12px; }
+  .bar { height: 8px; border-radius: 5px; background: #0c1219; overflow: hidden; border: 1px solid #1d2734; }
+  .bar i { display: block; height: 100%; border-radius: 5px; transition: width .25s linear, background .3s; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin-top: 10px; }
+  .stat { background: #0e141c; border: 1px solid #1d2734; border-radius: 7px; padding: 6px 9px; }
+  .stat small { display: block; color: var(--faint); font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; }
+  .stat b { font: 600 15px var(--mono); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+  .ann { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 10px; }
+  .ann span { text-align: center; font: 600 11px var(--mono); padding: 4px 0; border-radius: 4px; background: #0e141c; border: 1px solid #1d2734; color: var(--faint); }
+  .ann .NOMINAL { color: var(--ok); border-color: #1f5a43; }
+  .ann .MINOR_ON, .ann .MINOR_FLASHING { color: var(--warn); border-color: #6a5020; }
+  .ann .MAJOR_ON, .ann .MAJOR_FLASHING { color: #fff; background: #7a1f2a; border-color: var(--bad); }
+  .ann .MINOR_FLASHING, .ann .MAJOR_FLASHING { animation: pulse .8s step-end infinite; }
+  .wallet { cursor: pointer; user-select: none; }
+  .live-empty { padding: 22px 16px; color: var(--dim); }
+  .wlist { margin: 8px 0 0; padding: 0; list-style: none; font-size: 12.5px; }
+  .wlist li { display: flex; gap: 8px; align-items: center; padding: 3px 0; border-bottom: 1px solid #1a2330; }
+  .wlist li:last-child { border: 0; }
+  .banner { grid-column: 1 / -1; display: none; padding: 10px 14px; border-radius: 8px; border: 1px solid #6b2630; background: #2a1116; color: #ffb3bb; }
+  .banner.show { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">SC <span>NETMON</span></div>
+  <span class="pill ro" title="sc-netmon reads /proc and Game.log, and the game's own local telemetry stream on 127.0.0.1:2942. It never sends commands to the game and never connects to CIG.">READ-ONLY</span>
+  <span class="pill" id="env">env: –</span>
+  <div class="spacer"></div>
+  <div class="live"><div class="dot" id="liveDot"></div><span id="liveText">connecting…</span></div>
+</header>
+
+<main>
+  <div class="banner" id="banner">Lost contact with sc-netmon. Is it still running? Retrying…</div>
+
+  <div class="tiles">
+    <div class="tile" id="tGame">
+      <h3>Star Citizen</h3>
+      <div class="big" id="gameBig">–</div>
+      <div class="sub" id="gameSub"></div>
+    </div>
+    <div class="tile" id="tBackend">
+      <h3>CIG backend link</h3>
+      <div class="big" id="backendBig">–</div>
+      <div class="sub" id="backendSub"></div>
+    </div>
+    <div class="tile" id="tTele">
+      <h3>Telemetry to CIG (outbound)</h3>
+      <div class="big" id="teleBig">–</div>
+      <div class="kv" id="teleTags"></div>
+      <div class="sub" id="teleSub"></div>
+    </div>
+    <div class="tile" id="tGT">
+      <h3>Local Game Telemetry :<span id="gtPort">2942</span></h3>
+      <div class="big" id="gtBig">–</div>
+      <div class="sub" id="gtSub"></div>
+    </div>
+  </div>
+
+  <section class="panel livepanel" id="livePanel">
+    <div class="panel-h"><h2>Live game telemetry</h2><div class="dot" id="lvDot"></div>
+      <span class="sub" style="margin:0" id="lvStatus">–</span><div class="spacer"></div>
+      <span class="count" id="lvRate" title="frames per second from the game">0 fps</span></div>
+    <div id="lvBody"><div class="live-empty">Waiting for data…</div></div>
+  </section>
+
+  <div class="left">
+    <section class="panel">
+      <div class="panel-h"><h2>Connections</h2><span class="count" id="connCount">0</span><div class="spacer"></div>
+        <button class="toggle" id="udpToggle">Show UDP sockets</button></div>
+      <div class="summary" id="summary"></div>
+      <canvas id="spark" height="54"></canvas>
+      <table>
+        <thead><tr><th></th><th>Remote</th><th>What</th><th>Proto</th><th>State</th><th>Open for</th></tr></thead>
+        <tbody id="connBody"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="panel-h"><h2>Backend services in use</h2><span class="count" id="svcCount">0</span><div class="spacer"></div>
+        <span class="sub" style="margin:0">blue = telemetry</span></div>
+      <div class="services" id="services"></div>
+    </section>
+  </div>
+
+  <aside>
+    <section class="panel">
+      <div class="panel-h"><h2>Events</h2><span class="count" id="evCount">0</span></div>
+      <div class="filters" id="filters">
+        <button data-f="all" class="on">All</button>
+        <button data-f="tele">Telemetry</button>
+        <button data-f="conn">Connections</button>
+        <button data-f="alert">Alerts</button>
+      </div>
+      <div class="events" id="events"></div>
+    </section>
+  </aside>
+
+  <footer>
+    <div>Game.log: <span class="mono" id="logPath">–</span></div>
+    <div>CIG log sink: <span class="mono" id="elastic">–</span></div>
+  </footer>
+</main>
+
+<script>
+const CAT = {
+  backend: { label: "CIG backend", color: "var(--c-backend)" },
+  game:    { label: "Game server", color: "var(--c-game)" },
+  cdn:     { label: "Cloudflare",  color: "var(--c-cdn)" },
+  unknown: { label: "Other / voice?", color: "var(--c-unknown)" },
+  local:   { label: "Local",       color: "var(--c-local)" },
+  udp:     { label: "UDP (no fixed peer)", color: "var(--c-udp)" },
+};
+const ORDER = ["backend", "game", "unknown", "cdn", "local", "udp"];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtAge = (s) => s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${Math.floor(s / 3600)}h ${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}m`;
+const secsOfDay = (t) => { const m = /^(\d\d):(\d\d):(\d\d)/.exec(t || ""); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : null; };
+
+let showUdp = false, filter = "all", lastState = null, failures = 0;
+const known = new Set(); let firstLoad = true;
+const history = []; // [{t, counts}]
+
+$("udpToggle").onclick = () => { showUdp = !showUdp; $("udpToggle").textContent = showUdp ? "Hide UDP sockets" : "Show UDP sockets"; if (lastState) renderConns(lastState); };
+$("filters").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  filter = b.dataset.f;
+  for (const x of $("filters").children) x.classList.toggle("on", x === b);
+  if (lastState) renderEvents(lastState);
+};
+
+function setTile(id, cls) { const t = $(id); t.className = "tile " + (cls || ""); }
+
+function render(s) {
+  lastState = s;
+  const running = s.pid != null;
+  $("env").textContent = "env: " + (s.env || "–");
+  $("liveDot").className = "dot pulse " + (running ? "ok" : "warn");
+  $("liveText").textContent = (running ? "live" : "waiting for game") + " · " + s.time + " · every " + s.interval + "s";
+
+  // Game
+  setTile("tGame", running ? "ok" : "warn");
+  $("gameBig").className = "big " + (running ? "ok" : "warn");
+  $("gameBig").textContent = running ? "Running" : "Not running";
+  $("gameSub").innerHTML = running ? `StarCitizen.exe · pid <code>${s.pid}</code>` : "Start the game; sc-netmon will pick it up.";
+
+  // Backend
+  const backendConns = s.connections.filter(c => c.category === "backend").length;
+  const bOk = running && backendConns > 0;
+  setTile("tBackend", bOk ? "ok" : running ? "warn" : "");
+  $("backendBig").className = "big " + (bOk ? "ok" : running ? "warn" : "");
+  $("backendBig").textContent = running ? `${backendConns} link${backendConns === 1 ? "" : "s"}` : "–";
+  $("backendSub").innerHTML = s.endpoint
+    ? `<code>${esc(s.endpoint.replace(/:443$/, ""))}</code><br>→ <code>${esc(s.backend_ips.join(", ") || "?")}</code>`
+    : "No backend logged yet.";
+
+  // Outbound telemetry
+  const t = s.telemetry, anyOn = t.trace || t.analytics;
+  setTile("tTele", anyOn ? "info" : "");
+  $("teleBig").className = "big " + (anyOn ? "info" : "");
+  $("teleBig").textContent = anyOn ? "Streaming" : "Not seen";
+  $("teleTags").innerHTML =
+    `<span class="tag ${t.trace ? "on" : "off"}">Trace ${t.trace ? "ON" : "off"}</span>` +
+    `<span class="tag ${t.analytics ? "on" : "off"}">Analytics ${t.analytics ? "ON" : "off"}</span>` +
+    `<span class="tag">${t.streams} stream${t.streams === 1 ? "" : "s"}</span>`;
+  let ago = "";
+  if (t.last) {
+    const ls = secsOfDay(t.last), ns = s.now % 86400;
+    if (ls != null) ago = ` (${fmtAge(((ns - ls) % 86400 + 86400) % 86400)} ago)`;
+  }
+  $("teleSub").innerHTML = t.last ? `Last restart: <code>${esc(t.last)}</code>${ago}` : "";
+
+  // Local game telemetry
+  const g = s.game_telemetry;
+  $("gtPort").textContent = s.game_telemetry_port;
+  const gCls = g.state === "up" ? "ok" : g.state === "other" ? "bad" : "warn";
+  setTile("tGT", running || g.state !== "down" ? gCls : "");
+  $("gtBig").className = "big " + gCls;
+  $("gtBig").textContent = g.state === "up" ? "UP" : g.state === "other" ? "Port taken" : "Not listening";
+  $("gtSub").innerHTML = g.state === "up"
+    ? `Game is serving telemetry on <code>${esc(g.addr)}</code>. Local apps (e.g. SCForge Bridge) can read it.`
+    : g.state === "other"
+    ? `<code>${esc(g.addr)}</code> is held by another process, not StarCitizen.exe.`
+    : "Game Telemetry is off in Options, you're not in the verse, or CIG has it disabled.";
+
+  renderConns(s);
+  renderServices(s);
+  renderEvents(s);
+  $("logPath").textContent = s.log || "–";
+  $("elastic").textContent = s.elastic || "–";
+}
+
+function renderConns(s) {
+  const counts = {}; for (const k of ORDER) counts[k] = 0;
+  for (const c of s.connections) counts[c.category] = (counts[c.category] || 0) + 1;
+  $("connCount").textContent = s.connections.length;
+  $("summary").innerHTML = ORDER.filter(k => counts[k]).map(k =>
+    `<span class="chip"><span class="sw" style="background:${CAT[k].color}"></span>${CAT[k].label} <b>${counts[k]}</b></span>`).join("")
+    || `<span class="sub">No open connections.</span>`;
+
+  const key = (c) => `${c.proto}|${c.remote}|${c.local_port}`;
+  const rows = s.connections
+    .filter(c => showUdp || c.category !== "udp")
+    .sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || b.age - a.age);
+  const hiddenUdp = showUdp ? 0 : counts.udp;
+  $("connBody").innerHTML = rows.map(c => {
+    const k = key(c), isNew = !firstLoad && !known.has(k);
+    const remote = c.remote === "*" ? `* <span class="sub">(local :${c.local_port})</span>` : esc(c.remote);
+    return `<tr class="${isNew ? "new" : ""}"><td><span class="sw" style="background:${CAT[c.category].color}" title="${CAT[c.category].label}"></span></td>
+      <td class="mono">${remote}</td><td>${esc(c.what)}</td><td class="mono">${c.proto}</td>
+      <td><span class="st ${c.state}">${esc(c.state)}</span></td><td class="mono">${fmtAge(c.age)}</td></tr>`;
+  }).join("") + (hiddenUdp ? `<tr><td></td><td colspan="5" class="sub">+ ${hiddenUdp} UDP sockets hidden (voice/game traffic with no fixed peer)</td></tr>` : "")
+    || `<tr><td colspan="6" class="empty">Nothing open right now.</td></tr>`;
+  known.clear(); for (const c of s.connections) known.add(key(c));
+  firstLoad = false;
+}
+
+function pushHistory(s) {
+  const counts = {}; for (const k of ORDER) counts[k] = 0;
+  for (const c of s.connections) counts[c.category]++;
+  history.push(counts); if (history.length > 180) history.shift();
+  drawSpark();
+}
+
+function drawSpark() {
+  const cv = $("spark"), dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth - 32, h = 54;
+  cv.width = (w + 32) * dpr; cv.height = h * dpr;
+  const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr); ctx.translate(16, 0);
+  if (history.length < 2) return;
+  const cats = ORDER.filter(k => k !== "udp");
+  const max = Math.max(1, ...history.map(c => cats.reduce((a, k) => a + c[k], 0)));
+  const step = w / (180 - 1), x0 = w - (history.length - 1) * step;
+  const css = getComputedStyle(document.documentElement);
+  // stacked areas, bottom-up
+  let base = history.map(() => 0);
+  for (const k of cats) {
+    const top = history.map((c, i) => base[i] + c[k]);
+    if (top.every((v, i) => v === base[i])) continue;
+    ctx.beginPath();
+    top.forEach((v, i) => { const x = x0 + i * step, y = h - 4 - v / max * (h - 10); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    for (let i = history.length - 1; i >= 0; i--) ctx.lineTo(x0 + i * step, h - 4 - base[i] / max * (h - 10));
+    ctx.closePath();
+    const col = css.getPropertyValue(`--c-${k}`).trim();
+    ctx.fillStyle = col + "55"; ctx.strokeStyle = col; ctx.lineWidth = 1;
+    ctx.fill();
+    base = top;
+  }
+  ctx.fillStyle = css.getPropertyValue("--faint"); ctx.font = "11px system-ui";
+  ctx.fillText(`TCP links, last ${Math.round(history.length * (lastState?.interval || 2) / 60 * 10) / 10} min · peak ${max}`, 0, 11);
+}
+
+function renderServices(s) {
+  $("svcCount").textContent = s.services.length;
+  const sorted = [...s.services].sort((a, b) => (b.telemetry - a.telemetry) || a.name.localeCompare(b.name));
+  $("services").innerHTML = sorted.map(v => {
+    const [name, ver] = v.name.split(/\.(?=v\d+\.)/);
+    const svc = v.name.split(".").pop();
+    return `<span class="svc ${v.telemetry ? "tele" : ""}" title="${esc(v.name)} · first used ${esc(v.since)} · ${v.uses}×">${esc(svc)}<small>${esc(v.since)}</small></span>`;
+  }).join("") || `<span class="sub">No services logged yet.</span>`;
+}
+
+function kindOf(text) {
+  if (/Game Telemetry server UP/i.test(text)) return "up";
+  if (/went DOWN|ANOTHER process/i.test(text)) return "down";
+  if (/problem|error|fail/i.test(text)) return "bad";
+  if (/telemetry|CigTrace|TELEMETRY/.test(text)) return "tele";
+  if (/^\+ opened/.test(text)) return "open";
+  if (/^- closed/.test(text)) return "close";
+  if (/StarCitizen\.exe|Game\.log/.test(text)) return "game";
+  if (/gRPC/.test(text)) return "grpc";
+  return "";
+}
+const FILTERS = { all: () => true, tele: k => k === "tele" || k === "up" || k === "down",
+  conn: k => k === "open" || k === "close", alert: k => k === "up" || k === "down" || k === "bad" || k === "game" };
+
+function renderEvents(s) {
+  const liveEvs = (liveState?.events || []).map(e => ({ time: e.time, text: "game: " + e.text, k: /lost/.test(e.text) ? "bad" : "tele" }));
+  const evs = [...s.events.map(e => ({ ...e, k: kindOf(e.text) })), ...liveEvs]
+    .sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0)
+    .filter(e => FILTERS[filter](e.k)).reverse();
+  $("evCount").textContent = evs.length;
+  $("events").innerHTML = evs.map(e =>
+    `<div class="ev k-${e.k}"><time>${esc(e.time)}</time><div>${esc(e.text)}</div></div>`).join("")
+    || `<div class="empty">No events${filter === "all" ? " yet" : " for this filter"}.</div>`;
+}
+
+// ---------------------------------------------------------------- live telemetry
+const EN = {
+  locomotion: ["–", "On foot", "EVA", "Seated"],
+  crew: ["–", "Pilot", "Gunner", "Crew"],
+  vtype: ["–", "Spaceship", "Ground", "Grav-lev", "Boat"],
+  deploy: ["–", "Retracted", "Deploying", "Deployed", "Retracting"],
+  door: ["–", "Open", "Closed"], lock: ["–", "Unlocked", "Locked"],
+  ann: ["UNSPECIFIED", "NOMINAL", "OFF", "MINOR_FLASHING", "MINOR_ON", "MAJOR_FLASHING", "MAJOR_ON"],
+  cm: ["?", "Decoy", "Noise"],
+};
+let liveState = null;
+const n = (v, d = 0) => (typeof v === "number" ? v : 0).toFixed(d);
+const pct = (g) => g && g.max ? Math.max(0, Math.min(100, g.current / g.max * 100)) : 0;
+function gauge(label, g, opts = {}) {
+  const p = pct(g), low = opts.inverse ? p > 70 : p < 25, mid = opts.inverse ? p > 40 : p < 50;
+  const col = opts.color || (low ? "var(--bad)" : mid ? "var(--warn)" : "var(--ok)");
+  const txt = opts.text ? opts.text(g) : `${n(g?.current, opts.dp ?? 0)} / ${n(g?.max, opts.dp ?? 0)}`;
+  return `<div class="gauge"><span class="lbl">${label}</span><div class="bar"><i style="width:${p}%;background:${col}"></i></div><span class="val">${txt}</span></div>`;
+}
+// The game sends the largest float (3.4e38) when it has no altitude reading.
+const dist = (m) => typeof m !== "number" || !isFinite(m) || Math.abs(m) >= 1e9 ? "—" : Math.abs(m) >= 10000 ? (m / 1000).toFixed(1) + " km" : Math.round(m) + " m";
+const stat = (label, value) => `<div class="stat"><small>${label}</small><b>${value}</b></div>`;
+const chip = (label, on) => `<span class="tag ${on ? "on" : "off"}">${label}</span>`;
+const avail = (a) => a?.enabled ? (a.active ? "on" : "off") : null;
+
+function actorCard(a) {
+  const v = a.vitals || {}, st = a.state || {}, env = a.environment || {};
+  const wallet = `${Number(st.uec_balance || 0).toLocaleString()} aUEC`;
+  return `<div class="card"><h4>Character<span class="r">${EN.locomotion[st.locomotion || 0]}${st.crew_role ? " · " + EN.crew[st.crew_role] : ""}${st.seat_name ? " · " + esc(st.seat_name) : ""}</span></h4>
+    ${gauge("Health", v.health)}
+    ${gauge("Oxygen", v.oxygen, { text: g => n(pct(g)) + "%" })}
+    ${gauge("Hunger", v.hunger, { text: g => n(pct(g)) + "%" })}
+    ${gauge("Thirst", v.thirst, { text: g => n(pct(g)) + "%" })}
+    <div class="stats">
+      ${stat("Body temp", n(v.body_temperature?.current, 1) + "°")}
+      ${stat("Heart rate", n(v.heart_rate) + " bpm")}
+      ${stat("Gravity", n(v.gravity, 2) + " g")}
+      ${stat("Pressure", n(v.pressure, 2))}
+      ${v.intoxication_level ? stat("Intoxication", v.intoxication_level) : ""}
+      ${stat("Outside", n(env.external_temperature, 1) + "°")}
+      ${stat("Radiation", n(env.ambient_radiation_rate, 2))}
+      ${stat("Air", env.breathable_atmosphere ? "Breathable" : "<span style='color:var(--bad)'>Not breathable</span>")}
+    </div>
+    <div class="stats"><div class="stat"><small>Wallet</small><b>${wallet}</b></div></div>
+  </div>`;
+}
+
+function vehicleCards(v) {
+  const s = v.state || {}, fl = s.flight || {}, ins = fl.instruments || {}, fs = fl.state || {}, set = fl.settings || {}, pw = s.power || {};
+  const flight = `<div class="card"><h4>${esc(s.name || "Vehicle")}<span class="r">${esc(s.manufacturer || "")} · ${EN.vtype[s.type || 0]}</span></h4>
+    <div class="stats">
+      ${stat("Speed", n(ins.speed) + " m/s")}
+      ${stat("Altitude", dist(ins.altitude))}
+      ${stat("Radar alt", dist(ins.radar_altitude))}
+      ${stat("Vert speed", n(ins.vertical_speed_indicator, 1))}
+      ${stat("Heading", n(ins.heading) + "°")}
+      ${stat("Air density", n(ins.atmospheric_density, 2))}
+      ${ins.g_meter ? stat("G", n(ins.g_meter.current, 1) + " / " + n(ins.g_meter.max, 1)) : ""}
+      ${stat("Landed", fs.is_landed ? "Yes" : "No")}
+      ${fs.gear != null ? stat("Gear", EN.deploy[fs.gear]) : ""}
+      ${fs.vtol != null ? stat("VTOL", EN.deploy[fs.vtol]) : ""}
+    </div>
+    ${gauge("Hydrogen", { current: ins.hydrogen_fuel, max: 1 }, { text: g => n(pct(g)) + "%" })}
+    ${gauge("Quantum", { current: ins.quantum_fuel, max: 1 }, { text: g => n(pct(g)) + "%" })}
+    ${ins.boost ? gauge("Boost", { current: ins.boost.reserves, max: 1 }, { text: g => n(pct(g)) + "%", color: ins.boost.critical ? "var(--bad)" : "var(--info)" }) : ""}
+    <div class="chips">${chip("Lights", s.lights_enabled)}${s.doors ? chip("Doors " + EN.door[s.doors.open_state || 0] + "/" + EN.lock[s.doors.lock_state || 0], s.doors.open_state === 1) : ""}</div>
+  </div>`;
+  const a = s.annunciators;
+  const ann = a ? ["pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl"]
+    .map(k => `<span class="${EN.ann[a[k] || 0]}" title="${EN.ann[a[k] || 0]}">${k.toUpperCase()}</span>`).join("") : "";
+  const power = s.power ? Object.entries({ "Power plant": pw.powerplants, Engines: pw.engines, Weapons: pw.weapons, Coolers: pw.coolers, "Life support": pw.life_support, Gravity: pw.gravity_generators, Sensors: pw.sensors, "Shield gen": pw.shield_generators, "Shield emit": pw.shield_emitters })
+    .map(([k, on]) => chip(k, on)).join("") : "";
+  const flags = Object.entries({ Coupled: avail(set.ifcs_coupled), ESP: avail(set.ifcs_esp), "G-safe": avail(set.ifcs_g_safe), Cruise: avail(set.ifcs_cruise_mode), "Speed limiter": avail(set.ifcs_speed_limiter), "Prox assist": avail(set.ifcs_proximity_assist), "Grav comp": avail(set.ifcs_gravity_compensation), Stability: avail(set.ifcs_stability) })
+    .filter(([, v]) => v).map(([k, v]) => chip(k, v === "on")).join("");
+  const systems = `<div class="card"><h4>Ship systems</h4>
+    ${a ? `<div class="ann">${ann}</div>` : ""}
+    ${power ? `<div class="chips">${power}</div>` : ""}
+    ${flags ? `<div class="chips">${flags}</div>` : ""}
+  </div>`;
+  return flight + systems;
+}
+
+function weaponsCard(w) {
+  const ws = w.weapons || [], cms = w.countermeasures || [];
+  return `<div class="card"><h4>Weapons<span class="r">${w.preset_name ? esc(w.preset_name) : "preset " + (w.preset_index || 0)}</span></h4>
+    <ul class="wlist">${ws.map(x => `<li><span class="dot ${x.ready_to_fire ? "ok" : x.is_powered ? "warn" : ""}"></span>${esc(x.name || "weapon")}<span class="spacer"></span><span class="sub" style="margin:0">${x.ready_to_fire ? "ready" : x.is_powered ? "powered" : "off"}</span></li>`).join("") || `<li class="sub">No weapons reported</li>`}</ul>
+    ${cms.length ? `<div class="stats">${cms.map(c => stat(EN.cm[c.type || 0], c.amount || 0)).join("")}</div>` : ""}
+    <div class="chips">${chip("Gimbals locked", w.settings?.gimbals_locked)}${chip("Staggered fire", w.settings?.staggered_fire)}</div>
+  </div>`;
+}
+
+function ffCard(f) {
+  const ax = (o) => o ? ["x", "y", "z"].map(k => `${k} ${n(o[k]?.resistance, 2)}`).join(" · ") : "–";
+  return `<div class="card"><h4>Force feedback</h4>
+    ${gauge("Gunfire", { current: f.gunfire, max: 1 }, { text: g => n(g.current, 2), color: "var(--violet)" })}
+    ${gauge("Stick shaker", { current: f.stick_shaker, max: 1 }, { text: g => n(g.current, 2), color: "var(--violet)" })}
+    <div class="sub">Angular resistance: <code>${ax(f.angular)}</code><br>Linear resistance: <code>${ax(f.linear)}</code></div>
+  </div>`;
+}
+
+function renderLive(l) {
+  liveState = l;
+  $("lvDot").className = "dot " + (l.connected ? "ok pulse" : "warn");
+  $("lvStatus").textContent = l.connected ? `streaming since ${l.connected_at} · ${l.frames.toLocaleString()} frames` : l.status;
+  $("lvRate").textContent = `${Math.round(l.rate)} fps`;
+  const sec = (k) => l.sections[k] && !l.sections[k].stale ? l.sections[k].data : null;
+  const actor = sec("actor"), veh = sec("vehicle"), wpn = sec("weapons"), ff = sec("force_feedback");
+  let html = "";
+  if (actor) html += actorCard(actor);
+  if (veh) html += vehicleCards(veh);
+  if (wpn) html += weaponsCard(wpn);
+  if (ff && (ff.gunfire || ff.stick_shaker || ff.angular || ff.linear)) html += ffCard(ff);
+  $("lvBody").innerHTML = html
+    ? `<div class="live-body">${html}</div>`
+    : `<div class="live-empty">${l.connected ? "Connected. Waiting for the game to send data (spawn your character)." : "Not connected: " + esc(l.status) + ". Needs Game Telemetry on (GRPC_CLIENT_SERVER_ENABLED) and you in the verse."}</div>`;
+  if (lastState) renderEvents(lastState);
+}
+
+
+async function pollLive() {
+  try {
+    const r = await fetch("/api/live", { cache: "no-store" });
+    if (r.ok) renderLive(await r.json());
+  } catch (e) { /* main poll shows the banner */ }
+  setTimeout(pollLive, 250);
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const s = await r.json();
+    if (s.now) { render(s); pushHistory(s); }
+    failures = 0; $("banner").classList.remove("show");
+  } catch (e) {
+    if (++failures >= 2) {
+      $("banner").classList.add("show");
+      $("liveDot").className = "dot bad"; $("liveText").textContent = "monitor not responding";
+    }
+  }
+  setTimeout(poll, Math.max(1, lastState?.interval || 2) * 1000);
+}
+window.addEventListener("resize", drawSpark);
+poll();
+pollLive();
+</script>
+</body>
+</html>

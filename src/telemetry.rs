@@ -1,0 +1,599 @@
+//! Live reader for the game's local Game Telemetry service
+//! (`sc.game.telemetry.v1.GameTelemetryService` on 127.0.0.1:2942).
+//!
+//! Read-only: it only calls `TelemetryStream`. It connects only while the monitor sees the
+//! game listening on the port, and only to 127.0.0.1.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Value};
+
+pub mod pb {
+    tonic::include_proto!("sc.game.telemetry.v1");
+}
+use pb::game_event::GameEventType;
+use pb::game_telemetry_service_client::GameTelemetryServiceClient;
+use pb::{TelemetryStreamRequest, TelemetryStreamResponse};
+
+const ENDPOINT: &str = "http://127.0.0.1:2942";
+/// A section not refreshed for this long is treated as gone (e.g. you left the seat).
+const STALE: Duration = Duration::from_secs(3);
+/// No frame for this long means the stream has stalled; reconnect.
+const SILENT: Duration = Duration::from_secs(10);
+const MAX_EVENTS: usize = 100;
+
+#[derive(Default)]
+pub struct Live {
+    connected: bool,
+    /// the game still has its telemetry port open (false = it was closed, or left the verse)
+    port_up: bool,
+    status: String,
+    frames: u64,
+    rate: f32,
+    window: Option<(Instant, u32)>,
+    connected_at: Option<u64>,
+    /// section name -> (latest data, when it was last received)
+    sections: BTreeMap<&'static str, (Value, Instant)>,
+    events: VecDeque<(u64, String)>,
+    /// every event ever received, so readers can tell which ones are new
+    events_total: u64,
+}
+
+impl Live {
+    fn event(&mut self, text: String) {
+        self.events.push_back((crate::now_secs(), text));
+        self.events_total += 1;
+        while self.events.len() > MAX_EVENTS {
+            self.events.pop_front();
+        }
+    }
+
+    fn frame(&mut self, f: TelemetryStreamResponse) {
+        let now = Instant::now();
+        self.frames += 1;
+        match &mut self.window {
+            Some((start, n)) => {
+                *n += 1;
+                let dt = now.duration_since(*start).as_secs_f32();
+                if dt >= 1.0 {
+                    self.rate = *n as f32 / dt;
+                    self.window = Some((now, 0));
+                }
+            }
+            None => self.window = Some((now, 0)),
+        }
+        // proto3: a section present in a frame is complete; absent fields are zero/false.
+        let mut put = |name: &'static str, v: Value| {
+            self.sections.insert(name, (v, now));
+        };
+        if let Some(a) = &f.actor {
+            let mut j = json!(a);
+            name_seat(&mut j);
+            put("actor", j);
+        }
+        if let Some(v) = &f.vehicle {
+            let mut j = json!(v);
+            name_vehicle(&mut j);
+            put("vehicle", j);
+        }
+        if let Some(w) = &f.weapons {
+            let mut j = json!(w);
+            name_weapons(&mut j);
+            put("weapons", j);
+        }
+        if let Some(ff) = &f.force_feedback {
+            put("force_feedback", json!(ff));
+        }
+        if let Some(t) = &f.turret {
+            put("turret", json!(t));
+        }
+        // game state, menu, client/server performance, network (5.0 schema; LIVE may send part)
+        if let Some(g) = &f.game {
+            put("game", json!(g));
+        }
+        if let Some(ev) = f.events {
+            for e in ev.events {
+                let name = GameEventType::try_from(e.r#type)
+                    .map(|t| t.as_str_name().trim_start_matches("GAME_EVENT_TYPE_").replace('_', " ").to_lowercase())
+                    .unwrap_or_else(|_| format!("event {}", e.r#type));
+                self.event(name);
+            }
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        self.to_value().to_string()
+    }
+
+    pub fn to_value(&self) -> Value {
+        let now = Instant::now();
+        let sections: serde_json::Map<String, Value> = self
+            .sections
+            .iter()
+            .map(|(k, (v, at))| {
+                let age = now.duration_since(*at);
+                (k.to_string(), json!({ "age_ms": age.as_millis() as u64, "stale": age > STALE, "data": v }))
+            })
+            .collect();
+        let events: Vec<Value> = self
+            .events
+            .iter()
+            .map(|(t, text)| json!({ "time": crate::hms(*t), "text": text }))
+            .collect();
+        json!({
+            "connected": self.connected,
+            "port_up": self.port_up,
+            "status": self.status,
+            "frames": self.frames,
+            "rate": (self.rate * 10.0).round() / 10.0,
+            "connected_at": self.connected_at.map(crate::hms),
+            "sections": sections,
+            "events": events,
+            "events_total": self.events_total,
+        })
+    }
+}
+
+// The game sends instance names such as "ANVL_Arrow_970500544709". Swap in the names
+// from the game files and keep the original as `name_raw`.
+
+/// Ships and vehicles with no VTOL (data/vtol.tsv, from the game files).
+fn no_vtol(class: &str) -> bool {
+    use std::collections::HashSet;
+    use std::sync::OnceLock;
+    static NONE: OnceLock<HashSet<&'static str>> = OnceLock::new();
+    NONE.get_or_init(|| crate::datapack::text("vtol.tsv", crate::built_in!("vtol.tsv")).lines().filter_map(|l| l.strip_suffix("\tno")).collect())
+        .contains(class.trim().to_lowercase().as_str())
+}
+
+/// VTOL is Off on a ship that has none: the game sends "deployed" for some of them (the Hurricane)
+/// and nothing for others. If it ever reports VTOL moving on such a ship, the list is wrong, so the
+/// game is believed for that ship from then on.
+fn settle_vtol(class: &str, ship: &str, st: &mut serde_json::Map<String, Value>) {
+    static MOVED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    if !no_vtol(class) {
+        return;
+    }
+    let Some(flight) = st.get_mut("flight").and_then(|f| f.get_mut("state")).and_then(Value::as_object_mut) else { return };
+    let Ok(mut moved) = MOVED.lock() else { return };
+    if matches!(flight.get("vtol").and_then(Value::as_i64), Some(2 | 4)) && !moved.iter().any(|s| s == ship) {
+        moved.push(ship.to_string());
+    }
+    if !moved.iter().any(|s| s == ship) {
+        flight.insert("vtol".into(), json!(1)); // retracted = Off
+    }
+}
+
+fn name_vehicle(v: &mut Value) {
+    let Some(st) = v.get_mut("state").and_then(Value::as_object_mut) else { return };
+    let raw = st.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+    let class = st.get("class_name").and_then(Value::as_str).unwrap_or("").to_string();
+    let names = crate::names::get();
+    let hit = names.lookup(&raw).or_else(|| names.lookup(&class));
+    let display = hit.map(|h| h.0.to_string()).unwrap_or_else(|| crate::names::tidy(if class.is_empty() { &raw } else { &class }));
+    let mfr_raw = st.get("manufacturer").and_then(Value::as_str).unwrap_or("").to_string();
+    let mfr = if mfr_raw.is_empty() { hit.map(|h| h.1.to_string()).unwrap_or_default() } else { names.manufacturer(&mfr_raw).to_string() };
+    settle_vtol(&class, &raw, st);
+    st.insert("name_raw".into(), Value::String(raw));
+    st.insert("name".into(), Value::String(display));
+    st.insert("manufacturer".into(), Value::String(mfr));
+}
+
+fn name_weapons(w: &mut Value) {
+    let names = crate::names::get();
+    if let Some(list) = w.get_mut("weapons").and_then(Value::as_array_mut) {
+        for x in list.iter_mut().filter_map(Value::as_object_mut) {
+            let raw = x.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+            let display = names.lookup(&raw).map(|h| h.0.to_string()).unwrap_or_else(|| crate::names::tidy(&raw));
+            x.insert("name_raw".into(), Value::String(raw));
+            x.insert("name".into(), Value::String(display));
+        }
+    }
+}
+
+fn name_seat(a: &mut Value) {
+    let Some(st) = a.get_mut("state").and_then(Value::as_object_mut) else { return };
+    let raw = st.get("seat_name").and_then(Value::as_str).unwrap_or("").to_string();
+    if !raw.is_empty() {
+        st.insert("seat_name".into(), Value::String(crate::names::seat(&raw)));
+        st.insert("seat_name_raw".into(), Value::String(raw));
+    }
+}
+
+/// The passphrase from the game's options (5.0: Options > Game Telemetry Passphrase), which apps must
+/// send to connect. The user pastes it in the Telemetry check; it only ever goes to the game on this PC.
+pub fn passphrase() -> Option<String> {
+    std::fs::read_to_string(passphrase_file()).ok().and_then(|s| clean(&s))
+}
+
+fn passphrase_file() -> std::path::PathBuf {
+    crate::dirs::config().join("telemetry-passphrase")
+}
+
+/// Keep it (empty: forget it). True if it can be one.
+pub fn set_passphrase(s: &str) -> bool {
+    if s.trim().is_empty() {
+        let _ = std::fs::remove_file(passphrase_file());
+        return true;
+    }
+    let Some(p) = clean(s) else { return false };
+    let file = passphrase_file();
+    if crate::dirs::save(&file, p).is_err() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600));
+    }
+    true
+}
+
+/// Up to 128 printable characters, as the game takes them.
+fn clean(s: &str) -> Option<String> {
+    let s = s.trim();
+    (!s.is_empty() && s.len() <= 128 && s.bytes().all(|b| (0x21..=0x7e).contains(&b))).then(|| s.to_string())
+}
+
+fn request(passphrase: Option<&str>) -> tonic::Request<TelemetryStreamRequest> {
+    let mut r = tonic::Request::new(TelemetryStreamRequest {});
+    if let Some(v) = passphrase.and_then(|p| format!("Bearer {p}").parse().ok()) {
+        r.metadata_mut().insert("authorization", v);
+    }
+    r
+}
+
+/// What `status` starts with when the game wants a passphrase, or another one.
+pub const LOCKED: &str = "the game wants its telemetry passphrase";
+
+/// Run the reader on its own thread. `port_up` is set by the monitor when the game listens on 2942.
+pub fn spawn(live: Arc<Mutex<Live>>, port_up: Arc<AtomicBool>) {
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio runtime");
+        rt.block_on(run(live, port_up));
+    });
+}
+
+fn set(live: &Arc<Mutex<Live>>, f: impl FnOnce(&mut Live)) {
+    if let Ok(mut l) = live.lock() {
+        f(&mut l);
+    }
+}
+
+async fn run(live: Arc<Mutex<Live>>, port_up: Arc<AtomicBool>) {
+    loop {
+        if !port_up.load(Ordering::Relaxed) {
+            set(&live, |l| {
+                l.connected = false;
+                l.port_up = false;
+                l.status = "waiting for the game to open 127.0.0.1:2942".into();
+            });
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            continue;
+        }
+
+        let result = stream_once(&live, &port_up).await;
+        set(&live, |l| {
+            if l.connected {
+                l.event(format!("telemetry stream lost: {}", result.as_ref().err().map(String::as_str).unwrap_or("ended")));
+            }
+            l.connected = false;
+            l.rate = 0.0;
+            l.window = None;
+            l.status = match &result {
+                Ok(()) => "stream ended; reconnecting".into(),
+                Err(e) => format!("{e}; retrying"),
+            };
+        });
+        // reconnect in 2 s; meanwhile keep saying whether the game itself is still there. A wrong
+        // passphrase isn't tried over and over: every 30 s, or as soon as there's another one
+        let locked = result.as_ref().is_err_and(|e| e == LOCKED);
+        let tried = passphrase();
+        for k in 0..if locked { 300 } else { 20 } {
+            if locked && (!port_up.load(Ordering::Relaxed) || k % 10 == 9 && passphrase() != tried) {
+                break;
+            }
+            set(&live, |l| l.port_up = port_up.load(Ordering::Relaxed));
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+}
+
+fn refused(s: tonic::Status) -> String {
+    match s.code() {
+        tonic::Code::Unauthenticated | tonic::Code::PermissionDenied => LOCKED.into(),
+        c => format!("game refused the stream ({c}: {})", s.message()),
+    }
+}
+
+async fn stream_once(live: &Arc<Mutex<Live>>, port_up: &Arc<AtomicBool>) -> Result<(), String> {
+    let channel = tonic::transport::Endpoint::from_static(ENDPOINT)
+        .connect_timeout(Duration::from_secs(2))
+        .connect()
+        .await
+        .map_err(|e| format!("connect failed ({e})"))?;
+    let mut client = GameTelemetryServiceClient::new(channel);
+    let mut stream = client
+        .telemetry_stream(request(passphrase().as_deref()))
+        .await
+        .map_err(refused)?
+        .into_inner();
+
+    set(live, |l| {
+        l.connected = true;
+        l.port_up = true;
+        l.connected_at = Some(crate::now_secs());
+        l.status = "streaming".into();
+        l.event("telemetry stream connected".into());
+    });
+
+    loop {
+        if !port_up.load(Ordering::Relaxed) {
+            return Err("game closed the port".into());
+        }
+        match tokio::time::timeout(SILENT, stream.message()).await {
+            Err(_) => return Err(format!("no data for {}s", SILENT.as_secs())),
+            Ok(Err(s)) if matches!(s.code(), tonic::Code::Unauthenticated | tonic::Code::PermissionDenied) => return Err(refused(s)),
+            Ok(Err(s)) => return Err(format!("stream error ({}: {})", s.code(), s.message())),
+            Ok(Ok(None)) => return Ok(()),
+            Ok(Ok(Some(frame))) => set(live, |l| l.frame(frame)),
+        }
+    }
+}
+
+/// A full 5.0 frame built from the game's own message types and run through the real decoder
+/// (Live::frame + to_value), so every feature can be tested against what 5.0 will send.
+/// `contract`: include a tracked contract with details (false = the block without details,
+/// as the game sends when nothing is tracked). Also the window's SC_NETMON_DEMO data.
+pub fn sample_50(contract: bool) -> Value {
+    use pb::*;
+    let place = |n: &str| LocationName { id: n.to_lowercase(), display_name: n.into() };
+    let now_ms = crate::now_secs() as i64 * 1000;
+    let f = TelemetryStreamResponse {
+        actor: Some(ActorFrame {
+            vitals: Some(ActorVitals {
+                health: Some(Gauge { current: 80.0, max: 100.0 }),
+                oxygen: Some(Gauge { current: 1.0, max: 1.0 }),
+                body_temperature: Some(Gauge { current: 36.6, max: 100.0 }),
+                ..Default::default()
+            }),
+            state: Some(ActorState {
+                locomotion: ActorLocomotionState::Seated as i32,
+                crew_role: ActorCrewRole::Pilot as i32,
+                seat_name: "MISC_Prospector_Seat_Pilot_970500544743".into(),
+                uec_balance: 125_000,
+                operator_mode: Some(ActorOperatorMode::Mining as i32),
+                location: Some(ActorLocation {
+                    hierarchy: vec![place("Stanton"), place("Crusader"), place("Daymar")],
+                    jurisdiction: Some(place("Crusader Industries")),
+                    armistice_zone: false,
+                }),
+                tracked_contract: Some(ActorContract {
+                    revision: 3,
+                    details: contract.then(|| ContractDetails {
+                        contract_id: "c-1".into(),
+                        title: "Deliver ore".into(),
+                        giver_name: "Shubin".into(),
+                        current_objective: Some(ContractObjective { text: "Mine 10 SCU of Agricium".into() }),
+                        objectives_completed: 1,
+                        objectives_total: 3,
+                        ends_at_unix_ms: Some(now_ms + 15 * 60 * 1000),
+                    }),
+                }),
+                crime_stat: 0,
+                player_name: "Tester".into(),
+            }),
+            environment: Some(ActorEnvironment { external_temperature: -20.0, ambient_radiation_rate: 0.0, breathable_atmosphere: false }),
+        }),
+        vehicle: Some(VehicleFrame {
+            state: Some(VehicleState {
+                name: "MISC_Prospector_970500544709".into(),
+                class_name: "MISC_Prospector".into(),
+                r#type: VehicleType::Spaceship as i32,
+                power: Some(VehiclePowerState { powerplants: true, engines: true, ..Default::default() }),
+                shields: Some(VehicleShields { level: 0.8, faces: vec![0.9, 0.7, 0.8, 0.8] }),
+                health: Some(0.95),
+                master_mode: Some(VehicleMasterModeState { mode: VehicleMasterMode::Scm as i32, spooled: true }),
+                quantum_travel: Some(VehicleQuantumTravel {
+                    state: QuantumTravelState::Traveling as i32,
+                    spool_ratio: 1.0,
+                    calibration_ratio: 1.0,
+                    destination: Some(place("Yela")),
+                    eta_seconds: Some(42.0),
+                    remaining_distance_m: Some(1.2e9),
+                }),
+                flight: Some(VehicleFlight {
+                    state: Some(VehicleFlightState { is_landed: false, gear: Some(1), ..Default::default() }),
+                    instruments: Some(VehicleFlightInstruments { speed: 3.0e7, hydrogen_fuel: 0.9, ..Default::default() }),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+        }),
+        game: Some(GameFrame {
+            state: GameState::InGame as i32,
+            menu_open: false,
+            game_mode: "SC_Default".into(),
+            debug: Some(GameDebugInfo {
+                fps: 58.0,
+                frame_time_ms: 17.2,
+                main_thread_ms: 12.4,
+                render_thread_ms: 9.8,
+                gpu_ms: Some(11.5),
+                vram: Some(VideoMemory { used_mb: 9800, budget_mb: 12000 }),
+                network: Some(NetworkStats { ping_ms: 62.0, packet_loss_percent: 0.0, bits_per_second_in: 480_000, bits_per_second_out: 96_000 }),
+                server: Some(ServerPerformance { fps: 24.0, min_frame_time_ms: 30.0, max_frame_time_ms: 90.0, hitch_count: 2 }),
+                universe_time_unix_ms: now_ms,
+                shard_id: Some("pub_euw1b_11218823_110".into()),
+                shard_name: Some("EU West 1B".into()),
+            }),
+        }),
+        ..Default::default()
+    };
+    let mut live = Live::default();
+    live.frame(f);
+    live.to_value()
+}
+
+#[cfg(test)]
+mod stream50_tests {
+    use serde_json::Value;
+
+    #[test]
+    fn vtol_is_off_on_ships_without_it() {
+        use super::name_vehicle;
+        use serde_json::{json, Value};
+        let vtol = |class: &str, id: &str, sent: Value| {
+            let mut v = json!({ "state": { "class_name": class, "name": format!("{class}_{id}"), "flight": { "state": { "vtol": sent } } } });
+            name_vehicle(&mut v);
+            v["state"]["flight"]["state"]["vtol"].clone()
+        };
+        // as the game sent it for a Hurricane on 2026-12-12: "deployed" on a ship with no VTOL
+        assert_eq!(vtol("ANVL_Hurricane", "100001", json!(3)), json!(1));
+        assert_eq!(vtol("ANVL_Hurricane", "100001", Value::Null), json!(1));
+        // ships with VTOL, and ones the list doesn't know, keep what the game says
+        for class in ["DRAK_Cutlass_Black", "ANVL_Valkyrie", "RSI_Perseus", "NEW_Ship"] {
+            assert_eq!(vtol(class, "100002", json!(3)), json!(3), "{class}");
+            assert_eq!(vtol(class, "100002", Value::Null), Value::Null, "{class}");
+        }
+        // seen moving: the list is wrong for this ship, so believe the game
+        assert_eq!(vtol("ANVL_Arrow", "100003", json!(2)), json!(2));
+        assert_eq!(vtol("ANVL_Arrow", "100003", json!(3)), json!(3));
+        assert_eq!(vtol("ANVL_Arrow", "100004", json!(3)), json!(1));
+    }
+
+    #[test]
+    fn decoder_keeps_every_50_field() {
+        let v = super::sample_50(true);
+        let a = &v["sections"]["actor"]["data"]["state"];
+        assert_eq!(a["location"]["hierarchy"][2]["display_name"], "Daymar");
+        assert_eq!(a["tracked_contract"]["details"]["title"], "Deliver ore");
+        assert_eq!(a["operator_mode"], 7);
+        assert_eq!(a["seat_name"], "Pilot seat");
+        let s = &v["sections"]["vehicle"]["data"]["state"];
+        assert_eq!(s["quantum_travel"]["state"], 4);
+        assert_eq!(s["quantum_travel"]["destination"]["display_name"], "Yela");
+        assert_eq!(s["master_mode"]["mode"], 2);
+        assert_eq!(s["shields"]["faces"].as_array().map(Vec::len), Some(4));
+        assert!(s["name"].as_str().unwrap_or("").contains("Prospector"), "{}", s["name"]);
+        let g = &v["sections"]["game"]["data"];
+        assert_eq!(g["state"], 3);
+        assert_eq!(g["debug"]["server"]["fps"], 24.0);
+        assert_eq!(g["debug"]["network"]["ping_ms"], 62.0);
+        assert_eq!(g["debug"]["shard_name"], "EU West 1B");
+        // blocks the game doesn't send come out as null, not missing
+        let none = super::sample_50(false);
+        assert!(none["sections"]["actor"]["data"]["state"]["tracked_contract"]["details"].is_null());
+        assert_eq!(none["sections"]["vehicle"]["data"]["state"]["doors"], Value::Null);
+    }
+
+    /// Every consumer reads the 5.0 frame: Auto profile states, insights, session log,
+    /// resources (location + ship type).
+    #[test]
+    fn features_read_the_50_frame() {
+        let v = super::sample_50(true);
+        let mut ins = crate::smart::Insights::default();
+        ins.update(&v);
+        assert!(ins.quantum, "quantum travel state 4");
+        assert!(!ins.powered_off, "power block says the plant is on");
+        let sit = crate::autoprofile::situation_with(&v, &ins);
+        for tag in ["pilot", "seated", "mining", "quantum"] {
+            assert!(sit.tags.contains(tag), "missing {tag}: {:?}", sit.tags);
+        }
+        assert_eq!((sit.career.as_str(), sit.role.as_str()), ("Industrial", "Light Mining"));
+        assert_eq!(crate::resources::place_from_game(&v).as_deref(), Some("daymar"));
+        assert_eq!(crate::resources::category(&v).map(|c| c.0), Some("ship"));
+        let mut s = crate::session::Session::new(false);
+        s.update(&v, &ins);
+        assert!(s.timeline.iter().any(|(_, t)| t == "Contract: Deliver ore"), "{:?}", s.timeline);
+        assert_eq!(s.wallet, Some(125_000));
+        // a contract block without details must not log a phantom contract
+        let mut s2 = crate::session::Session::new(false);
+        s2.update(&super::sample_50(false), &ins);
+        assert!(!s2.timeline.iter().any(|(_, t)| t.starts_with("Contract")), "{:?}", s2.timeline);
+    }
+
+    /// The 4.10 LIVE shape: no power block (null) must not read as "powered off".
+    #[test]
+    fn missing_power_block_is_not_powered_off() {
+        let mut v = super::sample_50(false);
+        v["sections"]["vehicle"]["data"]["state"]["power"] = Value::Null;
+        let mut ins = crate::smart::Insights::default();
+        ins.update(&v);
+        assert!(!ins.powered_off);
+    }
+
+    /// 5.0 features built on the sample: notices, performance, crime stat, shield faces, states.
+    #[test]
+    fn features_50_batch() {
+        use std::time::{Duration, Instant};
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let base = super::sample_50(true);
+        let mut ins = crate::smart::Insights::default();
+        let mut sess = crate::session::Session::new(false);
+        // performance history and the new Auto states
+        for k in 0..3 {
+            ins.update_at(&base, at(k));
+            sess.update_at(&base, &ins, at(k));
+        }
+        assert!(ins.perf.ping.len() >= 2 && ins.perf.server_fps.iter().all(|f| *f == 24.0));
+        assert!(!ins.server_degraded);
+        let sit = crate::autoprofile::situation_with(&base, &ins);
+        assert!(sit.tags.contains("scm"), "{:?}", sit.tags);
+        assert_eq!(sess.shard.as_deref(), Some("EU West 1B"));
+        // contract ends in 15 min: no warning yet
+        assert!(!sess.notices.iter().any(|(k, _)| k.starts_with("contract")));
+        // armistice entry + new jurisdiction + crime stat up + rear shields down
+        let mut v = base.clone();
+        let st = &mut v["sections"]["actor"]["data"]["state"];
+        st["location"]["armistice_zone"] = serde_json::json!(true);
+        st["location"]["jurisdiction"]["display_name"] = serde_json::json!("Hurston Dynamics");
+        st["crime_stat"] = serde_json::json!(2);
+        st["tracked_contract"]["details"]["ends_at_unix_ms"] = serde_json::json!((crate::now_secs() as i64 + 90) * 1000);
+        v["sections"]["vehicle"]["data"]["state"]["shields"]["faces"] = serde_json::json!([0.9, 0.1, 0.8, 0.8]);
+        ins.update_at(&v, at(4));
+        sess.update_at(&v, &ins, at(4));
+        let keys: Vec<&str> = sess.notices.iter().map(|(k, _)| *k).collect();
+        for k in ["entering_armistice", "jurisdiction_change", "crime_stat_increased", "contract_2min"] {
+            assert!(keys.contains(&k), "missing {k}: {keys:?}");
+        }
+        assert!(crate::autoprofile::situation_with(&v, &ins).tags.contains("armistice"));
+        assert_eq!(ins.faces_down, vec!["back".to_string()]);
+        assert_eq!(ins.last_hit_face.map(|(i, _)| i), Some(1));
+        assert!(ins.threat >= crate::smart::Level::Amber);
+        // the location trail: Daymar after 15 s there
+        for k in 5..25 {
+            ins.update_at(&v, at(k));
+            sess.update_at(&v, &ins, at(k));
+        }
+        assert_eq!(sess.trail(), ["Daymar".to_string()]);
+        // server under 10 fps for 10 s: degraded
+        let mut slow = v.clone();
+        slow["sections"]["game"]["data"]["debug"]["server"]["fps"] = serde_json::json!(6.0);
+        for k in 30..42 {
+            ins.update_at(&slow, at(k));
+        }
+        assert!(ins.server_degraded);
+    }
+}
+
+#[cfg(test)]
+mod passphrase_tests {
+    use super::*;
+
+    #[test]
+    fn the_passphrase_is_sent_as_the_game_wants_it() {
+        assert!(request(None).metadata().get("authorization").is_none(), "LIVE 4.10 has none");
+        assert_eq!(request(Some("able-Baker-42")).metadata().get("authorization").unwrap(), "Bearer able-Baker-42");
+        assert_eq!(clean("  able-Baker-42\r\n").as_deref(), Some("able-Baker-42"));
+        for bad in ["", "  ", "two words", "line\nbreak", "caf\u{e9}", &"x".repeat(129)] {
+            assert_eq!(clean(bad), None, "{bad:?}");
+        }
+        assert_eq!(refused(tonic::Status::unauthenticated("no")), LOCKED);
+        assert!(refused(tonic::Status::unavailable("busy")).contains("busy"));
+    }
+}

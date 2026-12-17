@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; font-size: 13px; color: #d8e1ec; background: transparent; margin: 8px; }
+  label { display: block; margin-bottom: 4px; color: #b4c2d3; }
+  select { width: 100%; padding: 4px; background: #ffffff; color: #1b2633; border: 1px solid #8a9bb0; border-radius: 4px; }
+  option { background: #ffffff; color: #1b2633; }
+  select:disabled, input:disabled { color: #4f6072; }
+</style></head>
+<body>
+  <label for="which">Dial</label>
+  <select id="which" onchange="save()">
+    <optgroup label="Power">
+      <option value="pips_engines">Engine power (pips −/+, press: reset power)</option>
+      <option value="pips_shields">Shield power (pips −/+, press: reset power)</option>
+      <option value="pips_weapons">Weapon power (pips −/+, press: reset power)</option>
+      <option value="power">Power throttle (−/+)</option>
+    </optgroup>
+    <optgroup label="Flight">
+      <option value="speedlimit">Speed limiter (−/+, press: on/off)</option>
+      <option value="accel">Acceleration limit (−/+)</option>
+      <option value="screens">Ship screens (previous/next screen, press: main screen)</option>
+      <option value="zoom">Zoom (out/in)</option>
+    </optgroup>
+    <optgroup label="Weapons and targets">
+      <option value="weapongroup">Weapon group (previous/next)</option>
+      <option value="missiletype">Missile type (previous/next, press: missile mode)</option>
+      <option value="missiles">Armed missiles (−/+, press: next missile type)</option>
+      <option value="convergence">Weapon convergence (nearer/further)</option>
+      <option value="decoyburst">Decoy burst (−/+, press: launch decoy)</option>
+      <option value="bombrange">Bomb range (−/+, press: reset)</option>
+      <option value="target">Hostiles (previous/next, press: clear lock)</option>
+      <option value="friendlies">Friendlies (previous/next, press: clear lock)</option>
+      <option value="subtarget">Sub-target (previous/next, press: main target)</option>
+      <option value="turret">Remote turret (prev/next, press: exit)</option>
+      <option value="tlimiter">Turret limiter (−/+, press: on/off)</option>
+    </optgroup>
+    <optgroup label="Mining, salvage, tractor">
+      <option value="laserpower">Mining laser power (−/+, press: laser switch)</option>
+      <option value="spacing">Salvage beam spacing (−/+, press: focus all)</option>
+      <option value="modifiers">Salvage modifiers (left/right)</option>
+      <option value="focus">Salvage focus (left/right, press: focus all)</option>
+      <option value="tractor">Ship tractor beam distance (−/+)</option>
+    </optgroup>
+    <optgroup label="On foot">
+      <option value="walkspeed">Walking speed (−/+, press: walk/run)</option>
+      <option value="weapon">Weapon (previous/next, press: reload)</option>
+      <option value="handtractor">Hand tractor beam distance (−/+, press: let go)</option>
+      <option value="zeroing">Weapon zeroing (−/+)</option>
+    </optgroup>
+  </select>
+  <p style="color:#7d8ca0;font-size:12px">One click of the dial taps your own game key once; the touch strip shows the function, your last step and what a press does. Values the game does not report (power pips, laser power, the speed limit) are never guessed.</p>
+  <p style="color:#7d8ca0;font-size:12px">Some controls are on the mouse wheel in the game (speed limiter, acceleration limit, weapon group, missile type, laser power, walking speed); for those a click sends one wheel step. The game has no keys for "previous" hostile, friendly or sub-target, the next / previous weapon on foot, or the main screen: bind them in the game to use them here.</p>
+<script>
+  // Stream Deck / OpenDeck property inspector: OpenDeck calls this with the connection details
+  let ws, ctx;
+  function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+    ctx = uuid;
+    const settings = (JSON.parse(actionInfo).payload || {}).settings || {};
+    const sel = document.getElementById("which");
+    if (settings.which) sel.value = settings.which;
+    ws = new WebSocket("ws://127.0.0.1:" + port);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ event: registerEvent, uuid: uuid }));
+      if (!settings.which) save();   // store the default so the key shows it
+    };
+  }
+  function save() {
+    ws && ws.send(JSON.stringify({ event: "setSettings", context: ctx, payload: { which: document.getElementById("which").value } }));
+  }
+</script>
+  <script src="style.js"></script>
+</body></html>

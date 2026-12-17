@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; font-size: 13px; color: #d8e1ec; background: transparent; margin: 8px; }
+  label { display: block; margin-bottom: 4px; color: #b4c2d3; }
+  select { width: 100%; padding: 4px; background: #ffffff; color: #1b2633; border: 1px solid #8a9bb0; border-radius: 4px; }
+  option { background: #ffffff; color: #1b2633; }
+  select:disabled, input:disabled { color: #4f6072; }
+</style></head>
+<body>
+  <label for="which">Show</label>
+  <select id="which" onchange="save()">
+    <option value="outside">Outside temperature</option>
+    <option value="radiation">Radiation</option>
+    <option value="air">Breathable air</option>
+    <option value="gravity">Gravity</option>
+    <option value="pressure">Pressure</option>
+  </select>
+<script>
+  // Stream Deck / OpenDeck property inspector: OpenDeck calls this with the connection details
+  let ws, ctx;
+  function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+    ctx = uuid;
+    const settings = (JSON.parse(actionInfo).payload || {}).settings || {};
+    const sel = document.getElementById("which");
+    if (settings.which) sel.value = settings.which;
+    ws = new WebSocket("ws://127.0.0.1:" + port);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ event: registerEvent, uuid: uuid }));
+      if (!settings.which) save();   // store the default so the key shows it
+    };
+  }
+  function save() {
+    ws && ws.send(JSON.stringify({ event: "setSettings", context: ctx, payload: { which: document.getElementById("which").value } }));
+  }
+</script>
+  <script src="style.js"></script>
+</body></html>

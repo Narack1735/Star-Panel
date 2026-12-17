@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; font-size: 13px; color: #d8e1ec; background: transparent; margin: 8px; }
+  label { display: block; margin-bottom: 4px; color: #b4c2d3; }
+  select { width: 100%; padding: 4px; background: #ffffff; color: #1b2633; border: 1px solid #8a9bb0; border-radius: 4px; }
+  option { background: #ffffff; color: #1b2633; }
+  select:disabled, input:disabled { color: #4f6072; }
+</style></head>
+<body>
+  <label for="which">Show</label>
+  <select id="which" onchange="save()">
+    <option value="mobiglas">mobiGlas</option>
+    <option value="map">Map (star map)</option>
+    <option value="inventory">Inventory</option>
+    <option value="flashlight">Flashlight</option>
+    <option value="helmet">Helmet on / off</option>
+    <option value="visorwipe">Wipe visor</option>
+    <option value="thirdperson">Third person view</option>
+    <option value="pit">Personal inner thought (PIT) menu</option>
+    <option value="interact">Interaction mode (hold)</option>
+    <option value="emotes">Emote menu</option>
+    <option value="recall">Recall last vehicle</option>
+    <option value="corpse">Dismiss corpse marker</option>
+    <option value="accept">Accept notification (invite, party, shared mission)</option>
+    <option value="reject">Reject notification</option>
+    <optgroup label="Stance">
+      <option value="crouch">Crouch</option>
+      <option value="prone">Prone</option>
+      <option value="walk">Walk</option>
+    </optgroup>
+    <optgroup label="Weapons">
+      <option value="primary">Select primary weapon</option>
+      <option value="secondary">Select secondary weapon</option>
+      <option value="sidearm">Select sidearm</option>
+      <option value="melee">Select melee</option>
+      <option value="gadget">Select gadget</option>
+      <option value="unarmed">Unarmed combat</option>
+      <option value="reload">Reload</option>
+      <option value="holster">Holster weapon (hold)</option>
+      <option value="firemode">Change fire mode</option>
+      <option value="lower">Lower / raise weapon</option>
+      <option value="underbarrel">Underbarrel attachment</option>
+      <option value="customize">Customize weapon</option>
+      <option value="zeroup">Zeroing +</option>
+      <option value="zerodown">Zeroing −</option>
+      <option value="repool">Repool ammunition</option>
+      <option value="nextweapon">Next weapon</option>
+      <option value="prevweapon">Previous weapon</option>
+      <option value="inspect">Inspect item</option>
+      <option value="drop">Drop item</option>
+    </optgroup>
+    <optgroup label="Quick select (hold for the radial menu)">
+      <option value="grenades">Throwables</option>
+      <option value="consumables">Consumables (med pens, food)</option>
+    </optgroup>
+    <optgroup label="Medical">
+      <option value="rescue">Request rescue while downed (hold)</option>
+    </optgroup>
+  </select>
+  <p style="color:#9aa9bb;font-size:12px;margin-top:10px">Pressing the key sends your keyboard binding for this on-foot function to the focused window (the game). The game key is held for as long as you hold the deck key, so hold actions (holster, radial menus, request rescue) work. The game doesn't report on-foot states such as flashlight or helmet, so the key lights up when you're on foot or in EVA and dims when seated. A few functions are unbound in the game until you bind a key there; they show "unbound" until then.</p>
+<script>
+  // Stream Deck / OpenDeck property inspector: OpenDeck calls this with the connection details
+  let ws, ctx;
+  function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+    ctx = uuid;
+    const settings = (JSON.parse(actionInfo).payload || {}).settings || {};
+    const sel = document.getElementById("which");
+    if (settings.which) sel.value = settings.which;
+    ws = new WebSocket("ws://127.0.0.1:" + port);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ event: registerEvent, uuid: uuid }));
+      if (!settings.which) save();   // store the default so the key shows it
+    };
+  }
+  function save() {
+    ws && ws.send(JSON.stringify({ event: "setSettings", context: ctx, payload: { which: document.getElementById("which").value } }));
+  }
+</script>
+  <script src="style.js"></script>
+</body></html>

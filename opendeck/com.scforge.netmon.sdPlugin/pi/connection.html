@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; font-size: 13px; color: #d8e1ec; background: transparent; margin: 8px; }
+  label { display: block; margin-bottom: 4px; color: #b4c2d3; }
+  select { width: 100%; padding: 4px; background: #ffffff; color: #1b2633; border: 1px solid #8a9bb0; border-radius: 4px; }
+  option { background: #ffffff; color: #1b2633; }
+  select:disabled, input:disabled { color: #4f6072; }
+</style></head>
+<body>
+  <label for="which">Show</label>
+  <select id="which" onchange="save()">
+    <optgroup label="Link">
+      <option value="link">Telemetry link</option>
+    </optgroup>
+    <optgroup label="Network and performance">
+      <option value="net">Network summary (ping, loss, server)</option>
+      <option value="ping">Ping</option>
+      <option value="loss">Packet loss</option>
+      <option value="serverfps">Server FPS</option>
+      <option value="clientfps">Your FPS</option>
+      <option value="gpu">GPU and VRAM</option>
+      <option value="shard">Shard</option>
+    </optgroup>
+  </select>
+  <div id="stylebox">
+  <label for="style" style="margin-top:10px">Style</label>
+  <select id="style" onchange="save()">
+    <option value="graph">Graph (last minute)</option>
+    <option value="gauge">Gauge</option>
+  </select>
+  </div>
+<script>
+  // Stream Deck / OpenDeck property inspector: OpenDeck calls this with the connection details
+  let ws, ctx;
+  function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+    ctx = uuid;
+    const settings = (JSON.parse(actionInfo).payload || {}).settings || {};
+    const sel = document.getElementById("which");
+    if (settings.which) sel.value = settings.which;
+    if (settings.style) document.getElementById("style").value = settings.style;
+    ws = new WebSocket("ws://127.0.0.1:" + port);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ event: registerEvent, uuid: uuid }));
+      if (!settings.which) save();   // store the default so the key shows it
+    };
+    ws.onmessage = (m) => {          // a key press swaps the style: keep the dropdown in step
+      const ev = JSON.parse(m.data);
+      const s = (ev.payload || {}).settings;
+      if (ev.event === "didReceiveSettings" && s && s.style) document.getElementById("style").value = s.style;
+    };
+  }
+  function save() {
+    ws && ws.send(JSON.stringify({ event: "setSettings", context: ctx, payload: { which: document.getElementById("which").value, style: document.getElementById("style").value } }));
+  }
+</script>
+  <p style="color:#9aa9bb;font-size:12px;margin-top:10px">The telemetry link, or live game performance (needs 5.0). Press a performance key to swap between graph and gauge.</p>
+  <script src="style.js"></script>
+</body></html>

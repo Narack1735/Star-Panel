@@ -1,0 +1,185 @@
+landing	GEAR
+gear_down	GEAR DOWN
+gear_up	GEAR UP
+gear_deploying	DEPLOYING
+gear_retracting	RETRACTING
+vtol	VTOL
+vtol_on	VTOL ON
+vtol_off	VTOL OFF
+vtol_deploying	VTOL ON…
+vtol_retracting	VTOL OFF…
+config	CONFIG
+lights	LIGHTS
+coupled	COUPLED
+ready	FLT READY
+cruise	CRUISE
+esp	ESP
+prox	PROX
+lightamp	LIGHT AMP
+f_map	MAP
+master	MASTER
+limiter	LIMITER
+greset	G RESET
+doors	DOORS
+doors_open	DOORS OPEN
+doors_closed	DOORS SHUT
+locks	LOCKS
+locks_locked	LOCKED
+locks_unlocked	UNLOCKED
+accept	ACCEPT
+reject	REJECT
+atc	ATC
+autoland	AUTOLAND
+dock	DOCK
+portlocks	PORT LOCK
+power	POWER
+engines	ENGINES
+weapons	WEAPONS
+throttleup	THROTTLE +
+throttledown	THROTTLE −
+pwrreset	PWR RESET
+engup	ENGINES +
+engdown	ENGINES −
+wpnup	WEAPONS +
+wpndown	WEAPONS −
+shdup	SHIELDS +
+shddown	SHIELDS −
+shields	SHIELDS
+shfront	FRONT
+shback	BACK
+shleft	LEFT
+shright	RIGHT
+shtop	TOP
+shbottom	BOTTOM
+shreset	SHLD RESET
+missilemode	MISSILES
+gunsmode	GUNS
+decoy	DECOY
+scan	SCAN
+ping	RADAR PING
+gimbals	GIMBALS
+gimbals_locked	GIMBALS
+hostiles	HOSTILES
+hostilenear	NEAREST
+friendlies	FRIENDLIES
+attackers	ATTACKERS
+subtarget	SUB-TARGET
+subreset	MAIN TGT
+reticle	RETICLE
+unlock	UNLOCK
+hail	HAIL
+lookahead	LOOK AHEAD
+pin1	PIN 1
+pin2	PIN 2
+pin3	PIN 3
+unpinall	CLEAR PINS
+piplag	LEAD / LAG
+pipsingle	PIP / GUN
+preclines	PREC LINES
+pipfade	PIP FADE
+magnify	MAGNIFY
+convup	CONVERGE +
+convdown	CONVERGE −
+stagger	STAGGERED
+group1	GROUP 1
+group2	GROUP 2
+group3	GROUP 3
+group4	GROUP 4
+mslup	MISSILES +
+msldown	MISSILES −
+mslnext	NEXT MSL
+mslreset	MSL RESET
+bombimpact	IMPACT PT
+bombrangeup	RANGE +
+bombrangedown	RANGE −
+bombrangereset	RNG RESET
+emp	EMP
+qedjam	QED JAM
+qedsnare	QED SNARE
+noise	NOISE
+decoyup	DECOY +
+decoydown	DECOY −
+panic	PANIC
+miningmode	MINING
+laserswitch	SWITCH LSR
+laserup	LASER +
+laserdown	LASER −
+module1	MODULE 1
+module2	MODULE 2
+module3	MODULE 3
+beamhilo	BEAM HI/LO
+jettison	JETTISON
+salvagemode	SALVAGE
+firel	FIRE LEFT
+firer	FIRE RIGHT
+fracture	FRACTURE
+disint	DISINTEGRATE
+focusall	FOCUS ALL
+focusl	FOCUS L
+focusr	FOCUS R
+sgimbal	GIMBAL
+sgimreset	GIMB RESET
+spacingup	SPACING +
+spacingdown	SPACING −
+modl	MODIFIER L
+modr	MODIFIER R
+tracup	TRACTOR +
+tracdown	TRACTOR −
+tracdetach	DETACH
+gyro	GYRO
+recenter	RECENTER
+tposition	POSITION
+tnext	NEXT TURRET
+tprev	PREV TURRET
+texit	EXIT TURRET
+tmouse	MOUSE
+tesp	TURRET ESP
+tlimiter	TURN LIMIT
+tlimup	TURN LIM +
+tlimdown	TURN LIM −
+g_horn	HORN
+g_brake	BRAKE
+g_autobrake	AUTO BRAKE
+g_gboost	BOOST
+g_lockrot	LOCK P / Y
+g_camera	CAMERA
+g_freelook	FREELOOK
+g_lookbehind	LOOK BEHIND
+g_zoomin	ZOOM +
+g_zoomout	ZOOM −
+f_mobiglas	MOBIGLAS
+f_inventory	INVENTORY
+f_flashlight	FLASHLIGHT
+f_helmet	HELMET
+f_visorwipe	VISOR WIPE
+f_thirdperson	3RD PERSON
+f_pit	PIT MENU
+f_interact	INTERACT
+f_emotes	EMOTES
+f_recall	RECALL
+f_corpse	CLR MARKER
+f_crouch	CROUCH
+f_prone	PRONE
+f_walk	WALK
+f_primary	PRIMARY
+f_secondary	SECONDARY
+f_sidearm	SIDEARM
+f_melee	MELEE
+f_gadget	GADGET
+f_unarmed	UNARMED
+f_reload	RELOAD
+f_holster	HOLSTER
+f_firemode	FIRE MODE
+f_lower	LOWER WPN
+f_underbarrel	UNDERBARREL
+f_customize	CUSTOMIZE
+f_zeroup	ZERO +
+f_zerodown	ZERO −
+f_repool	REPOOL
+f_nextweapon	NEXT WPN
+f_prevweapon	PREV WPN
+f_inspect	INSPECT
+f_drop	DROP
+f_grenades	THROWABLES
+f_consumables	CONSUMABLES
+f_rescue	RESCUE

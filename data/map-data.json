@@ -1,0 +1,1928 @@
+{
+ "systems": {
+  "stanton": {
+   "name": "Stanton",
+   "star": "stanton",
+   "bodies": [
+    {"id":"stanton","name":"Stanton","type":"star"},
+    {"id":"hurston","name":"Hurston","type":"planet","gm":12.85,"lon":0,"note":"Stanton I"},
+    {"id":"crusader","name":"Crusader","type":"planet","gm":19.149,"lon":-172,"note":"Stanton II"},
+    {"id":"arccorp","name":"ArcCorp","type":"planet","gm":28.917,"lon":-50,"note":"Stanton III"},
+    {"id":"microtech","name":"microTech","type":"planet","gm":43.443,"lon":58.9,"note":"Stanton IV"},
+    {"id":"aaron-halo","name":"Aaron Halo","type":"belt","gm":20.495,"inner":19.598,"outer":21.393},
+    {"id":"arial","name":"Arial","type":"moon","parent":"hurston","km":52659,"lon":-36.7},
+    {"id":"aberdeen","name":"Aberdeen","type":"moon","parent":"hurston","km":68815,"lon":36.5},
+    {"id":"magda","name":"Magda","type":"moon","parent":"hurston","km":94247,"lon":-127.8},
+    {"id":"ita","name":"Ita","type":"moon","parent":"hurston","km":116686,"lon":100},
+    {"id":"cellin","name":"Cellin","type":"moon","parent":"crusader","km":50866,"lon":-120},
+    {"id":"daymar","name":"Daymar","type":"moon","parent":"crusader","km":63277,"lon":60},
+    {"id":"yela","name":"Yela","type":"moon","parent":"crusader","km":79289,"lon":140},
+    {"id":"yela-ring","name":"Yela Asteroid Ring","type":"belt","parent":"yela","inner":482,"outer":782,"km":632},
+    {"id":"lyria","name":"Lyria","type":"moon","parent":"arccorp","km":119828,"lon":14.6},
+    {"id":"wala","name":"Wala","type":"moon","parent":"arccorp","km":257308,"lon":143.9},
+    {"id":"calliope","name":"Calliope","type":"moon","parent":"microtech","km":65920,"lon":-165.1},
+    {"id":"clio","name":"Clio","type":"moon","parent":"microtech","km":95850,"lon":-81.2},
+    {"id":"euterpe","name":"Euterpe","type":"moon","parent":"microtech","km":107810,"lon":-76},
+    {"id":"lorville","name":"Lorville","type":"city","parent":"hurston","km":821,"lon":-113.6},
+    {"id":"orison","name":"Orison","type":"city","parent":"crusader","km":5365,"lon":-9.3},
+    {"id":"area18","name":"Area18","type":"city","parent":"arccorp","km":756,"lon":-171.1},
+    {"id":"new-babbage","name":"New Babbage","type":"city","parent":"microtech","km":669,"lon":-141.2},
+    {"id":"everus-harbor","name":"Everus Harbor","type":"station","parent":"hurston","km":1036,"lon":-119.3},
+    {"id":"seraphim","name":"Seraphim Station","type":"station","parent":"crusader","km":6037,"lon":-13.3},
+    {"id":"baijini-point","name":"Baijini Point","type":"station","parent":"arccorp","km":836,"lon":-157.4},
+    {"id":"port-tressler","name":"Port Tressler","type":"station","parent":"microtech","km":783,"lon":-135.8},
+    {"id":"kareah","name":"Security Post Kareah","type":"station","parent":"cellin","km":420,"lon":-88.4},
+    {"id":"gundo","name":"Covalex Hub Gundo","type":"station","parent":"daymar","km":500,"lon":118.8},
+    {"id":"grim-hex","name":"Grim HEX","type":"station","parent":"yela","km":686,"lon":146},
+    {"id":"hur-l1","name":"HUR-L1 Green Glade Station","short":"HUR-L1","type":"lagrange","parent":"hurston","lp":1,"gm":11.561,"lon":0},
+    {"id":"hur-l2","name":"HUR-L2 Faithful Dream Station","short":"HUR-L2","type":"lagrange","parent":"hurston","lp":2,"gm":14.14,"lon":0},
+    {"id":"hur-l3","name":"HUR-L3 Thundering Express Station","short":"HUR-L3","type":"lagrange","parent":"hurston","lp":3,"gm":12.845,"lon":-180},
+    {"id":"hur-l4","name":"HUR-L4 Melodic Fields Station","short":"HUR-L4","type":"lagrange","parent":"hurston","lp":4,"gm":12.848,"lon":60},
+    {"id":"hur-l5","name":"HUR-L5 High Course Station","short":"HUR-L5","type":"lagrange","parent":"hurston","lp":5,"gm":12.85,"lon":-60},
+    {"id":"cru-l1","name":"CRU-L1 Ambitious Dream Station","short":"CRU-L1","type":"lagrange","parent":"crusader","lp":1,"gm":17.237,"lon":-172},
+    {"id":"cru-l2","name":"CRU-L2","short":"CRU-L2","type":"lagrange","parent":"crusader","lp":2,"gm":21.063,"lon":-172},
+    {"id":"cru-l3","name":"CRU-L3","short":"CRU-L3","type":"lagrange","parent":"crusader","lp":3,"gm":19.149,"lon":8},
+    {"id":"cru-l4","name":"CRU-L4 Shallow Fields Station","short":"CRU-L4","type":"lagrange","parent":"crusader","lp":4,"gm":19.145,"lon":-112},
+    {"id":"cru-l5","name":"CRU-L5 Beautiful Glen Station","short":"CRU-L5","type":"lagrange","parent":"crusader","lp":5,"gm":19.148,"lon":128},
+    {"id":"arc-l1","name":"ARC-L1 Wide Forest Station","short":"ARC-L1","type":"lagrange","parent":"arccorp","lp":1,"gm":26.03,"lon":-50},
+    {"id":"arc-l2","name":"ARC-L2 Lively Pathway Station","short":"ARC-L2","type":"lagrange","parent":"arccorp","lp":2,"gm":31.813,"lon":-50},
+    {"id":"arc-l3","name":"ARC-L3 Modern Express Station","short":"ARC-L3","type":"lagrange","parent":"arccorp","lp":3,"gm":28.922,"lon":150},
+    {"id":"arc-l4","name":"ARC-L4 Faint Glen Station","short":"ARC-L4","type":"lagrange","parent":"arccorp","lp":4,"gm":28.915,"lon":10},
+    {"id":"arc-l5","name":"ARC-L5 Yellow Core Station","short":"ARC-L5","type":"lagrange","parent":"arccorp","lp":5,"gm":28.921,"lon":-110},
+    {"id":"mic-l1","name":"MIC-L1 Shallow Frontier Station","short":"MIC-L1","type":"lagrange","parent":"microtech","lp":1,"gm":39.099,"lon":58.9},
+    {"id":"mic-l2","name":"MIC-L2 Long Forest Station","short":"MIC-L2","type":"lagrange","parent":"microtech","lp":2,"gm":47.798,"lon":58.9},
+    {"id":"mic-l3","name":"MIC-L3 Endless Odyssey Station","short":"MIC-L3","type":"lagrange","parent":"microtech","lp":3,"gm":43.433,"lon":-121.1},
+    {"id":"mic-l4","name":"MIC-L4 Red Crossroads Station","short":"MIC-L4","type":"lagrange","parent":"microtech","lp":4,"gm":43.451,"lon":118.9},
+    {"id":"mic-l5","name":"MIC-L5 Modern Icarus Station","short":"MIC-L5","type":"lagrange","parent":"microtech","lp":5,"gm":43.457,"lon":-1.1},
+    {"id":"hur-mb1","name":"Mining Base #WUO-ZRU","short":"#WUO-ZRU","type":"mining","parent":"hurston","km":122578,"lon":179.2},
+    {"id":"hur-mb2","name":"Mining Base #7LI-0OA","short":"#7LI-0OA","type":"mining","parent":"hurston","km":89081,"lon":167.5},
+    {"id":"hur-mb3","name":"Mining Base #365-YNZ","short":"#365-YNZ","type":"mining","parent":"hurston","km":126977,"lon":155.2},
+    {"id":"hur-mb4","name":"Mining Base #IGB-FXW","short":"#IGB-FXW","type":"mining","parent":"hurston","km":106237,"lon":101.1},
+    {"id":"hur-mb5","name":"Mining Base #BBR-4JQ","short":"#BBR-4JQ","type":"mining","parent":"hurston","km":111078,"lon":44.2},
+    {"id":"hur-mb6","name":"Mining Base #01K-I43","short":"#01K-I43","type":"mining","parent":"hurston","km":81223,"lon":43.6},
+    {"id":"hur-mb7","name":"Mining Base #LBP-UN5","short":"#LBP-UN5","type":"mining","parent":"hurston","km":105165,"lon":-36.7},
+    {"id":"hur-mb8","name":"Mining Base #6IN-P02","short":"#6IN-P02","type":"mining","parent":"hurston","km":63148,"lon":-43.9},
+    {"id":"hur-mb9","name":"Mining Base #ODD-E9B","short":"#ODD-E9B","type":"mining","parent":"hurston","km":118687,"lon":-117.9},
+    {"id":"hur-mb10","name":"Mining Base #R08-Y3K","short":"#R08-Y3K","type":"mining","parent":"hurston","km":68958,"lon":-151.9},
+    {"id":"hur-mb11","name":"Mining Base #YTO-GLQ","short":"#YTO-GLQ","type":"mining","parent":"hurston","km":149990,"lon":90.7},
+    {"id":"cru-mb1","name":"Mining Base #R75-5PZ","short":"#R75-5PZ","type":"mining","parent":"crusader","km":33608,"lon":151.8},
+    {"id":"cru-mb2","name":"Mining Base #Z48-013","short":"#Z48-013","type":"mining","parent":"crusader","km":92626,"lon":154.7},
+    {"id":"cru-mb3","name":"Mining Base #UU6-1EI","short":"#UU6-1EI","type":"mining","parent":"crusader","km":71169,"lon":142.8},
+    {"id":"cru-mb4","name":"Mining Base #Q4U-I20","short":"#Q4U-I20","type":"mining","parent":"crusader","km":92558,"lon":130.1},
+    {"id":"cru-mb5","name":"Mining Base #W79-2H7","short":"#W79-2H7","type":"mining","parent":"crusader","km":40410,"lon":65.6},
+    {"id":"cru-mb6","name":"Mining Base #E38-S5G","short":"#E38-S5G","type":"mining","parent":"crusader","km":75515,"lon":58.9},
+    {"id":"cru-mb7","name":"Mining Base #IO3-H1F","short":"#IO3-H1F","type":"mining","parent":"crusader","km":74742,"lon":-30.3},
+    {"id":"cru-mb8","name":"Mining Base #QXS-NBS","short":"#QXS-NBS","type":"mining","parent":"crusader","km":56356,"lon":-114.1},
+    {"id":"cru-mb9","name":"Mining Base #4PI-3YY","short":"#4PI-3YY","type":"mining","parent":"crusader","km":34297,"lon":-121.2},
+    {"id":"cru-mb10","name":"Mining Base #URB-H3V","short":"#URB-H3V","type":"mining","parent":"crusader","km":72940,"lon":-140},
+    {"id":"cru-mb11","name":"Mining Base #51F-OGH","short":"#51F-OGH","type":"mining","parent":"crusader","km":69708,"lon":-170.4},
+    {"id":"arc-mb1","name":"Mining Base #8CG-OSA","short":"#8CG-OSA","type":"mining","parent":"arccorp","km":243427,"lon":147.4},
+    {"id":"arc-mb2","name":"Mining Base #RSV-8HL","short":"#RSV-8HL","type":"mining","parent":"arccorp","km":294904,"lon":144.1},
+    {"id":"arc-mb3","name":"Mining Base #OYV-JKE","short":"#OYV-JKE","type":"mining","parent":"arccorp","km":228046,"lon":134.5},
+    {"id":"arc-mb4","name":"Mining Base #4R0-NVX","short":"#4R0-NVX","type":"mining","parent":"arccorp","km":231258,"lon":105.7},
+    {"id":"arc-mb5","name":"Mining Base #BRE-582","short":"#BRE-582","type":"mining","parent":"arccorp","km":86770,"lon":91.4},
+    {"id":"arc-mb6","name":"Mining Base #74H-2DO","short":"#74H-2DO","type":"mining","parent":"arccorp","km":48132,"lon":93.2},
+    {"id":"arc-mb7","name":"Mining Base #0YX-O7Z","short":"#0YX-O7Z","type":"mining","parent":"arccorp","km":196297,"lon":63.8},
+    {"id":"arc-mb8","name":"Mining Base #7IQ-29Q","short":"#7IQ-29Q","type":"mining","parent":"arccorp","km":89385,"lon":31.5},
+    {"id":"arc-mb9","name":"Mining Base #CZW-RRY","short":"#CZW-RRY","type":"mining","parent":"arccorp","km":153342,"lon":19.6},
+    {"id":"arc-mb10","name":"Mining Base #N6J-XKH","short":"#N6J-XKH","type":"mining","parent":"arccorp","km":109447,"lon":14},
+    {"id":"arc-mb11","name":"Mining Base #BSK-IJ5","short":"#BSK-IJ5","type":"mining","parent":"arccorp","km":44189,"lon":-57.7},
+    {"id":"arc-mb12","name":"Mining Base #XJZ-JR2","short":"#XJZ-JR2","type":"mining","parent":"arccorp","km":175433,"lon":-73.3},
+    {"id":"arc-mb13","name":"Mining Base #8PV-WNE","short":"#8PV-WNE","type":"mining","parent":"arccorp","km":248225,"lon":-122.3},
+    {"id":"arc-mb14","name":"Mining Base #7YH-JX7","short":"#7YH-JX7","type":"mining","parent":"arccorp","km":216702,"lon":-170.6},
+    {"id":"arc-mb15","name":"Mining Base #A73-HTJ","short":"#A73-HTJ","type":"mining","parent":"arccorp","km":33996,"lon":-175.2},
+    {"id":"mic-mb1","name":"Mining Base #1XA-3GI","short":"#1XA-3GI","type":"mining","parent":"microtech","km":80492,"lon":-155.4},
+    {"id":"mic-mb2","name":"Mining Base #RCD-OB3","short":"#RCD-OB3","type":"mining","parent":"microtech","km":50206,"lon":117.2},
+    {"id":"mic-mb3","name":"Mining Base #SAG-2UN","short":"#SAG-2UN","type":"mining","parent":"microtech","km":85933,"lon":98.2},
+    {"id":"mic-mb4","name":"Mining Base #5U5-TLC","short":"#5U5-TLC","type":"mining","parent":"microtech","km":89512,"lon":45.2},
+    {"id":"mic-mb5","name":"Mining Base #Q9Q-090","short":"#Q9Q-090","type":"mining","parent":"microtech","km":51059,"lon":37.1},
+    {"id":"mic-mb6","name":"Mining Base #R7J-WJ7","short":"#R7J-WJ7","type":"mining","parent":"microtech","km":26292,"lon":-60.4},
+    {"id":"mic-mb7","name":"Mining Base #UDK-IJX","short":"#UDK-IJX","type":"mining","parent":"microtech","km":101078,"lon":-101.5},
+    {"id":"mic-mb8","name":"Mining Base #U5X-NGQ","short":"#U5X-NGQ","type":"mining","parent":"microtech","km":93002,"lon":-89.9},
+    {"id":"mic-mb9","name":"Mining Base #X92-IVA","short":"#X92-IVA","type":"mining","parent":"microtech","km":120353,"lon":-74.2},
+    {"id":"mic-mb10","name":"Mining Base #JUG-0KZ","short":"#JUG-0KZ","type":"mining","parent":"microtech","km":79689,"lon":-73},
+    {"id":"mic-mb11","name":"Mining Base #XJZ-JR2","short":"#XJZ-JR2","type":"mining","parent":"microtech","km":112605,"lon":-60},
+    {"id":"mic-mb12","name":"Mining Base #AL5-XPD","short":"#AL5-XPD","type":"mining","parent":"microtech","km":34485,"lon":-157.7},
+    {"id":"mic-mb13","name":"Mining Base #CVF-T6H","short":"#CVF-T6H","type":"mining","parent":"microtech","km":91059,"lon":173.9},
+    {"id":"mic-mb14","name":"Mining Base #GO4-CH0","short":"#GO4-CH0","type":"mining","parent":"microtech","km":62472,"lon":-167},
+    {"id":"wikelo-dasi","name":"Wikelo Emporium Dasi Station","type":"station","gm":14.472,"lon":7.9,"note":"near Hurston"},
+    {"id":"wikelo-selo","name":"Wikelo Emporium Selo Station","type":"station","gm":20.196,"lon":-176.4,"note":"near Crusader"},
+    {"id":"wikelo-kinga","name":"Wikelo Emporium Kinga Station","type":"station","gm":45.861,"lon":58.8,"note":"near microTech"},
+    {"id":"jp-pyro","name":"Pyro Gateway","type":"jump","gm":28.175,"lon":-83.3,"note":"jump point to Pyro"},
+    {"id":"jp-nyx","name":"Nyx Gateway","type":"jump","gm":66.559,"lon":159.4,"note":"jump point to Nyx"},
+    {"id":"jp-terra","name":"Terra Gateway","type":"jump","gm":51.389,"lon":-5.9,"note":"jump point to Terra","closed":"Terra is not in the game yet"}
+   ]
+  },
+  "pyro": {
+   "name": "Pyro",
+   "star": "pyro",
+   "bodies": [
+    {"id":"pyro","name":"Pyro","type":"star"},
+    {"id":"pyro-i","name":"Pyro I","type":"planet","gm":8.273,"lon":-163.2,"note":"Pyro I"},
+    {"id":"monox","name":"Monox","type":"planet","gm":10.621,"lon":-55.2,"note":"Pyro II"},
+    {"id":"bloom","name":"Bloom","type":"planet","gm":17.802,"lon":154.8,"note":"Pyro III"},
+    {"id":"pyro-v","name":"Pyro V","type":"planet","gm":42.937,"lon":-95.2,"note":"gas giant"},
+    {"id":"terminus","name":"Terminus","type":"planet","gm":68.322,"lon":134.8,"note":"Pyro VI"},
+    {"id":"ignis","name":"Ignis","type":"moon","parent":"pyro-v","km":55294,"lon":-163.1},
+    {"id":"vatra","name":"Vatra","type":"moon","parent":"pyro-v","km":74187,"lon":72.3},
+    {"id":"adir","name":"Adir","type":"moon","parent":"pyro-v","km":101222,"lon":17},
+    {"id":"fairo","name":"Fairo","type":"moon","parent":"pyro-v","km":125791,"lon":-105.7},
+    {"id":"fuego","name":"Fuego","type":"moon","parent":"pyro-v","km":148978,"lon":-27.4},
+    {"id":"vuur","name":"Vuur","type":"moon","parent":"pyro-v","km":176003,"lon":141.4},
+    {"id":"pyro-iv","name":"Pyro IV","type":"moon","parent":"pyro-v","km":375909,"lon":-56.4,"note":"protoplanet in orbit of Pyro V"},
+    {"id":"orbituary","name":"Orbituary","type":"station","parent":"bloom","km":813,"lon":-147.4,"note":"Rough & Ready"},
+    {"id":"ruin-station","name":"Ruin Station","type":"station","parent":"terminus","km":437,"lon":51,"note":"XenoThreat"},
+    {"id":"pyr2-l4","name":"PYR2-L4 Checkmate Station","short":"PYR2-L4","type":"lagrange","parent":"monox","lp":4,"gm":10.594,"lon":-5.2,"note":"Rough & Ready"},
+    {"id":"pyr3-l1","name":"PYR3-L1 Starlight Service Station","short":"PYR3-L1","type":"lagrange","parent":"bloom","lp":1,"gm":16.013,"lon":155.8,"note":"Citizens for Prosperity"},
+    {"id":"pyr3-l3","name":"PYR3-L3 Patch City","short":"PYR3-L3","type":"lagrange","parent":"bloom","lp":3,"gm":17.792,"lon":-35.3,"note":"Rough & Ready"},
+    {"id":"pyr5-l2","name":"PYR5-L2 Gaslight","short":"PYR5-L2","type":"lagrange","parent":"pyro-v","lp":2,"gm":47.21,"lon":-95.2,"note":"Rough & Ready"},
+    {"id":"pyr5-l4","name":"PYR5-L4 Rod's Fuel 'N Supplies","short":"PYR5-L4","type":"lagrange","parent":"pyro-v","lp":4,"gm":42.921,"lon":-15.2,"note":"Citizens for Prosperity"},
+    {"id":"pyr5-l5","name":"PYR5-L5 Rat's Nest","short":"PYR5-L5","type":"lagrange","parent":"pyro-v","lp":5,"gm":42.929,"lon":-170.2,"note":"Rough & Ready"},
+    {"id":"pyr6-l3","name":"PYR6-L3 Endgame","short":"PYR6-L3","type":"lagrange","parent":"terminus","lp":3,"gm":68.299,"lon":-40.2,"note":"Rough & Ready"},
+    {"id":"pyr6-l4","name":"PYR6-L4 Dudley & Daughters","short":"PYR6-L4","type":"lagrange","parent":"terminus","lp":4,"gm":68.336,"lon":-155.3,"note":"Citizens for Prosperity"},
+    {"id":"pyr6-l5","name":"PYR6-L5 Megumi Refueling","short":"PYR6-L5","type":"lagrange","parent":"terminus","lp":5,"gm":68.294,"lon":64.8,"note":"Rough & Ready"},
+    {"id":"pyro-jp-stanton","name":"Stanton Gateway","type":"jump","gm":53.065,"lon":49.9,"note":"jump point to Stanton"},
+    {"id":"pyro-jp-nyx","name":"Nyx Gateway","type":"jump","gm":50.44,"lon":-134.4,"note":"jump point to Nyx"},
+    {"id":"rmb-79","name":"RMB-AXIL","type":"rmb","gm":19.012,"lon":155.1},
+    {"id":"rmb-72","name":"RMB-BALE","type":"rmb","gm":8.762,"lon":141.8},
+    {"id":"rmb-7","name":"RMB-BALM","type":"rmb","gm":7.47,"lon":-149.1},
+    {"id":"rmb-78","name":"RMB-BASK","type":"rmb","gm":20.187,"lon":152.4},
+    {"id":"rmb-76","name":"RMB-BUCK","type":"rmb","gm":19.297,"lon":151.7},
+    {"id":"rmb-71","name":"RMB-CEDI","type":"rmb","gm":7.641,"lon":141.4},
+    {"id":"rmb-43","name":"RMB-CHAM","type":"rmb","gm":69.78,"lon":130.7},
+    {"id":"rmb-45","name":"RMB-CRUE","type":"rmb","gm":67.595,"lon":132.9},
+    {"id":"rmb-56","name":"RMB-DARI","type":"rmb","gm":18.699,"lon":136.3},
+    {"id":"rmb-dirk","name":"RMB-DIRK","type":"rmb","gm":64.348,"lon":154.8},
+    {"id":"rmb-15","name":"RMB-DREG","type":"rmb","gm":7.678,"lon":-108.7},
+    {"id":"rmb-22","name":"RMB-ELMS","type":"rmb","gm":12.261,"lon":-61.6},
+    {"id":"rmb-23","name":"RMB-EVEN","type":"rmb","gm":12.706,"lon":-57.3},
+    {"id":"rmb-gade","name":"RMB-GADE","type":"rmb","gm":18.795,"lon":136.5},
+    {"id":"rmb-55","name":"RMB-GRAY","type":"rmb","gm":18.62,"lon":136.9},
+    {"id":"rmb-21","name":"RMB-GREX","type":"rmb","gm":9.125,"lon":-61.5},
+    {"id":"rmb-48","name":"RMB-HARK","type":"rmb","gm":65.762,"lon":134.1},
+    {"id":"rab-14","name":"RMB-HELM","type":"rmb","gm":20.303,"lon":155},
+    {"id":"rmb-90","name":"RMB-HORN","type":"rmb","gm":22.128,"lon":171.8},
+    {"id":"rmb-9","name":"RMB-HOWE","type":"rmb","gm":10.838,"lon":-129.2},
+    {"id":"rmb-17","name":"RMB-IKAN","type":"rmb","gm":9.382,"lon":-102},
+    {"id":"rmb-47","name":"RMB-JADE","type":"rmb","gm":76.318,"lon":133.3},
+    {"id":"rmb-83","name":"RMB-JONG","type":"rmb","gm":15.121,"lon":155.9},
+    {"id":"rmb-4","name":"RMB-KAIN","type":"rmb","gm":9.95,"lon":-163.8},
+    {"id":"rmb-63","name":"RMB-KELT","type":"rmb","gm":75.191,"lon":136.8},
+    {"id":"rmb-87","name":"RMB-KIFF","type":"rmb","gm":22.113,"lon":169.7},
+    {"id":"rmb-85","name":"RMB-KNAP","type":"rmb","gm":15.502,"lon":159},
+    {"id":"rmb-25","name":"RMB-LAZO","type":"rmb","gm":12.665,"lon":-54},
+    {"id":"rmb-74","name":"RMB-LEST","type":"rmb","gm":15.691,"lon":150.9},
+    {"id":"rmb-10","name":"RMB-LIRE","type":"rmb","gm":9.976,"lon":-127.3},
+    {"id":"rmb-42","name":"RMB-LOWN","type":"rmb","gm":68.335,"lon":131.5},
+    {"id":"rmb-lune","name":"RMB-LUNE","type":"rmb","gm":18.623,"lon":136.6},
+    {"id":"rmb-mage","name":"RMB-MAGE","type":"rmb","gm":18.715,"lon":136.8},
+    {"id":"rmb-46","name":"RMB-MARA","type":"rmb","gm":70.234,"lon":133.1},
+    {"id":"rmb-64","name":"RMB-MEFF","type":"rmb","gm":64.64,"lon":137.9},
+    {"id":"rmb-66","name":"RMB-MOSK","type":"rmb","gm":71.472,"lon":138.3},
+    {"id":"rmb-89","name":"RMB-MUGG","type":"rmb","gm":22.345,"lon":169.6},
+    {"id":"rmb-6","name":"RMB-MYAL","type":"rmb","gm":9.066,"lon":-153.1},
+    {"id":"rmb-27","name":"RMB-NAIN","type":"rmb","gm":11.904,"lon":-48.5},
+    {"id":"rmb-44","name":"RMB-NENE","type":"rmb","gm":75.001,"lon":132.1},
+    {"id":"rmb-26","name":"RMB-NIGH","type":"rmb","gm":8.593,"lon":-47.6},
+    {"id":"rmb-3","name":"RMB-ONER","type":"rmb","gm":8.938,"lon":-170.3},
+    {"id":"rmb-86","name":"RMB-OXID","type":"rmb","gm":16.399,"lon":159.4},
+    {"id":"rmb-84","name":"RMB-PALL","type":"rmb","gm":19.42,"lon":157.2},
+    {"id":"rmb-88","name":"RMB-PEKE","type":"rmb","gm":22.407,"lon":170.7},
+    {"id":"rmb-58","name":"RMB-PIZE","type":"rmb","gm":68.965,"lon":136.2},
+    {"id":"rmb-81","name":"RMB-PLEX","type":"rmb","gm":64.515,"lon":154.9},
+    {"id":"rmb-5","name":"RMB-PURI","type":"rmb","gm":6.546,"lon":-161.6},
+    {"id":"rmb-59","name":"RMB-QINS","type":"rmb","gm":71.122,"lon":136.2},
+    {"id":"rmb-68","name":"RMB-RAIK","type":"rmb","gm":73.271,"lon":138.1},
+    {"id":"rab-9","name":"RMB-RAWN","type":"rmb","gm":72.421,"lon":132.5},
+    {"id":"rmb-41","name":"RMB-RIGG","type":"rmb","gm":8.757,"lon":131.8},
+    {"id":"rmb-80","name":"RMB-SAIC","type":"rmb","gm":64.106,"lon":155.1},
+    {"id":"rmb-seer","name":"RMB-SEER","type":"rmb","gm":70.838,"lon":131.4},
+    {"id":"rmb-28","name":"RMB-SHEW","type":"rmb","gm":9.616,"lon":-46.7},
+    {"id":"rmb-65","name":"RMB-SOWL","type":"rmb","gm":66.88,"lon":137.7},
+    {"id":"rmb-2","name":"RMB-SURD","type":"rmb","gm":7.441,"lon":-175.2},
+    {"id":"rmb-75","name":"RMB-TACK","type":"rmb","gm":16.413,"lon":151.5},
+    {"id":"rmb-13","name":"RMB-TIAN","type":"rmb","gm":11.346,"lon":-121.9},
+    {"id":"rmb-tigs","name":"RMB-TIGS","type":"rmb","gm":64.421,"lon":155.2},
+    {"id":"rmb-57","name":"RMB-UMUS","type":"rmb","gm":64.456,"lon":136},
+    {"id":"rmb-19","name":"RMB-VOES","type":"rmb","gm":8.217,"lon":-96},
+    {"id":"rmb-54","name":"RMB-WARB","type":"rmb","gm":18.793,"lon":136.3},
+    {"id":"rmb-yead","name":"RMB-YEAD","type":"rmb","gm":21.971,"lon":170.5},
+    {"id":"rmb-24","name":"RMB-ZARF","type":"rmb","gm":8.552,"lon":-54},
+    {"id":"rmb-alme","name":"RMB-ALME","type":"rmb","parent":"pyro-v","km":161535,"lon":-155.9},
+    {"id":"rmb-104","name":"RMB-ARID","type":"rmb","parent":"pyro-v","km":517133,"lon":-46.9},
+    {"id":"rmb-100","name":"RMB-BORS","type":"rmb","gm":46.191,"lon":-92.5},
+    {"id":"rmb-110","name":"RMB-DORY","type":"rmb","gm":41.42,"lon":-93.6},
+    {"id":"rmb-99","name":"RMB-FLAG","type":"rmb","gm":47.21,"lon":-92.5},
+    {"id":"rmb-107","name":"RMB-HADE","type":"rmb","parent":"pyro-v","km":348786,"lon":-27.6},
+    {"id":"rmb-114","name":"RMB-JUTE","type":"rmb","gm":39.01,"lon":-94.7},
+    {"id":"rmb-kyus","name":"RMB-KYUS","type":"rmb","gm":41.034,"lon":-92.8},
+    {"id":"rmb-lanx","name":"RMB-LANX","type":"rmb","parent":"pyro-v","km":564366,"lon":-75.3},
+    {"id":"rmb-lyes","name":"RMB-LYES","type":"rmb","parent":"pyro-v","km":195850,"lon":-175.4},
+    {"id":"rab-17","name":"RMB-MURK","type":"rmb","gm":47.725,"lon":-95.6},
+    {"id":"rmb-nary","name":"RMB-NARY","type":"rmb","gm":38.182,"lon":-95.6},
+    {"id":"rmb-97","name":"RMB-NONG","type":"rmb","parent":"pyro-v","km":250384,"lon":-80.3},
+    {"id":"rmb-108","name":"RMB-OAKS","type":"rmb","parent":"pyro-v","km":257586,"lon":-10.3},
+    {"id":"rmb-94","name":"RMB-OLLA","type":"rmb","gm":47.85,"lon":-94.8},
+    {"id":"rmb-rine","name":"RMB-RINE","type":"rmb","parent":"pyro-v","km":138637,"lon":172.1},
+    {"id":"rmb-109","name":"RMB-RODE","type":"rmb","gm":41.918,"lon":-92.6},
+    {"id":"rmb-sijo","name":"RMB-SIJO","type":"rmb","parent":"pyro-v","km":667890,"lon":-58.6},
+    {"id":"rmb-95","name":"RMB-SPAW","type":"rmb","gm":46.523,"lon":-95},
+    {"id":"rmb-tyro","name":"RMB-TYRO","type":"rmb","gm":38.311,"lon":-94.8},
+    {"id":"rmb-96","name":"RMB-VERD","type":"rmb","gm":46.903,"lon":-93.2},
+    {"id":"rmb-32","name":"RAB-ALPHA","type":"rab","gm":7.653,"lon":23},
+    {"id":"rmb-36","name":"RAB-BRAVO","type":"rab","gm":16.781,"lon":88.1},
+    {"id":"rmb-91","name":"RAB-CHARLIE","type":"rab","gm":16.223,"lon":177.5},
+    {"id":"rmb-40","name":"RAB-COOK","type":"rab","gm":74.793,"lon":130.5},
+    {"id":"rab-foxtrot","name":"RAB-FOXTROT","type":"rab","gm":28.689,"lon":-83.5},
+    {"id":"rmb-82","name":"RAB-GULF","type":"rab","gm":27.448,"lon":156.1},
+    {"id":"rmb-34","name":"RAB-IGNITION","type":"rab","gm":17.81,"lon":47.9},
+    {"id":"rab-13","name":"RAB-ION","type":"rab","gm":69.381,"lon":139.5},
+    {"id":"rmb-20","name":"RAB-JAK","type":"rab","gm":51.677,"lon":-84.9},
+    {"id":"rmb-30","name":"RAB-KILO","type":"rab","gm":17.741,"lon":-32.8},
+    {"id":"rab-7","name":"RAB-LYNX","type":"rab","gm":67.017,"lon":130.7},
+    {"id":"rmb-39","name":"RAB-MAT","type":"rab","gm":44.884,"lon":123.1},
+    {"id":"rmb-12","name":"RAB-NOVEMBER","type":"rab","gm":10.335,"lon":-122},
+    {"id":"rmb-18","name":"RAB-QUAGMIRE","type":"rab","gm":55.966,"lon":-100.2},
+    {"id":"rmb-14","name":"RAB-ROTH","type":"rab","gm":27.824,"lon":-111.7},
+    {"id":"rmb-33","name":"RAB-TUNG","type":"rab","gm":9.235,"lon":24.8},
+    {"id":"rmb-73","name":"RAB-ULTRA","type":"rab","gm":43.713,"lon":144.6},
+    {"id":"rab-15","name":"RAB-WHISKEY","type":"rab","gm":19.582,"lon":159.4},
+    {"id":"rmb-11","name":"RAB-XENO","type":"rab","gm":36.451,"lon":-125.8},
+    {"id":"rab-1","name":"RAB-YORK","type":"rab","gm":13.891,"lon":-171.3},
+    {"id":"rab-delta","name":"RAB-DELTA","type":"rab","parent":"pyro-v","km":183728,"lon":116},
+    {"id":"rmb-98","name":"RAB-ECHO","type":"rab","parent":"pyro-v","km":373934,"lon":-66.2},
+    {"id":"rab-23","name":"RAB-HELIO","type":"rab","gm":42.296,"lon":-89},
+    {"id":"rmb-103","name":"RAB-LAMDA","type":"rab","parent":"pyro-v","km":337641,"lon":-50.4},
+    {"id":"rmb-105","name":"RAB-OVER","type":"rab","parent":"pyro-v","km":408357,"lon":-46.4},
+    {"id":"rab-point","name":"RAB-POINT","type":"rab","gm":38.881,"lon":-95.9},
+    {"id":"rab-sierra","name":"RAB-SIERRA","type":"rab","gm":47.233,"lon":-96.1},
+    {"id":"rmb-102","name":"RAB-VICTORY","type":"rab","gm":46.441,"lon":-91.1},
+    {"id":"rab-16","name":"RAB-ZETA","type":"rab","gm":46.634,"lon":-99.5}
+   ]
+  },
+  "nyx": {
+   "name": "Nyx",
+   "star": "nyx",
+   "bodies": [
+    {"id":"nyx","name":"Nyx","type":"star"},
+    {"id":"nyx-i","name":"Nyx I","type":"planet","gm":7.5,"lon":-30},
+    {"id":"nyx-ii","name":"Nyx II","type":"planet","gm":10.5,"lon":110},
+    {"id":"nyx-iii","name":"Nyx III","type":"planet","gm":38,"lon":-140},
+    {"id":"glaciem-ring","name":"Glaciem Ring","type":"belt","gm":15},
+    {"id":"levski","name":"Levski","type":"city","gm":15,"lon":-130,"note":"on Delamar, in the Glaciem Ring"},
+    {"id":"tp-glaciem-alpha","name":"Transit Point Glaciem Alpha","type":"station","gm":14.998,"lon":155},
+    {"id":"tp-glaciem-bravo","name":"Transit Point Glaciem Bravo","type":"station","gm":14.998,"lon":-50},
+    {"id":"tp-glaciem-charlie","name":"Transit Point Glaciem Charlie","type":"station","gm":14.998,"lon":50},
+    {"id":"keeger-belt","name":"Keeger Belt","type":"belt","gm":48},
+    {"id":"pss-alpha","name":"People's Service Station Alpha","type":"station","gm":48,"lon":-162.6},
+    {"id":"pss-delta","name":"People's Service Station Delta","type":"station","gm":48,"lon":-97.7},
+    {"id":"pss-theta","name":"People's Service Station Theta","type":"station","gm":48,"lon":-32.5},
+    {"id":"pss-lambda","name":"People's Service Station Lambda","type":"station","gm":48,"lon":25.5},
+    {"id":"brk-127","name":"QV Breaker Station BRK-127","type":"station","gm":48,"lon":-10},
+    {"id":"brk-204","name":"QV Breaker Station BRK-204","type":"station","gm":48,"lon":160},
+    {"id":"brk-320","name":"QV Breaker Station BRK-320","type":"station","gm":47.999,"lon":125},
+    {"id":"brk-425","name":"QV Breaker Station BRK-425","type":"station","gm":47.999,"lon":-55},
+    {"id":"brk-546","name":"QV Breaker Station BRK-546","type":"station","gm":48,"lon":70},
+    {"id":"brk-235","name":"QV Breaker Station BRK-235","type":"station","gm":48,"lon":140},
+    {"id":"brk-267","name":"QV Breaker Station BRK-267","type":"station","gm":48,"lon":-148},
+    {"id":"brk-304","name":"QV Breaker Station BRK-304","type":"station","gm":47.995,"lon":160.6},
+    {"id":"brk-521","name":"QV Breaker Station BRK-521","type":"station","gm":47.999,"lon":-180},
+    {"id":"brk-608","name":"QV Breaker Station BRK-608","type":"station","gm":48,"lon":100},
+    {"id":"nyx-jp-pyro","name":"Pyro Gateway","type":"jump","gm":24,"lon":120,"note":"jump point to Pyro"},
+    {"id":"nyx-jp-stanton","name":"Stanton Gateway","type":"jump","gm":27,"lon":-120,"note":"jump point to Stanton"}
+   ]
+  }
+ },
+ "resources": {
+  "hosts": {
+   "nyx_1": [
+    {"host":"Balanced ground","parts":[["Tin","83.6"],["Savrilium","16.4"]],"land":47},
+    {"host":"Arid ground","parts":[["Copper","50.7"],["Aluminum","49.3"]],"land":31},
+    {"host":"Granite 02","parts":[["Quartz","49.0"],["Gold","26.6"],["Bexalite","24.4"]],"land":31},
+    {"host":"Limestone 02","parts":[["Aslarite","100.0"]],"land":24},
+    {"host":"Granite 01","parts":[["Hephaestanite","44.0"],["Torite","23.1"],["Gold","17.2"],["Bexalite","15.8"]],"land":18},
+    {"host":"Semi-arid ground","parts":[["Agricium","33.7"],["Laranite","33.7"],["Titanium","32.6"]],"land":18},
+    {"host":"Loose-rock ground","parts":[["Beryl","100.0"]]}
+   ]
+  },
+  "notes": {
+   "nyx_1": {
+    "Harvestables": "Figures per km² are the planet's target density on that kind of ground, not a share. The other items come from caves or outpost loot.",
+    "PlanetSurface_Mineables": "Estimated share of ship-mining rocks across the whole planet: each mineral's rocks per km² times the land area of its ground types. Copper and Aluminum are the least certain and could be as low as 9% each, which would raise the others. Beryl's ground can't be measured, so only its upper limit is shown.",
+    "FPS_Mineables": "Percentages are shares of hand-mining rocks in Nyx I's rock and sand caves combined. Aphorite, Dolivine and Sadaryx also spawn on the surface, and all but Sadaryx turn up in outpost loot; those are not counted.",
+    "Salvage_FreshDerelicts": "From the 18 ship graveyards placed in orbit around Nyx I, which use the hpp_shipgraveyard_001 salvage list.",
+    "GroundVehicle_Mineables": "Surface deposits on loose-rock ground, new in the 5.0 PTU. Both have the same density and rock size, so the split is even."
+   }
+  },
+  "rocks": {
+   "nyx_glaciemring": [
+    {"rock":"Bexalite","group":"SpaceShip_Mineables","parts":[["Bexalite","5.7","11.7"],["Bexalite","28.3","78.3"],["Borase","2","5"],["Gold","2","5"]]},
+    {"rock":"Ice","group":"SpaceShip_Mineables","parts":[["Ice","9.7","15.7"],["Ice","34.3","84.3"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Lindinium","group":"SpaceShip_Mineables","parts":[["Lindinium","9.7","15.7"],["Lindinium","24.3","74.3"],["Tungsten","5","10"]]},
+    {"rock":"Savrilium","group":"SpaceShip_Mineables","parts":[["Savrilium","9.7","15.7"],["Savrilium","24.3","74.3"],["Gold","5","10"]]},
+    {"rock":"Torite","group":"SpaceShip_Mineables","parts":[["Torite","9.7","15.7"],["Torite","34.3","84.3"]]}
+   ],
+   "nyx_keegerbelt": [
+    {"rock":"Aluminum","group":"SpaceShip_Mineables","parts":[["Aluminum","2.82","6.82"],["Aluminum","39.18","83.18"],["Corundum","5","10"]]},
+    {"rock":"Bexalite","group":"SpaceShip_Mineables","parts":[["Bexalite","5.7","11.7"],["Bexalite","28.3","78.3"],["Borase","2","5"],["Gold","2","5"]]},
+    {"rock":"Ice","group":"SpaceShip_Mineables","parts":[["Ice","9.7","15.7"],["Ice","34.3","84.3"]]},
+    {"rock":"Lindinium","group":"SpaceShip_Mineables","parts":[["Lindinium","9.7","15.7"],["Lindinium","24.3","74.3"],["Tungsten","5","10"]]},
+    {"rock":"Savrilium","group":"SpaceShip_Mineables","parts":[["Savrilium","9.7","15.7"],["Savrilium","24.3","74.3"],["Gold","5","10"]]},
+    {"rock":"Torite","group":"SpaceShip_Mineables","parts":[["Torite","9.7","15.7"],["Torite","34.3","84.3"]]}
+   ],
+   "Adir": [
+    {"rock":"Borase","group":"SpaceShip_Mineables","parts":[["Borase","9.7","15.7"],["Borase","24.3","74.3"],["Bexalite","2","5"],["Gold","2","5"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Riccite","group":"SpaceShip_Mineables","parts":[["Riccite","9.7","15.7"],["Riccite","24.3","74.3"],["Laranite","5","10"]]},
+    {"rock":"Tungsten","group":"SpaceShip_Mineables","parts":[["Tungsten","9.7","15.7"],["Tungsten","24.3","74.3"],["Laranite","5","10"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Bloom": [
+    {"rock":"Borase","group":"SpaceShip_Mineables","parts":[["Borase","9.7","15.7"],["Borase","24.3","74.3"],["Bexalite","2","5"],["Gold","2","5"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Quartz","group":"SpaceShip_Mineables","parts":[["Quartz","5.7","11.7"],["Quartz","28.3","78.3"],["Hephaestanite","2","5"],["Silicon","2","5"]]},
+    {"rock":"Riccite","group":"SpaceShip_Mineables","parts":[["Riccite","9.7","15.7"],["Riccite","24.3","74.3"],["Laranite","5","10"]]},
+    {"rock":"Stileron","group":"SpaceShip_Mineables","parts":[["Stileron","9.7","15.7"],["Stileron","24.3","74.3"],["Taranite","5","10"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Janalite","group":"FPS_Mineables","parts":[["Janalite","50","100"]]}
+   ],
+   "Fairo": [
+    {"rock":"Bexalite","group":"SpaceShip_Mineables","parts":[["Bexalite","5.7","11.7"],["Bexalite","28.3","78.3"],["Borase","2","5"],["Gold","2","5"]]},
+    {"rock":"Gold","group":"SpaceShip_Mineables","parts":[["Gold","5.7","11.7"],["Gold","28.3","78.3"],["Borase","2","5"],["Bexalite","2","5"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Silicon","group":"SpaceShip_Mineables","parts":[["Silicon","5.7","11.7"],["Silicon","28.3","78.3"],["Hephaestanite","2","5"],["Hephaestanite","2","5"]]},
+    {"rock":"Tungsten","group":"SpaceShip_Mineables","parts":[["Tungsten","9.7","15.7"],["Tungsten","24.3","74.3"],["Laranite","5","10"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Fuego": [
+    {"rock":"Aslarite","group":"SpaceShip_Mineables","parts":[["Aslarite","2.82","6.82"],["Aslarite","39.18","83.18"],["Agricium","2","5"],["Titanium","2","5"]]},
+    {"rock":"Bexalite","group":"SpaceShip_Mineables","parts":[["Bexalite","5.7","11.7"],["Bexalite","28.3","78.3"],["Borase","2","5"],["Gold","2","5"]]},
+    {"rock":"Borase","group":"SpaceShip_Mineables","parts":[["Borase","9.7","15.7"],["Borase","24.3","74.3"],["Bexalite","2","5"],["Gold","2","5"]]},
+    {"rock":"Hephaestanite","group":"SpaceShip_Mineables","parts":[["Hephaestanite","2.82","6.82"],["Hephaestanite","39.18","83.18"],["Quartz","2","5"],["Silicon","2","5"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Janalite","group":"FPS_Mineables","parts":[["Janalite","50","100"]]}
+   ],
+   "Ignis": [
+    {"rock":"Gold","group":"SpaceShip_Mineables","parts":[["Gold","5.7","11.7"],["Gold","28.3","78.3"],["Borase","2","5"],["Bexalite","2","5"]]},
+    {"rock":"Riccite","group":"SpaceShip_Mineables","parts":[["Riccite","9.7","15.7"],["Riccite","24.3","74.3"],["Laranite","5","10"]]},
+    {"rock":"Silicon","group":"SpaceShip_Mineables","parts":[["Silicon","5.7","11.7"],["Silicon","28.3","78.3"],["Hephaestanite","2","5"],["Hephaestanite","2","5"]]},
+    {"rock":"Tin","group":"SpaceShip_Mineables","parts":[["Tin","9.7","15.7"],["Tin","24.3","74.3"],["Copper","5","10"]]},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Monox": [
+    {"rock":"Hephaestanite","group":"SpaceShip_Mineables","parts":[["Hephaestanite","2.82","6.82"],["Hephaestanite","39.18","83.18"],["Quartz","2","5"],["Silicon","2","5"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Stileron","group":"SpaceShip_Mineables","parts":[["Stileron","9.7","15.7"],["Stileron","24.3","74.3"],["Taranite","5","10"]]},
+    {"rock":"Tin","group":"SpaceShip_Mineables","parts":[["Tin","9.7","15.7"],["Tin","24.3","74.3"],["Copper","5","10"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Pyro I": [
+    {"rock":"Copper","group":"SpaceShip_Mineables","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Stileron","group":"SpaceShip_Mineables","parts":[["Stileron","9.7","15.7"],["Stileron","24.3","74.3"],["Taranite","5","10"]]},
+    {"rock":"Tin","group":"SpaceShip_Mineables","parts":[["Tin","9.7","15.7"],["Tin","24.3","74.3"],["Copper","5","10"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Pyro IV": [
+    {"rock":"Borase","group":"SpaceShip_Mineables","parts":[["Borase","9.7","15.7"],["Borase","24.3","74.3"],["Bexalite","2","5"],["Gold","2","5"]]},
+    {"rock":"Copper","group":"SpaceShip_Mineables","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Laranite","group":"SpaceShip_Mineables","parts":[["Laranite","5.7","11.7"],["Laranite","28.3","78.3"],["Tungsten","5","10"]]},
+    {"rock":"Stileron","group":"SpaceShip_Mineables","parts":[["Stileron","9.7","15.7"],["Stileron","24.3","74.3"],["Taranite","5","10"]]},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Terminus": [
+    {"rock":"Agricium","group":"SpaceShip_Mineables","parts":[["Agricium","9.7","15.7"],["Agricium","24.3","74.3"],["Aslarite","2","5"],["Titanium","2","5"]]},
+    {"rock":"Copper","group":"SpaceShip_Mineables","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]]},
+    {"rock":"Gold","group":"SpaceShip_Mineables","parts":[["Gold","5.7","11.7"],["Gold","28.3","78.3"],["Borase","2","5"],["Bexalite","2","5"]]},
+    {"rock":"Ice","group":"SpaceShip_Mineables","parts":[["Ice","9.7","15.7"],["Ice","34.3","84.3"]]},
+    {"rock":"Riccite","group":"SpaceShip_Mineables","parts":[["Riccite","9.7","15.7"],["Riccite","24.3","74.3"],["Laranite","5","10"]]},
+    {"rock":"Stileron","group":"SpaceShip_Mineables","parts":[["Stileron","9.7","15.7"],["Stileron","24.3","74.3"],["Taranite","5","10"]]},
+    {"rock":"Titanium","group":"SpaceShip_Mineables","parts":[["Titanium","9.7","15.7"],["Titanium","24.3","74.3"],["Agricium","2","5"],["Aslarite","2","5"]]},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Janalite","group":"FPS_Mineables","parts":[["Janalite","50","100"]]}
+   ],
+   "Vatra": [
+    {"rock":"Gold","group":"SpaceShip_Mineables","parts":[["Gold","5.7","11.7"],["Gold","28.3","78.3"],["Borase","2","5"],["Bexalite","2","5"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Riccite","group":"SpaceShip_Mineables","parts":[["Riccite","9.7","15.7"],["Riccite","24.3","74.3"],["Laranite","5","10"]]},
+    {"rock":"Silicon","group":"SpaceShip_Mineables","parts":[["Silicon","5.7","11.7"],["Silicon","28.3","78.3"],["Hephaestanite","2","5"],["Hephaestanite","2","5"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Vuur": [
+    {"rock":"Agricium","group":"SpaceShip_Mineables","parts":[["Agricium","9.7","15.7"],["Agricium","24.3","74.3"],["Aslarite","2","5"],["Titanium","2","5"]]},
+    {"rock":"Aslarite","group":"SpaceShip_Mineables","parts":[["Aslarite","2.82","6.82"],["Aslarite","39.18","83.18"],["Agricium","2","5"],["Titanium","2","5"]]},
+    {"rock":"Bexalite","group":"SpaceShip_Mineables","parts":[["Bexalite","5.7","11.7"],["Bexalite","28.3","78.3"],["Borase","2","5"],["Gold","2","5"]]},
+    {"rock":"Hephaestanite","group":"SpaceShip_Mineables","parts":[["Hephaestanite","2.82","6.82"],["Hephaestanite","39.18","83.18"],["Quartz","2","5"],["Silicon","2","5"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "pyro_deepspaceasteroids": [
+    {"rock":"Aluminum","group":"SpaceShip_Mineables","parts":[["Aluminum","2.82","6.82"],["Aluminum","39.18","83.18"],["Corundum","5","10"]]},
+    {"rock":"Corundum","group":"SpaceShip_Mineables","parts":[["Corundum","5.7","11.7"],["Corundum","28.3","78.3"],["Aluminum","5","10"]]},
+    {"rock":"Quartz","group":"SpaceShip_Mineables","parts":[["Quartz","5.7","11.7"],["Quartz","28.3","78.3"],["Hephaestanite","2","5"],["Silicon","2","5"]]},
+    {"rock":"Riccite","group":"SpaceShip_Mineables","parts":[["Riccite","9.7","15.7"],["Riccite","24.3","74.3"],["Laranite","5","10"]]},
+    {"rock":"Stileron","group":"SpaceShip_Mineables","parts":[["Stileron","9.7","15.7"],["Stileron","24.3","74.3"],["Taranite","5","10"]]},
+    {"rock":"Tin","group":"SpaceShip_Mineables","parts":[["Tin","9.7","15.7"],["Tin","24.3","74.3"],["Copper","5","10"]]},
+    {"rock":"Torite","group":"SpaceShip_Mineables","parts":[["Torite","9.7","15.7"],["Torite","34.3","84.3"]]}
+   ],
+   "Aberdeen": [
+    {"rock":"Aluminum","group":"SpaceShip_Mineables","parts":[["Aluminum","2.82","6.82"],["Aluminum","39.18","83.18"],["Corundum","5","10"]]},
+    {"rock":"Corundum","group":"SpaceShip_Mineables","parts":[["Corundum","5.7","11.7"],["Corundum","28.3","78.3"],["Aluminum","5","10"]]},
+    {"rock":"Ouratite","group":"SpaceShip_Mineables","parts":[["Ouratite","2.82","6.82"],["Ouratite","39.18","83.18"],["Agricium","5","10"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Titanium","group":"SpaceShip_Mineables","parts":[["Titanium","9.7","15.7"],["Titanium","24.3","74.3"],["Agricium","2","5"],["Aslarite","2","5"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Arial": [
+    {"rock":"Aluminum","group":"SpaceShip_Mineables","parts":[["Aluminum","2.82","6.82"],["Aluminum","39.18","83.18"],["Corundum","5","10"]]},
+    {"rock":"Corundum","group":"SpaceShip_Mineables","parts":[["Corundum","5.7","11.7"],["Corundum","28.3","78.3"],["Aluminum","5","10"]]},
+    {"rock":"Hephaestanite","group":"SpaceShip_Mineables","parts":[["Hephaestanite","2.82","6.82"],["Hephaestanite","39.18","83.18"],["Quartz","2","5"],["Silicon","2","5"]]},
+    {"rock":"Ouratite","group":"SpaceShip_Mineables","parts":[["Ouratite","2.82","6.82"],["Ouratite","39.18","83.18"],["Agricium","5","10"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Tin","group":"SpaceShip_Mineables","parts":[["Tin","9.7","15.7"],["Tin","24.3","74.3"],["Copper","5","10"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Calliope": [
+    {"rock":"Hephaestanite","group":"SpaceShip_Mineables","parts":[["Hephaestanite","2.82","6.82"],["Hephaestanite","39.18","83.18"],["Quartz","2","5"],["Silicon","2","5"]]},
+    {"rock":"Ice","group":"SpaceShip_Mineables","parts":[["Ice","9.7","15.7"],["Ice","34.3","84.3"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Janalite","group":"FPS_Mineables","parts":[["Janalite","50","100"]]}
+   ],
+   "Cellin": [
+    {"rock":"Agricium","group":"SpaceShip_Mineables","parts":[["Agricium","9.7","15.7"],["Agricium","24.3","74.3"],["Aslarite","2","5"],["Titanium","2","5"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Quartz","group":"SpaceShip_Mineables","parts":[["Quartz","5.7","11.7"],["Quartz","28.3","78.3"],["Hephaestanite","2","5"],["Silicon","2","5"]]},
+    {"rock":"Silicon","group":"SpaceShip_Mineables","parts":[["Silicon","5.7","11.7"],["Silicon","28.3","78.3"],["Hephaestanite","2","5"],["Hephaestanite","2","5"]]},
+    {"rock":"Taranite","group":"SpaceShip_Mineables","parts":[["Taranite","5.7","11.7"],["Taranite","38.3","88.3"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Clio": [
+    {"rock":"Copper","group":"SpaceShip_Mineables","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]]},
+    {"rock":"Ice","group":"SpaceShip_Mineables","parts":[["Ice","9.7","15.7"],["Ice","34.3","84.3"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Taranite","group":"SpaceShip_Mineables","parts":[["Taranite","5.7","11.7"],["Taranite","38.3","88.3"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Janalite","group":"FPS_Mineables","parts":[["Janalite","50","100"]]}
+   ],
+   "Daymar": [
+    {"rock":"Agricium","group":"SpaceShip_Mineables","parts":[["Agricium","9.7","15.7"],["Agricium","24.3","74.3"],["Aslarite","2","5"],["Titanium","2","5"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Quartz","group":"SpaceShip_Mineables","parts":[["Quartz","5.7","11.7"],["Quartz","28.3","78.3"],["Hephaestanite","2","5"],["Silicon","2","5"]]},
+    {"rock":"Silicon","group":"SpaceShip_Mineables","parts":[["Silicon","5.7","11.7"],["Silicon","28.3","78.3"],["Hephaestanite","2","5"],["Hephaestanite","2","5"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Euterpe": [
+    {"rock":"Copper","group":"SpaceShip_Mineables","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]]},
+    {"rock":"Ice","group":"SpaceShip_Mineables","parts":[["Ice","9.7","15.7"],["Ice","34.3","84.3"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Taranite","group":"SpaceShip_Mineables","parts":[["Taranite","5.7","11.7"],["Taranite","38.3","88.3"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Janalite","group":"FPS_Mineables","parts":[["Janalite","50","100"]]}
+   ],
+   "Hurston": [
+    {"rock":"Aluminum","group":"SpaceShip_Mineables","parts":[["Aluminum","2.82","6.82"],["Aluminum","39.18","83.18"],["Corundum","5","10"]]},
+    {"rock":"Ouratite","group":"SpaceShip_Mineables","parts":[["Ouratite","2.82","6.82"],["Ouratite","39.18","83.18"],["Agricium","5","10"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Tin","group":"SpaceShip_Mineables","parts":[["Tin","9.7","15.7"],["Tin","24.3","74.3"],["Copper","5","10"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Ita": [
+    {"rock":"Aluminum","group":"SpaceShip_Mineables","parts":[["Aluminum","2.82","6.82"],["Aluminum","39.18","83.18"],["Corundum","5","10"]]},
+    {"rock":"Aslarite","group":"SpaceShip_Mineables","parts":[["Aslarite","2.82","6.82"],["Aslarite","39.18","83.18"],["Agricium","2","5"],["Titanium","2","5"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Tin","group":"SpaceShip_Mineables","parts":[["Tin","9.7","15.7"],["Tin","24.3","74.3"],["Copper","5","10"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Lyria": [
+    {"rock":"Copper","group":"SpaceShip_Mineables","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Laranite","group":"SpaceShip_Mineables","parts":[["Laranite","5.7","11.7"],["Laranite","28.3","78.3"],["Tungsten","5","10"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Janalite","group":"FPS_Mineables","parts":[["Janalite","50","100"]]}
+   ],
+   "Magda": [
+    {"rock":"Aluminum","group":"SpaceShip_Mineables","parts":[["Aluminum","2.82","6.82"],["Aluminum","39.18","83.18"],["Corundum","5","10"]]},
+    {"rock":"Aslarite","group":"SpaceShip_Mineables","parts":[["Aslarite","2.82","6.82"],["Aslarite","39.18","83.18"],["Agricium","2","5"],["Titanium","2","5"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Titanium","group":"SpaceShip_Mineables","parts":[["Titanium","9.7","15.7"],["Titanium","24.3","74.3"],["Agricium","2","5"],["Aslarite","2","5"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "Wala": [
+    {"rock":"Beryl","group":"SpaceShip_Mineables","parts":[["Beryl","5.7","11.7"],["Beryl","38.3","88.3"]]},
+    {"rock":"Copper","group":"SpaceShip_Mineables","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Laranite","group":"SpaceShip_Mineables","parts":[["Laranite","5.7","11.7"],["Laranite","28.3","78.3"],["Tungsten","5","10"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Janalite","group":"FPS_Mineables","parts":[["Janalite","50","100"]]}
+   ],
+   "Yela": [
+    {"rock":"Agricium","group":"SpaceShip_Mineables","parts":[["Agricium","9.7","15.7"],["Agricium","24.3","74.3"],["Aslarite","2","5"],["Titanium","2","5"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Quartz","group":"SpaceShip_Mineables","parts":[["Quartz","5.7","11.7"],["Quartz","28.3","78.3"],["Hephaestanite","2","5"],["Silicon","2","5"]]},
+    {"rock":"Silicon","group":"SpaceShip_Mineables","parts":[["Silicon","5.7","11.7"],["Silicon","28.3","78.3"],["Hephaestanite","2","5"],["Hephaestanite","2","5"]]},
+    {"rock":"Taranite","group":"SpaceShip_Mineables","parts":[["Taranite","5.7","11.7"],["Taranite","38.3","88.3"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]}
+   ],
+   "aaronhalo": [
+    {"rock":"Aluminum","group":"SpaceShip_Mineables","parts":[["Aluminum","2.82","6.82"],["Aluminum","39.18","83.18"],["Corundum","5","10"]]},
+    {"rock":"Aslarite","group":"SpaceShip_Mineables","parts":[["Aslarite","2.82","6.82"],["Aslarite","39.18","83.18"],["Agricium","2","5"],["Titanium","2","5"]]},
+    {"rock":"Beryl","group":"SpaceShip_Mineables","parts":[["Beryl","5.7","11.7"],["Beryl","38.3","88.3"]]},
+    {"rock":"Copper","group":"SpaceShip_Mineables","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]]},
+    {"rock":"Ice","group":"SpaceShip_Mineables","parts":[["Ice","9.7","15.7"],["Ice","34.3","84.3"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Silicon","group":"SpaceShip_Mineables","parts":[["Silicon","5.7","11.7"],["Silicon","28.3","78.3"],["Hephaestanite","2","5"],["Hephaestanite","2","5"]]},
+    {"rock":"Titanium","group":"SpaceShip_Mineables","parts":[["Titanium","9.7","15.7"],["Titanium","24.3","74.3"],["Agricium","2","5"],["Aslarite","2","5"]]}
+   ],
+   "lagrange_a": [
+    {"rock":"Aluminum","group":"SpaceShip_Mineables","parts":[["Aluminum","2.82","6.82"],["Aluminum","39.18","83.18"],["Corundum","5","10"]]},
+    {"rock":"Borase","group":"SpaceShip_Mineables","parts":[["Borase","9.7","15.7"],["Borase","24.3","74.3"],["Bexalite","2","5"],["Gold","2","5"]]},
+    {"rock":"Corundum","group":"SpaceShip_Mineables","parts":[["Corundum","5.7","11.7"],["Corundum","28.3","78.3"],["Aluminum","5","10"]]},
+    {"rock":"Hephaestanite","group":"SpaceShip_Mineables","parts":[["Hephaestanite","2.82","6.82"],["Hephaestanite","39.18","83.18"],["Quartz","2","5"],["Silicon","2","5"]]},
+    {"rock":"Laranite","group":"SpaceShip_Mineables","parts":[["Laranite","5.7","11.7"],["Laranite","28.3","78.3"],["Tungsten","5","10"]]}
+   ],
+   "lagrange_b": [
+    {"rock":"Aslarite","group":"SpaceShip_Mineables","parts":[["Aslarite","2.82","6.82"],["Aslarite","39.18","83.18"],["Agricium","2","5"],["Titanium","2","5"]]},
+    {"rock":"Copper","group":"SpaceShip_Mineables","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]]},
+    {"rock":"Gold","group":"SpaceShip_Mineables","parts":[["Gold","5.7","11.7"],["Gold","28.3","78.3"],["Borase","2","5"],["Bexalite","2","5"]]},
+    {"rock":"Ice","group":"SpaceShip_Mineables","parts":[["Ice","9.7","15.7"],["Ice","34.3","84.3"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]}
+   ],
+   "lagrange_c": [
+    {"rock":"Aluminum","group":"SpaceShip_Mineables","parts":[["Aluminum","2.82","6.82"],["Aluminum","39.18","83.18"],["Corundum","5","10"]]},
+    {"rock":"Corundum","group":"SpaceShip_Mineables","parts":[["Corundum","5.7","11.7"],["Corundum","28.3","78.3"],["Aluminum","5","10"]]},
+    {"rock":"Hephaestanite","group":"SpaceShip_Mineables","parts":[["Hephaestanite","2.82","6.82"],["Hephaestanite","39.18","83.18"],["Quartz","2","5"],["Silicon","2","5"]]},
+    {"rock":"Torite","group":"SpaceShip_Mineables","parts":[["Torite","9.7","15.7"],["Torite","34.3","84.3"]]}
+   ],
+   "lagrange_d": [
+    {"rock":"Agricium","group":"SpaceShip_Mineables","parts":[["Agricium","9.7","15.7"],["Agricium","24.3","74.3"],["Aslarite","2","5"],["Titanium","2","5"]]},
+    {"rock":"Beryl","group":"SpaceShip_Mineables","parts":[["Beryl","5.7","11.7"],["Beryl","38.3","88.3"]]},
+    {"rock":"Copper","group":"SpaceShip_Mineables","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]]},
+    {"rock":"Ice","group":"SpaceShip_Mineables","parts":[["Ice","9.7","15.7"],["Ice","34.3","84.3"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]}
+   ],
+   "lagrange_e": [
+    {"rock":"Bexalite","group":"SpaceShip_Mineables","parts":[["Bexalite","5.7","11.7"],["Bexalite","28.3","78.3"],["Borase","2","5"],["Gold","2","5"]]},
+    {"rock":"Copper","group":"SpaceShip_Mineables","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]]},
+    {"rock":"Ice","group":"SpaceShip_Mineables","parts":[["Ice","9.7","15.7"],["Ice","34.3","84.3"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Titanium","group":"SpaceShip_Mineables","parts":[["Titanium","9.7","15.7"],["Titanium","24.3","74.3"],["Agricium","2","5"],["Aslarite","2","5"]]}
+   ],
+   "lagrange_f": [
+    {"rock":"Aluminum","group":"SpaceShip_Mineables","parts":[["Aluminum","2.82","6.82"],["Aluminum","39.18","83.18"],["Corundum","5","10"]]},
+    {"rock":"Corundum","group":"SpaceShip_Mineables","parts":[["Corundum","5.7","11.7"],["Corundum","28.3","78.3"],["Aluminum","5","10"]]},
+    {"rock":"Hephaestanite","group":"SpaceShip_Mineables","parts":[["Hephaestanite","2.82","6.82"],["Hephaestanite","39.18","83.18"],["Quartz","2","5"],["Silicon","2","5"]]},
+    {"rock":"Taranite","group":"SpaceShip_Mineables","parts":[["Taranite","5.7","11.7"],["Taranite","38.3","88.3"]]},
+    {"rock":"Tungsten","group":"SpaceShip_Mineables","parts":[["Tungsten","9.7","15.7"],["Tungsten","24.3","74.3"],["Laranite","5","10"]]}
+   ],
+   "microTech": [
+    {"rock":"Hephaestanite","group":"SpaceShip_Mineables","parts":[["Hephaestanite","2.82","6.82"],["Hephaestanite","39.18","83.18"],["Quartz","2","5"],["Silicon","2","5"]]},
+    {"rock":"Ice","group":"SpaceShip_Mineables","parts":[["Ice","9.7","15.7"],["Ice","34.3","84.3"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Quantainium","group":"SpaceShip_Mineables","parts":[["Quantainium","5.7","11.7"],["Quantainium","28.3","78.3"],["Beryl","5","10"]]},
+    {"rock":"Carinite","group":"GroundVehicle_Mineables","parts":[["Beradom","50","100"]],"game_rock":"Beradom"},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Janalite","group":"FPS_Mineables","parts":[["Janalite","50","100"]]}
+   ],
+   "stanton2c_belt": [
+    {"rock":"Copper","group":"SpaceShip_Mineables","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]]},
+    {"rock":"Ice","group":"SpaceShip_Mineables","parts":[["Ice","9.7","15.7"],["Ice","34.3","84.3"]]},
+    {"rock":"Iron","group":"SpaceShip_Mineables","parts":[["Iron","9.7","15.7"],["Iron","34.3","84.3"]]},
+    {"rock":"Ouratite","group":"SpaceShip_Mineables","parts":[["Ouratite","2.82","6.82"],["Ouratite","39.18","83.18"],["Agricium","5","10"]]},
+    {"rock":"Titanium","group":"SpaceShip_Mineables","parts":[["Titanium","9.7","15.7"],["Titanium","24.3","74.3"],["Agricium","2","5"],["Aslarite","2","5"]]}
+   ],
+   "nyx_1": [
+    {"rock":"Gold","parts":[["Gold","5.7","11.7"],["Gold","28.3","78.3"],["Borase","2","5"],["Bexalite","2","5"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Bexalite","parts":[["Bexalite","5.7","11.7"],["Bexalite","28.3","78.3"],["Borase","2","5"],["Gold","2","5"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Titanium","parts":[["Titanium","9.7","15.7"],["Titanium","24.3","74.3"],["Agricium","2","5"],["Aslarite","2","5"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Torite","parts":[["Torite","9.7","15.7"],["Torite","34.3","84.3"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Aslarite","parts":[["Aslarite","2.82","6.82"],["Aslarite","39.18","83.18"],["Agricium","2","5"],["Titanium","2","5"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Agricium","parts":[["Agricium","9.7","15.7"],["Agricium","24.3","74.3"],["Aslarite","2","5"],["Titanium","2","5"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Laranite","parts":[["Laranite","5.7","11.7"],["Laranite","28.3","78.3"],["Tungsten","5","10"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Hephaestanite","parts":[["Hephaestanite","2.82","6.82"],["Hephaestanite","39.18","83.18"],["Quartz","2","5"],["Silicon","2","5"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Tin","parts":[["Tin","9.7","15.7"],["Tin","24.3","74.3"],["Copper","5","10"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Copper","parts":[["Copper","5.7","11.7"],["Copper","28.3","78.3"],["Tin","5","10"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Aluminum","parts":[["Aluminum","2.82","6.82"],["Aluminum","39.18","83.18"],["Corundum","5","10"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Quartz","parts":[["Quartz","5.7","11.7"],["Quartz","28.3","78.3"],["Hephaestanite","2","5"],["Silicon","2","5"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Savrilium","parts":[["Savrilium","9.7","15.7"],["Savrilium","24.3","74.3"],["Gold","5","10"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Beryl","parts":[["Beryl","5.7","11.7"],["Beryl","38.3","88.3"]],"group":"PlanetSurface_Mineables"},
+    {"rock":"Aphorite","group":"FPS_Mineables","parts":[["Aphorite","50","100"]]},
+    {"rock":"Dolivine","group":"FPS_Mineables","parts":[["Dolivine","50","100"]]},
+    {"rock":"Hadanite","group":"FPS_Mineables","parts":[["Hadanite","50","100"]]},
+    {"rock":"Janalite","group":"FPS_Mineables","parts":[["Janalite","50","100"]]},
+    {"rock":"Sadaryx","group":"FPS_Mineables","parts":[["Sadaryx","50","100"]]},
+    {"rock":"Feynmaline","group":"GroundVehicle_Mineables","parts":[["Feynmaline","50","100"]]},
+    {"rock":"Glacosite","group":"GroundVehicle_Mineables","parts":[["Glacosite","50","100"]]}
+   ]
+  },
+  "data": {
+   "nyx_glaciemring": {
+    "Salvage_BrokenShips_Elite": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Normal": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Poor": {"Wreckage":99.99},
+    "Salvage_FreshDerelicts": {"Wreckage":99.23,"Crusader C2 Hercules Starlifter":0.55,"Origin 890 Jump":0.22},
+    "SpaceShip_Mineables": {"Torite":28.5,"Ice":20.75,"Iron":20.75,"Bexalite":18,"Lindinium":10,"Savrilium":2}
+   },
+   "nyx_keegerbelt": {
+    "Salvage_BrokenShips_Elite": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Normal": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Poor": {"Wreckage":99.99},
+    "Salvage_FreshDerelicts": {"Wreckage":99.23,"Crusader C2 Hercules Starlifter":0.55,"Origin 890 Jump":0.22},
+    "SpaceShip_Mineables": {"Torite":28.5,"Ice":20.75,"Aluminum":20.75,"Bexalite":18,"Lindinium":10,"Savrilium":2}
+   },
+   "Adir": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Glacosite":100},
+    "SpaceShip_Mineables": {"Iron":43.5,"Tungsten":28.5,"Borase":18,"Riccite":10}
+   },
+   "Bloom": {
+    "FPS_Mineables": {"Aphorite":61.1,"Dolivine":36.9,"Janalite":2},
+    "GroundVehicle_Mineables": {"Carinite":100},
+    "SpaceShip_Mineables": {"Quartz":35,"Iron":35,"Borase":18,"Riccite":10,"Stileron":2}
+   },
+   "Fairo": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Carinite":100},
+    "SpaceShip_Mineables": {"Tungsten":28.5,"Silicon":26.8,"Iron":26.7,"Bexalite":9,"Gold":9}
+   },
+   "Fuego": {
+    "FPS_Mineables": {"Aphorite":61.1,"Dolivine":36.9,"Janalite":2},
+    "GroundVehicle_Mineables": {"Feynmaline":100},
+    "SpaceShip_Mineables": {"Aslarite":28.5,"Iron":26.8,"Hephaestanite":26.7,"Borase":9,"Bexalite":9}
+   },
+   "Ignis": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Feynmaline":100},
+    "SpaceShip_Mineables": {"Tin":36,"Silicon":36,"Gold":18,"Riccite":10}
+   },
+   "Monox": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Glacosite":100},
+    "Harvestables": {"Pingala Seeds":100},
+    "SpaceShip_Mineables": {"Hephaestanite":32.73,"Iron":32.63,"Tin":32.63,"Stileron":2}
+   },
+   "Pyro I": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Carinite":100},
+    "Harvestables": {"Decari Pod":46.15,"Fotia Seedpod":30.77,"Wuotan Seed":23.08},
+    "SpaceShip_Mineables": {"Iron":32.73,"Copper":32.63,"Tin":32.63,"Stileron":2}
+   },
+   "Pyro IV": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Feynmaline":100},
+    "Harvestables": {"Amiant Pod":50,"Flareweed Stalk":50},
+    "SpaceShip_Mineables": {"Laranite":28.53,"Copper":25.73,"Iron":25.73,"Borase":18.02,"Stileron":2}
+   },
+   "Terminus": {
+    "FPS_Mineables": {"Aphorite":61.1,"Dolivine":36.9,"Janalite":2},
+    "GroundVehicle_Mineables": {"Feynmaline":100},
+    "SpaceShip_Mineables": {"Ice":20.8,"Copper":20.8,"Gold":18,"Agricium":14.2,"Titanium":14.2,"Riccite":10,"Stileron":2}
+   },
+   "Vatra": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Carinite":50,"Glacosite":50},
+    "SpaceShip_Mineables": {"Iron":36,"Silicon":36,"Gold":18,"Riccite":10}
+   },
+   "Vuur": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Glacosite":100},
+    "SpaceShip_Mineables": {"Hephaestanite":26.8,"Iron":26.8,"Bexalite":18,"Agricium":14.2,"Aslarite":14.2}
+   },
+   "pyro_deepspaceasteroids": {
+    "Salvage_BrokenShips_Elite": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Normal": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Poor": {"Wreckage":99.99},
+    "Salvage_FreshDerelicts": {"Wreckage":100},
+    "SpaceShip_Mineables": {"Torite":28.5,"Aluminum":14.9,"Corundum":14.9,"Quartz":14.9,"Tin":14.8,"Riccite":10,"Stileron":2}
+   },
+   "Aberdeen": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Feynmaline":64,"Glacosite":32,"Carinite":4},
+    "SpaceShip_Mineables": {"Corundum":29.8,"Aluminum":29.7,"Titanium":28.5,"Ouratite":10,"Quantainium":2}
+   },
+   "Arial": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Feynmaline":52,"Glacosite":32,"Carinite":16},
+    "Harvestables": {"Prota":100},
+    "SpaceShip_Mineables": {"Aluminum":22,"Tin":22,"Hephaestanite":22,"Corundum":22,"Ouratite":10,"Quantainium":2}
+   },
+   "Calliope": {
+    "FPS_Mineables": {"Aphorite":61.1,"Dolivine":36.9,"Janalite":2},
+    "GroundVehicle_Mineables": {"Glacosite":84,"Carinite":12,"Feynmaline":4},
+    "SpaceShip_Mineables": {"Iron":32.73,"Ice":32.63,"Hephaestanite":32.63,"Quantainium":2}
+   },
+   "Cellin": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Carinite":56,"Glacosite":32,"Feynmaline":12},
+    "SpaceShip_Mineables": {"Agricium":28.5,"Silicon":25.8,"Quartz":25.7,"Taranite":18,"Quantainium":2}
+   },
+   "Clio": {
+    "FPS_Mineables": {"Aphorite":61.1,"Dolivine":36.9,"Janalite":2},
+    "GroundVehicle_Mineables": {"Glacosite":68,"Carinite":20,"Feynmaline":12},
+    "SpaceShip_Mineables": {"Ice":40,"Copper":40,"Taranite":18,"Quantainium":2}
+   },
+   "Daymar": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Carinite":48,"Feynmaline":40,"Glacosite":12},
+    "Harvestables": {"Revenant Pod":100},
+    "SpaceShip_Mineables": {"Silicon":34.8,"Quartz":34.7,"Agricium":28.5,"Quantainium":2}
+   },
+   "Euterpe": {
+    "FPS_Mineables": {"Aphorite":61.1,"Dolivine":36.9,"Janalite":2},
+    "GroundVehicle_Mineables": {"Glacosite":88,"Carinite":12,"Feynmaline":0},
+    "SpaceShip_Mineables": {"Ice":40,"Copper":40,"Taranite":18,"Quantainium":2}
+   },
+   "Hurston": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Carinite":64,"Glacosite":32,"Feynmaline":4},
+    "Harvestables": {"Prota":24.39,"Pitambu":19.51,"Golden Medmon":17.07,"Revenant Pod":14.63,"Degnous Root":12.2,"Compboard":12.2},
+    "SpaceShip_Mineables": {"Aluminum":44,"Tin":44,"Ouratite":10,"Quantainium":2}
+   },
+   "Ita": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Glacosite":69.23,"Feynmaline":26.92,"Carinite":3.85},
+    "SpaceShip_Mineables": {"Tin":34.8,"Aluminum":34.7,"Aslarite":28.5,"Quantainium":2}
+   },
+   "Lyria": {
+    "FPS_Mineables": {"Aphorite":61.1,"Dolivine":36.9,"Janalite":2},
+    "GroundVehicle_Mineables": {"Carinite":48,"Glacosite":48,"Feynmaline":4},
+    "SpaceShip_Mineables": {"Iron":34.77,"Copper":34.77,"Laranite":28.47,"Quantainium":2}
+   },
+   "Magda": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Glacosite":59.26,"Feynmaline":37.04,"Carinite":3.7},
+    "SpaceShip_Mineables": {"Aluminum":34.8,"Iron":34.8,"Titanium":14.2,"Aslarite":14.2,"Quantainium":2}
+   },
+   "Wala": {
+    "FPS_Mineables": {"Aphorite":61.1,"Dolivine":36.9,"Janalite":2},
+    "GroundVehicle_Mineables": {"Carinite":56,"Glacosite":40,"Feynmaline":4},
+    "SpaceShip_Mineables": {"Laranite":28.5,"Copper":25.8,"Iron":25.7,"Beryl":18,"Quantainium":2}
+   },
+   "Yela": {
+    "FPS_Mineables": {"Aphorite":58.6,"Dolivine":35.4,"Hadanite":6},
+    "GroundVehicle_Mineables": {"Glacosite":68,"Carinite":24,"Feynmaline":8},
+    "SpaceShip_Mineables": {"Agricium":28.5,"Silicon":25.8,"Quartz":25.7,"Taranite":18,"Quantainium":2}
+   },
+   "aaronhalo": {
+    "Salvage_BrokenShips_Elite": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Normal": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Poor": {"Wreckage":99.99},
+    "Salvage_FreshDerelicts": {"Wreckage":99.23,"Crusader C2 Hercules Starlifter":0.55,"Origin 890 Jump":0.22},
+    "SpaceShip_Mineables": {"Beryl":18,"Aslarite":14.2,"Titanium":14.2,"Ice":10.4,"Silicon":10.3,"Aluminum":10.3,"Iron":10.3,"Copper":10.3,"Quantainium":2}
+   },
+   "lagrange_a": {
+    "Salvage_BrokenShips_Elite": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Normal": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Poor": {"Wreckage":99.99},
+    "Salvage_FreshDerelicts": {"Wreckage":100},
+    "SpaceShip_Mineables": {"Laranite":28.5,"Borase":18,"Aluminum":17.9,"Corundum":17.8,"Hephaestanite":17.8}
+   },
+   "lagrange_b": {
+    "Salvage_BrokenShips_Elite": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Normal": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Poor": {"Wreckage":99.99},
+    "Salvage_FreshDerelicts": {"Wreckage":99.75,"Aegis Redeemer":0.25},
+    "SpaceShip_Mineables": {"Aslarite":28.5,"Gold":18,"Iron":17.9,"Ice":17.8,"Copper":17.8}
+   },
+   "lagrange_c": {
+    "Salvage_BrokenShips_Elite": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Normal": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Poor": {"Wreckage":99.99},
+    "Salvage_FreshDerelicts": {"Wreckage":99.29,"Crusader Ares Star Fighter Inferno":0.71},
+    "SpaceShip_Mineables": {"Torite":28.44,"Aluminum":23.85,"Corundum":23.85,"Hephaestanite":23.85}
+   },
+   "lagrange_d": {
+    "Salvage_BrokenShips_Elite": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Normal": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Poor": {"Wreckage":99.99},
+    "Salvage_FreshDerelicts": {"Wreckage":98.85,"Aegis Avenger Titan":1.15},
+    "SpaceShip_Mineables": {"Agricium":28.5,"Beryl":18,"Iron":17.9,"Ice":17.8,"Copper":17.8}
+   },
+   "lagrange_e": {
+    "Salvage_BrokenShips_Elite": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Normal": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Poor": {"Wreckage":99.99},
+    "Salvage_FreshDerelicts": {"Wreckage":99.5,"Crusader C2 Hercules Starlifter":0.5},
+    "SpaceShip_Mineables": {"Titanium":28.5,"Bexalite":18,"Iron":17.9,"Ice":17.8,"Copper":17.8}
+   },
+   "lagrange_f": {
+    "Salvage_BrokenShips_Elite": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Normal": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Poor": {"Wreckage":99.99},
+    "Salvage_FreshDerelicts": {"Wreckage":99.86,"Origin 890 Jump":0.14},
+    "SpaceShip_Mineables": {"Tungsten":28.5,"Taranite":18,"Corundum":17.9,"Aluminum":17.8,"Hephaestanite":17.8}
+   },
+   "microTech": {
+    "FPS_Mineables": {"Aphorite":61.1,"Dolivine":36.9,"Janalite":2},
+    "GroundVehicle_Mineables": {"Glacosite":68,"Carinite":28,"Feynmaline":4},
+    "Harvestables": {"Golden Medmon":24.69,"Heart of the Woods":24.69,"Pitambu":24.69,"Sunset Berries":24.69,"Degnous Root":1.23},
+    "SpaceShip_Mineables": {"Ice":32.7,"Hephaestanite":32.7,"Iron":32.6,"Quantainium":2}
+   },
+   "stanton2c_belt": {
+    "Salvage_BrokenShips_Elite": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Normal": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Poor": {"Wreckage":99.99},
+    "Salvage_FreshDerelicts": {"Wreckage":99.78,"Aegis Avenger Titan":0.11,"Crusader Ares Star Fighter Inferno":0.11},
+    "SpaceShip_Mineables": {"Titanium":28.5,"Iron":20.5,"Ice":20.5,"Copper":20.5,"Ouratite":10}
+   },
+   "nyx_1": {
+    "PlanetSurface_Mineables": {"Copper":19.2,"Aluminum":18.7,"Tin":8.7,"Quartz":8.6,"Gold":7.4,"Hephaestanite":7,"Bexalite":6.8,"Agricium":5.1,"Laranite":5.1,"Titanium":4.9,"Torite":3.7,"Aslarite":3.4,"Savrilium":1.7,"Beryl":"Under 5%, loose-rock ground"},
+    "Harvestables": {"Pouchweed":"100 per km² · stagnant water","Gatala Fungus":"10 per km² · tall woodland","Heart of the Woods":"100 per km² · woodland","Sunset Berries":"100 per km² · among deciduous trees","Amioshi Plague":"In rock and sand caves","Bluemoon Fungus":"In rock caves","Ranta Dung":"In sand caves","Stone Bug Shell":"In sand caves","Revenant Pod":"Placed in sand caves","Degnous Root":"Placed in sand caves","Pingala Seeds":"In loot at outpost locations"},
+    "FPS_Mineables": {"Aphorite":51.6,"Dolivine":35.8,"Hadanite":10.8,"Janalite":1.8,"Sadaryx":"Surface, stagnant water"},
+    "Salvage_FreshDerelicts": {"Wreckage":99.23,"Crusader C2 Hercules Starlifter":0.55,"Origin 890 Jump":0.22},
+    "Salvage_BrokenShips_Elite": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Normal": {"Wreckage":99.99},
+    "Salvage_BrokenShips_Poor": {"Wreckage":99.99},
+    "GroundVehicle_Mineables": {"Feynmaline":50,"Glacosite":50}
+   }
+  },
+  "bodies": {
+   "Adir": {
+    "key": "Adir",
+    "note": ""
+   },
+   "Bloom": {
+    "key": "Bloom",
+    "note": ""
+   },
+   "Fairo": {
+    "key": "Fairo",
+    "note": ""
+   },
+   "Fuego": {
+    "key": "Fuego",
+    "note": ""
+   },
+   "Ignis": {
+    "key": "Ignis",
+    "note": ""
+   },
+   "Monox": {
+    "key": "Monox",
+    "note": ""
+   },
+   "Pyro I": {
+    "key": "Pyro I",
+    "note": ""
+   },
+   "Pyro IV": {
+    "key": "Pyro IV",
+    "note": ""
+   },
+   "Terminus": {
+    "key": "Terminus",
+    "note": ""
+   },
+   "Vatra": {
+    "key": "Vatra",
+    "note": ""
+   },
+   "Vuur": {
+    "key": "Vuur",
+    "note": ""
+   },
+   "Aberdeen": {
+    "key": "Aberdeen",
+    "note": ""
+   },
+   "Arial": {
+    "key": "Arial",
+    "note": ""
+   },
+   "Calliope": {
+    "key": "Calliope",
+    "note": ""
+   },
+   "Cellin": {
+    "key": "Cellin",
+    "note": ""
+   },
+   "Clio": {
+    "key": "Clio",
+    "note": ""
+   },
+   "Daymar": {
+    "key": "Daymar",
+    "note": ""
+   },
+   "Euterpe": {
+    "key": "Euterpe",
+    "note": ""
+   },
+   "Hurston": {
+    "key": "Hurston",
+    "note": ""
+   },
+   "Ita": {
+    "key": "Ita",
+    "note": ""
+   },
+   "Lyria": {
+    "key": "Lyria",
+    "note": ""
+   },
+   "Magda": {
+    "key": "Magda",
+    "note": ""
+   },
+   "Wala": {
+    "key": "Wala",
+    "note": ""
+   },
+   "Yela": {
+    "key": "Yela",
+    "note": ""
+   },
+   "microTech": {
+    "key": "microTech",
+    "note": ""
+   },
+   "Aaron Halo": {
+    "key": "aaronhalo",
+    "note": ""
+   },
+   "Glaciem Ring": {
+    "key": "nyx_glaciemring",
+    "note": ""
+   },
+   "hur-l1": {
+    "key": "lagrange_a",
+    "note": "Lagrange type A, from the LIVE game files"
+   },
+   "hur-l2": {
+    "key": "lagrange_f",
+    "note": "Lagrange type F, from the LIVE game files"
+   },
+   "hur-l3": {
+    "key": "lagrange_e",
+    "note": "Lagrange type E, from the LIVE game files"
+   },
+   "hur-l4": {
+    "key": "lagrange_a",
+    "note": "Lagrange type A, from the LIVE game files"
+   },
+   "hur-l5": {
+    "key": "lagrange_c",
+    "note": "Lagrange type C, from the LIVE game files"
+   },
+   "cru-l1": {
+    "key": "lagrange_e",
+    "note": "Lagrange type E, from the LIVE game files"
+   },
+   "cru-l2": {
+    "key": "lagrange_e",
+    "note": "Lagrange type E, from the LIVE game files"
+   },
+   "cru-l3": {
+    "key": "lagrange_c",
+    "note": "Lagrange type C, from the LIVE game files"
+   },
+   "cru-l4": {
+    "key": "lagrange_b",
+    "note": "Lagrange type B, from the LIVE game files"
+   },
+   "cru-l5": {
+    "key": "lagrange_d",
+    "note": "Lagrange type D, from the LIVE game files"
+   },
+   "arc-l1": {
+    "key": "lagrange_f",
+    "note": "Lagrange type F, from the LIVE game files"
+   },
+   "arc-l2": {
+    "key": "lagrange_f",
+    "note": "Lagrange type F, from the LIVE game files"
+   },
+   "arc-l3": {
+    "key": "lagrange_d",
+    "note": "Lagrange type D, from the LIVE game files"
+   },
+   "arc-l4": {
+    "key": "lagrange_f",
+    "note": "Lagrange type F, from the LIVE game files"
+   },
+   "arc-l5": {
+    "key": "lagrange_b",
+    "note": "Lagrange type B, from the LIVE game files"
+   },
+   "mic-l1": {
+    "key": "lagrange_c",
+    "note": "Lagrange type C, from the LIVE game files"
+   },
+   "mic-l2": {
+    "key": "lagrange_c",
+    "note": "Lagrange type C, from the LIVE game files"
+   },
+   "mic-l3": {
+    "key": "lagrange_b",
+    "note": "Lagrange type B, from the LIVE game files"
+   },
+   "mic-l4": {
+    "key": "lagrange_d",
+    "note": "Lagrange type D, from the LIVE game files"
+   },
+   "mic-l5": {
+    "key": "lagrange_c",
+    "note": "Lagrange type C, from the LIVE game files"
+   },
+   "rmb-79": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-72": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-7": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-78": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-76": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-71": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-43": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-45": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-56": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-dirk": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-15": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-22": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-23": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-gade": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-55": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-21": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-48": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rab-14": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-90": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-9": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-17": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-47": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-83": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-4": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-63": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-87": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-85": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-25": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-74": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-10": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-42": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-lune": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-mage": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-46": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-64": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-66": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-89": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-6": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-27": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-44": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-26": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-3": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-86": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-84": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-88": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-58": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-81": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-5": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-59": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-68": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rab-9": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-41": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-80": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-seer": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-28": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-65": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-2": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-75": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-13": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-tigs": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-57": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-19": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-54": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-yead": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-24": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-alme": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-104": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-100": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-110": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-99": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-107": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-114": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-kyus": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-lanx": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-lyes": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rab-17": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-nary": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-97": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-108": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-94": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-rine": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-109": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-sijo": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-95": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-tyro": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-96": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RMB site; position and list from the LIVE game files."
+   },
+   "rmb-32": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-36": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-91": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-40": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rab-foxtrot": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-82": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-34": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rab-13": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-20": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-30": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rab-7": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-39": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-12": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-18": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-14": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-33": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-73": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rab-15": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-11": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rab-1": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rab-delta": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-98": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rab-23": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-103": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-105": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rab-point": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rab-sierra": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rmb-102": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "rab-16": {
+    "key": "pyro_deepspaceasteroids",
+    "note": "RAB site; position and list from the LIVE game files."
+   },
+   "hur-mb1": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "hur-mb2": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "hur-mb3": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "hur-mb4": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "hur-mb5": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "hur-mb6": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "hur-mb7": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "hur-mb8": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "hur-mb9": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "hur-mb10": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "hur-mb11": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "cru-mb1": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "cru-mb2": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "cru-mb3": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "cru-mb4": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "cru-mb5": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "cru-mb6": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "cru-mb7": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "cru-mb8": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "cru-mb9": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "cru-mb10": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "cru-mb11": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb1": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb2": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb3": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb4": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb5": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb6": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb7": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb8": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb9": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb10": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb11": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb12": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb13": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb14": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "arc-mb15": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb1": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb2": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb3": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb4": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb5": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb6": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb7": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb8": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb9": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb10": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb11": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb12": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb13": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "mic-mb14": {
+    "key": "aaronhalo",
+    "note": "Mining base; name and position from the LIVE game files; uses the Aaron Halo list."
+   },
+   "keeger-belt": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "pss-alpha": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "pss-delta": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "pss-theta": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "pss-lambda": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "brk-127": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "brk-204": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "brk-320": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "brk-425": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "brk-546": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "brk-235": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "brk-267": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "brk-304": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "brk-521": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "brk-608": {
+    "key": "nyx_keegerbelt",
+    "note": "Keeger Belt, from the LIVE game files"
+   },
+   "yela-ring": {
+    "key": "stanton2c_belt",
+    "note": "Yela's asteroid ring, 482 to 782 km (ring settings in the LIVE game files); drawn size is not to scale."
+   },
+   "nyx-i": {
+    "key": "nyx_1",
+    "note": "Ship-mining deposits and plants come from the planet's own data. Hand mining, cave plants and outpost loot come from the caves and locations Nyx I places, and salvage comes from ship graveyards in orbit. Ship-mining percentages are estimates from the planet maps. Spawning has not been checked in game. See Rock contents below for what each rock can contain."
+   }
+  }
+ },
+ "groups": {
+  "PlanetSurface_Mineables": "Ship mining",
+  "Harvestables": "Plants and surface items",
+  "FPS_Mineables": "Hand mining",
+  "GroundVehicle_Mineables": "Ground vehicle mining",
+  "SpaceShip_Mineables": "Ship mining",
+  "Salvage_FreshDerelicts": "Salvage: fresh derelicts",
+  "Salvage_BrokenShips_Poor": "Salvage: broken ships (poor)",
+  "Salvage_BrokenShips_Normal": "Salvage: broken ships (normal)",
+  "Salvage_BrokenShips_Elite": "Salvage: broken ships (elite)"
+ },
+ "hidden": ["Salvage_BrokenShips_Poor","Salvage_BrokenShips_Normal","Salvage_BrokenShips_Elite"],
+ "services": {
+  "lorville": {"Landing":["Hangar (XL)"],"Ship":["Vehicle services","Garage"],"Medical":["Hospital"],"Trade":["Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Buy vehicles","Rent vehicles","Food court"]},
+  "orison": {"Landing":["Hangar (XL)","Docking"],"Ship":["Vehicle services"],"Medical":["Hospital"],"Trade":["Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Buy vehicles","Rent vehicles","Food court"]},
+  "area18": {"Landing":["Hangar (XL)"],"Ship":["Vehicle services"],"Medical":["Hospital"],"Trade":["Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Buy vehicles","Rent vehicles","Food court"]},
+  "new-babbage": {"Landing":["Hangar (XL)"],"Ship":["Vehicle services","Garage"],"Medical":["Hospital"],"Trade":["Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Rent vehicles","Food court"]},
+  "everus-harbor": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Loading dock","Commodity trading"],"Shops":["Armor","Clothing","Food court"]},
+  "seraphim": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Loading dock","Commodity trading"],"Shops":["Weapons","Armor","Clothing","Food court"]},
+  "baijini-point": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Loading dock","Commodity trading"],"Shops":["Weapons","Armor","Clothing","Food court"]},
+  "port-tressler": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Loading dock","Commodity trading"],"Shops":["Armor","Clothing","Food court"]},
+  "grim-hex": {"Landing":["Hangar (XL)","Landing pad (L)"],"Ship":["Vehicle services"],"Medical":["Hospital"],"Trade":["Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Food court"]},
+  "hur-l1": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Commodity trading"],"Shops":["Weapons","Armor","Clothing","Rent vehicles","Food court"]},
+  "hur-l2": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Commodity trading"],"Shops":["Weapons","Ship items and weapons","Rent vehicles","Food court"]},
+  "hur-l3": {"Landing":["Hangar (L)","Landing pad (M)"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Ship items and weapons","Food court"]},
+  "hur-l4": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Ship items and weapons","Clothing","Food court"]},
+  "hur-l5": {"Landing":["Hangar (L)","Landing pad (M)"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Ship items and weapons","Food court"]},
+  "cru-l1": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Commodity trading"],"Shops":["Weapons","Armor","Clothing","Rent vehicles","Food court"]},
+  "cru-l4": {"Landing":["Hangar (L)","Landing pad (M)"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Armor","Clothing","Food court"]},
+  "cru-l5": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Ship items and weapons","Food court"]},
+  "arc-l1": {"Landing":["Hangar (L)","Landing pad (M)"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Commodity trading"],"Shops":["Armor","Clothing","Rent vehicles","Food court"]},
+  "arc-l2": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Commodity trading"],"Shops":["Ship items and weapons","Clothing","Rent vehicles","Food court"]},
+  "arc-l3": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Ship items and weapons","Clothing","Food court"]},
+  "arc-l4": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Commodity trading"],"Shops":["Armor","Clothing","Rent vehicles","Food court"]},
+  "arc-l5": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Ship items and weapons","Clothing","Food court"]},
+  "mic-l1": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Commodity trading"],"Shops":["Armor","Clothing","Rent vehicles","Food court"]},
+  "mic-l2": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Commodity trading"],"Shops":["Weapons","Ship items and weapons","Clothing","Rent vehicles","Food court"]},
+  "mic-l3": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Ship items and weapons","Food court"]},
+  "mic-l4": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Armor","Food court"]},
+  "mic-l5": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Commodity trading"],"Shops":["Clothing","Rent vehicles","Food court"]},
+  "jp-pyro": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Loading dock","Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Rent vehicles","Food court"]},
+  "jp-nyx": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Loading dock","Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Rent vehicles","Food court"]},
+  "jp-terra": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Loading dock","Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Rent vehicles","Food court"]},
+  "orbituary": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Loading dock","Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Rent vehicles","Food court"]},
+  "ruin-station": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Loading dock","Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Rent vehicles","Food court"]},
+  "pyr2-l4": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Loading dock","Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Rent vehicles","Food court"]},
+  "pyr3-l1": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Armor","Clothing","Food court"]},
+  "pyr3-l3": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Armor","Clothing","Food court"]},
+  "pyr5-l2": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Loading dock","Commodity trading"],"Shops":["Weapons","Armor","Clothing","Food court"]},
+  "pyr5-l4": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Armor","Clothing","Food court"]},
+  "pyr5-l5": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Armor","Clothing","Food court"]},
+  "pyr6-l3": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Armor","Clothing","Food court"]},
+  "pyr6-l4": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Armor","Clothing","Food court"]},
+  "pyr6-l5": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Loading dock","Commodity trading"],"Shops":["Weapons","Armor","Clothing","Food court"]},
+  "pyro-jp-stanton": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Loading dock","Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Rent vehicles","Food court"]},
+  "pyro-jp-nyx": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Loading dock","Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Rent vehicles","Food court"]},
+  "levski": {"Landing":["Hangar (XL)","Landing pad (XL)","Docking"],"Ship":["Vehicle services","Garage"],"Medical":["Hospital"],"Trade":["Commodity trading","Refinery*"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Buy vehicles","Rent vehicles","Food court"]},
+  "pss-alpha": {"Landing":["Hangar (XL)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Armor","Food court"]},
+  "pss-delta": {"Landing":["Hangar (XL)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Armor","Food court"]},
+  "pss-theta": {"Landing":["Hangar (XL)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Armor","Food court"]},
+  "pss-lambda": {"Landing":["Hangar (XL)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Commodity trading"],"Shops":["Weapons","Armor","Food court"]},
+  "nyx-jp-pyro": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Loading dock","Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Rent vehicles","Food court"]},
+  "nyx-jp-stanton": {"Landing":["Hangar (L)","Landing pad (M)","Docking"],"Ship":["Vehicle services"],"Medical":["Clinic"],"Trade":["Refinery","Loading dock","Commodity trading"],"Shops":["Weapons","Ship items and weapons","Armor","Clothing","Rent vehicles","Food court"]}
+ }
+}

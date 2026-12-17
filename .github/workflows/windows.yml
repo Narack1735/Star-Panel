@@ -1,0 +1,164 @@
+# The Windows package, built from this source on GitHub's own machines, and tried on a real Windows.
+# Runs on every push to main that changes more than the website or the data. The package is at the bottom of the run's page
+# (Artifacts, GitHub login needed). It can be checked against this source with
+#   gh attestation verify star-panel-windows.zip --repo Narack1735/Star-Panel
+name: Windows package
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'latest.json', 'star-panel-data*.bin']
+  pull_request:
+    branches: [main]
+    paths-ignore: ['docs/**', 'latest.json', 'star-panel-data*.bin']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_VERSION: 1.100.1 # as packaging/linux/builder/Containerfile
+  CARGO_TERM_COLOR: never
+
+jobs:
+  package:
+    name: Build the package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write # the two below: to sign where the package came from
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Windows compiler
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+      - name: Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target x86_64-pc-windows-gnu
+          rustup default "$RUST_VERSION"
+      - name: Build and package
+        run: tools/package_windows.sh
+      - name: Checksum
+        working-directory: dist
+        run: sha256sum star-panel-windows.zip | tee star-panel-windows.zip.sha256 >> "$GITHUB_STEP_SUMMARY"
+      - name: Sign where it came from
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/star-panel-windows.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: star-panel-windows
+          path: |
+            dist/star-panel-windows.zip
+            dist/star-panel-windows.zip.sha256
+          if-no-files-found: error
+
+  tests:
+    name: Tests on Windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust
+        run: |
+          rustup toolchain install $env:RUST_VERSION --profile minimal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustup default $env:RUST_VERSION
+      - name: Tests
+        run: cargo test --locked
+
+  try:
+    name: Try the package on Windows
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: star-panel-windows
+      - name: Unpack
+        run: Expand-Archive star-panel-windows.zip -DestinationPath .
+      - name: The program starts
+        run: |
+          $p = Start-Process star-panel-windows\star-panel.exe --help -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode) { throw "star-panel.exe ended with $($p.ExitCode)" }
+      - name: The plugin installs into OpenDeck's folder
+        run: |
+          New-Item -ItemType Directory -Force "$env:APPDATA\opendeck" | Out-Null
+          $p = Start-Process star-panel-windows\star-panel.exe --install-plugin -Wait -PassThru
+          if ($p.ExitCode) { throw "--install-plugin ended with $($p.ExitCode)" }
+          $d = "$env:APPDATA\opendeck\plugins\com.scforge.netmon.sdPlugin"
+          foreach ($f in 'manifest.json', 'bin\star-panel.exe', 'pi\ship.html') { if (-not (Test-Path "$d\$f")) { throw "$f is missing" } }
+          if ((Get-ChildItem "$d\mfd_modern\*.webp").Count -lt 50) { throw 'key pictures are missing' }
+      - name: The map opens from Star-Panel and stays open
+        run: |
+          Start-Process star-panel-windows\star-panel.exe '--map', 'hurston'
+          Start-Sleep 20
+          $page = "$env:LOCALAPPDATA\star-panel\cache\map-page.html"
+          if (-not (Test-Path $page)) { "::error::the map page was not written to $page"; exit 1 }
+          if (-not (Get-Process star-panel-map -ErrorAction SilentlyContinue)) {
+            # once more by itself, to hear why
+            $p = Start-Process star-panel-windows\star-panel-map.exe "`"$page`"" -PassThru -RedirectStandardError map.txt
+            $null = $p.WaitForExit(15000)
+            "::error::the map window is not there: $(Get-Content map.txt -Raw)"
+            exit 1
+          }
+      - name: A picture of it
+        continue-on-error: true
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = New-Object System.Drawing.Bitmap $r.Width, $r.Height
+          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size)
+          $b.Save("$PWD\map.png")
+          Get-Process star-panel-map -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: The map inside Star-Panel's window
+        continue-on-error: true
+        run: |
+          $env:SC_NETMON_DEMO = '1'
+          $env:SC_NETMON_VIEW = 'map'
+          $p = Start-Process star-panel-windows\star-panel.exe -PassThru
+          Start-Sleep 30
+          if ($p.HasExited) { "::warning::star-panel.exe closed by itself ($($p.ExitCode)); GitHub's machines may have no graphics for its window" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = New-Object System.Drawing.Bitmap $r.Width, $r.Height
+          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size)
+          $b.Save("$PWD\inside.png")
+          $log = "$env:LOCALAPPDATA\star-panel\logs\map.log"
+          if (Test-Path $log) { "::notice::map.log: $((Get-Content $log) -join ' / ')" } else { "::notice::no map.log" }
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: map-picture
+          path: |
+            map.png
+            inside.png
+      # Tells us the name of a detection, if there is one. Doesn't fail the build: GitHub's machines
+      # may run without Defender, and a false alarm is Microsoft's to clear.
+      - name: What Microsoft Defender says
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          $tool = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $tool -SignatureUpdate
+          foreach ($f in 'star-panel-windows.zip', 'star-panel-windows\star-panel.exe', 'star-panel-windows\star-panel-map.exe') {
+            $out = & $tool -Scan -ScanType 3 -DisableRemediation -File (Resolve-Path $f).Path | Out-String
+            $out
+            "::notice::$f - $(($out.Trim() -split '\r?\n' | Select-Object -Last 4) -join ' / ')"
+            "### $f", '', $out, '' >> $env:GITHUB_STEP_SUMMARY
+          }
+          exit 0

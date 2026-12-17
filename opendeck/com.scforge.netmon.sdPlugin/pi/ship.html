@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; font-size: 13px; color: #d8e1ec; background: transparent; margin: 8px; }
+  label { display: block; margin-bottom: 4px; color: #b4c2d3; }
+  select { width: 100%; padding: 4px; background: #ffffff; color: #1b2633; border: 1px solid #8a9bb0; border-radius: 4px; }
+  option { background: #ffffff; color: #1b2633; }
+  select:disabled, input:disabled { color: #4f6072; }
+</style></head>
+<body>
+  <label for="which">Show</label>
+  <select id="which" onchange="save()">
+    <option value="gear">Landing gear</option>
+    <option value="vtol">VTOL</option>
+    <option value="config">Cycle configuration (expand / retract)</option>
+    <option value="lights">Lights</option>
+    <option value="doors">Doors (open / close all)</option>
+    <option value="doorlocks">Door locks</option>
+    <option value="coupled">Coupled / decoupled</option>
+    <option value="limiter">Speed limiter</option>
+    <option value="prox">Proximity assist</option>
+    <option value="esp">ESP</option>
+    <option value="lightamp">Light amplification</option>
+    <option value="gimbals">Gimbal lock</option>
+    <option value="staggered">Staggered fire</option>
+    <option value="decoy">Launch decoy</option>
+    <option value="noise">Launch noise</option>
+    <option value="decoyup">Decoy burst size +</option>
+    <option value="decoydown">Decoy burst size −</option>
+    <option value="flightready">Flight ready</option>
+    <option value="scan">Scan mode</option>
+    <option value="cruise">Cruise mode</option>
+    <option value="starmap">Map (star map)</option>
+    <option value="accept">Accept notification (invite, party, shared mission)</option>
+    <option value="reject">Reject notification</option>
+    <option value="greset">Reset peak G (flight accelerometer)</option>
+    <option value="master">Master mode NAV / SCM (hold)</option>
+    <option value="atc">Request landing (ATC)</option>
+    <option value="autoland">Autoland (hold)</option>
+    <option value="dock">Request docking</option>
+    <option value="portlocks">Port locks (all)</option>
+    <option value="engup">Power to engines +</option>
+    <option value="engdown">Power to engines −</option>
+    <option value="shdup">Power to shields +</option>
+    <option value="shddown">Power to shields −</option>
+    <option value="wpnup">Power to weapons +</option>
+    <option value="wpndown">Power to weapons −</option>
+    <option value="pwrreset">Reset power assignments</option>
+    <option value="throttleup">Power throttle +</option>
+    <option value="throttledown">Power throttle −</option>
+    <option value="ping">Radar ping (hold and release)</option>
+    <option value="unlock">Unlock target</option>
+    <option value="hail">Hail target</option>
+    <optgroup label="Power">
+      <option value="pwr_ship">Ship power</option>
+      <option value="pwr_engines">Engines</option>
+      <option value="pwr_shields">Shields</option>
+      <option value="pwr_weapons">Weapons</option>
+    </optgroup>
+    <optgroup label="Combat">
+      <option value="panic">Decoy panic launch</option>
+      <option value="attackers">Cycle lock: attackers</option>
+      <option value="subtarget">Cycle sub-target (components)</option>
+      <option value="mslup">Arm one more missile</option>
+      <option value="msldown">Arm one fewer missile</option>
+      <option value="shfront">Shield: raise front</option>
+      <option value="shback">Shield: raise back</option>
+      <option value="shleft">Shield: raise left</option>
+      <option value="shright">Shield: raise right</option>
+      <option value="shtop">Shield: raise top</option>
+      <option value="shbottom">Shield: raise bottom</option>
+      <option value="shreset">Shield: reset levels</option>
+      <option value="group1">Weapon group 1</option>
+      <option value="group2">Weapon group 2</option>
+      <option value="group3">Weapon group 3</option>
+      <option value="group4">Weapon group 4</option>
+    </optgroup>
+    <optgroup label="Targeting">
+      <option value="hostiles">Cycle lock: hostiles</option>
+      <option value="hostilenear">Lock nearest hostile</option>
+      <option value="friendlies">Cycle lock: friendlies</option>
+      <option value="reticle">Lock target under reticle</option>
+      <option value="pin1">Pinned target 1: lock / unlock</option>
+      <option value="pin2">Pinned target 2: lock / unlock</option>
+      <option value="pin3">Pinned target 3: lock / unlock</option>
+      <option value="unpinall">Remove all pinned targets</option>
+      <option value="subreset">Sub-target: back to main target</option>
+      <option value="lookahead">Look ahead on / off</option>
+    </optgroup>
+    <optgroup label="Weapons">
+      <option value="piplag">PIPs: lead / lag</option>
+      <option value="pipsingle">PIPs: one per weapon / per group</option>
+      <option value="preclines">PIP precision lines on / off</option>
+      <option value="pipfade">PIP fading on / off</option>
+      <option value="magnify">Gunnery UI magnification on / off</option>
+      <option value="convup">Convergence distance +</option>
+      <option value="convdown">Convergence distance −</option>
+      <option value="emp">Weapon preset: EMP</option>
+      <option value="qedjam">Weapon preset: quantum jammer (QED, short range)</option>
+      <option value="qedsnare">Weapon preset: quantum snare (QED pulse, long range)</option>
+    </optgroup>
+    <optgroup label="Missiles">
+      <option value="missilemode">Missile mode on / off</option>
+      <option value="gunsmode">Guns mode on / off</option>
+      <option value="mslnext">Next missile type</option>
+      <option value="mslreset">Reset number of armed missiles</option>
+      <option value="bombimpact">Bombs: desired impact point on / off</option>
+      <option value="bombrangeup">Bombs: HUD range +</option>
+      <option value="bombrangedown">Bombs: HUD range −</option>
+      <option value="bombrangereset">Bombs: reset HUD range</option>
+    </optgroup>
+    <optgroup label="Mining">
+      <option value="miningmode">Mining mode on/off</option>
+      <option value="laserswitch">Switch laser (fracture / extract)</option>
+      <option value="laserup">Laser power +</option>
+      <option value="laserdown">Laser power −</option>
+      <option value="module1">Module slot 1</option>
+      <option value="module2">Module slot 2</option>
+      <option value="module3">Module slot 3</option>
+      <option value="beamhilo">Laser beam high / low</option>
+      <option value="jettison">Jettison cargo</option>
+    </optgroup>
+    <optgroup label="Salvage">
+      <option value="salvagemode">Salvage mode on/off</option>
+      <option value="firel">Fire left head (toggle / hold)</option>
+      <option value="firer">Fire right head (toggle / hold)</option>
+      <option value="fracture">Fire fracture tool</option>
+      <option value="disint">Fire disintegrate tool</option>
+      <option value="focusall">Focus all heads</option>
+      <option value="focusl">Focus left head</option>
+      <option value="focusr">Focus right head</option>
+      <option value="sgimbal">Salvage gimbal mode</option>
+      <option value="sgimreset">Salvage gimbal reset</option>
+      <option value="spacingup">Beam spacing +</option>
+      <option value="spacingdown">Beam spacing −</option>
+      <option value="modl">Cycle left modifiers</option>
+      <option value="modr">Cycle right modifiers</option>
+    </optgroup>
+    <optgroup label="Tractor beam">
+      <option value="tracup">Tractor distance +</option>
+      <option value="tracdown">Tractor distance −</option>
+      <option value="tracdetach">Tractor detach</option>
+    </optgroup>
+    <optgroup label="Turret">
+      <option value="gyro">Gyro stabilisation on/off</option>
+      <option value="recenter">Recenter turret (hold)</option>
+      <option value="tposition">Change turret position</option>
+      <option value="tnext">Next remote turret</option>
+      <option value="tprev">Previous remote turret</option>
+      <option value="texit">Exit remote turret</option>
+      <option value="tmouse">Mouse mode: cycle</option>
+      <option value="tesp">Turret ESP on/off</option>
+      <option value="tlimiter">Turret speed limiter on/off</option>
+      <option value="tlimup">Turret speed limiter +</option>
+      <option value="tlimdown">Turret speed limiter −</option>
+      <option value="lightamp">Light amplification</option>
+    </optgroup>
+    <optgroup label="Ground vehicle">
+      <option value="horn">Horn (hold)</option>
+      <option value="brake">Brake (hold)</option>
+      <option value="gboost">Boost (hold)</option>
+      <option value="autobrake">Auto-brake on idle</option>
+      <option value="lockrot">Lock pitch / yaw</option>
+      <option value="camera">Cycle camera view</option>
+      <option value="freelook">Freelook (hold)</option>
+      <option value="zoomin">Zoom in (3rd person)</option>
+      <option value="zoomout">Zoom out (3rd person)</option>
+      <option value="lookbehind">Look behind (hold)</option>
+    </optgroup>
+  </select>
+  <p style="color:#9aa9bb;font-size:12px;margin-top:10px">Pressing the key sends your keyboard binding for this function to the focused window (the game). The game key is held for as long as you hold the deck key, so hold actions (decoy bursts, delayed presses) work. The picture shows the state the game reports. Functions the game leaves unbound on the keyboard (doors, limiter, ESP, staggered fire...) show "unbound" until you bind a key in game.</p>
+<script>
+  // Stream Deck / OpenDeck property inspector: OpenDeck calls this with the connection details
+  let ws, ctx;
+  function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+    ctx = uuid;
+    const settings = (JSON.parse(actionInfo).payload || {}).settings || {};
+    const sel = document.getElementById("which");
+    if (settings.which) sel.value = settings.which;
+    ws = new WebSocket("ws://127.0.0.1:" + port);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ event: registerEvent, uuid: uuid }));
+      if (!settings.which) save();   // store the default so the key shows it
+    };
+  }
+  function save() {
+    ws && ws.send(JSON.stringify({ event: "setSettings", context: ctx, payload: { which: document.getElementById("which").value } }));
+  }
+</script>
+  <script src="style.js"></script>
+</body></html>

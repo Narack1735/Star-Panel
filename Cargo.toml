@@ -1,0 +1,79 @@
+[package]
+name = "star-panel"
+version = "1.1.1"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Star-Panel: a read-only Star Citizen cockpit companion (window, OpenDeck plugin, blueprints, refinery, map)"
+autobins = false
+
+[[bin]]
+name = "star-panel"
+path = "src/main.rs"
+
+[[bin]]
+name = "star-panel-map"
+path = "src/bin/star-panel-map.rs"
+
+[dependencies]
+# Live telemetry: read-only client for the game's local GameTelemetryService (127.0.0.1:2942)
+tonic = { version = "0.12", default-features = false, features = ["transport", "codegen", "prost"] }
+prost = "0.13"
+tokio = { version = "1", features = ["rt", "time", "macros"] }
+tokio-stream = { version = "0.1", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Native desktop window (--app)
+eframe = "0.31"
+# decode the WebP ship pictures from scorg.tools
+image = { version = "0.25", default-features = false, features = ["webp", "png"] }
+# OpenDeck plugin mode: websocket to OpenDeck, text on the key pictures
+tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
+ab_glyph = "0.2"
+# Refinery view: UEX Corp's public price list (HTTPS, rustls; one request an hour at most)
+ureq = { version = "2", default-features = false, features = ["tls", "json"] }
+# Data packs: gzip and the Ed25519 signature (both already used by the crates above)
+flate2 = "1"
+# Voice control trial: the Vosk speech engine, loaded only if it has been downloaded
+libloading = "0.8"
+zip = { version = "2", default-features = false, features = ["deflate-flate2", "flate2"] }
+ring = "0.17"
+# OpenDeck Power keys: virtual keyboard via /dev/uinput
+libc = "0.2"
+wry = "0.58.2"
+tao = "0.38.0"
+
+# which window is in front, so a spoken command never types into another program (X11 / XWayland)
+[target.'cfg(unix)'.dependencies]
+x11rb = "0.13"
+
+# Windows build: process list, TCP table, sounds, local time, SendInput
+[target.'cfg(windows)'.dependencies]
+# voice control's microphone (WASAPI)
+cpal = "0.15"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+# the built-in game data, stored compressed (src/datapack.rs built_in!)
+flate2 = "1"
+tonic-build = { version = "0.12", default-features = false, features = ["prost", "transport"] }
+protox = "0.7"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

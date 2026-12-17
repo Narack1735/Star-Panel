@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; font-size: 13px; color: #d8e1ec; background: transparent; margin: 8px; }
+  label { display: block; margin-bottom: 4px; color: #b4c2d3; }
+  select { width: 100%; padding: 4px; background: #ffffff; color: #1b2633; border: 1px solid #8a9bb0; border-radius: 4px; }
+  option { background: #ffffff; color: #1b2633; }
+  select:disabled, input:disabled { color: #4f6072; }
+</style></head>
+<body>
+  <label for="which">Readouts</label>
+  <select id="which" onchange="save()">
+    <optgroup label="Ship">
+      <option value="fuel">Fuel: H2 · QT · boost</option>
+      <option value="travel">Travel: automatic (quantum jump, landing, else speed) · quantum · landing</option>
+      <option value="flight">Flight: speed · altitude · heading · G-force</option>
+      <option value="defence">Defence: shields · decoys · noise</option>
+      <option value="hull">Hull and guns: hull · threat · guns ready · weapon group</option>
+      <option value="status">Ship status: all ten warning lights</option>
+    </optgroup>
+    <optgroup label="You">
+      <option value="vitals">Vitals: oxygen · body temp · radiation</option>
+      <option value="health">Health: health · heart rate</option>
+      <option value="needs">Needs: food · water</option>
+      <option value="surroundings">Surroundings: temperature · air · gravity · pressure</option>
+    </optgroup>
+    <optgroup label="Game">
+      <option value="place">Place: location · armistice · crime stat</option>
+      <option value="contract">Contract: time left · objectives · next step</option>
+      <option value="wallet">Wallet: balance · earned this session</option>
+      <option value="connection">Connection: ping · packet loss · server FPS · FPS · GPU</option>
+    </optgroup>
+  </select>
+  <p style="color:#7d8ca0;font-size:12px">Turn, press or tap the strip to step through these live values. Sends nothing to the game.</p>
+<script>
+  // Stream Deck / OpenDeck property inspector: OpenDeck calls this with the connection details
+  let ws, ctx;
+  function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+    ctx = uuid;
+    const settings = (JSON.parse(actionInfo).payload || {}).settings || {};
+    const sel = document.getElementById("which");
+    if (settings.which) sel.value = settings.which;
+    ws = new WebSocket("ws://127.0.0.1:" + port);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ event: registerEvent, uuid: uuid }));
+      if (!settings.which) save();   // store the default so the key shows it
+    };
+  }
+  function save() {
+    ws && ws.send(JSON.stringify({ event: "setSettings", context: ctx, payload: { which: document.getElementById("which").value } }));
+  }
+</script>
+  <script src="style.js"></script>
+</body></html>

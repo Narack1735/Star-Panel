@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Star-Panel
+GenericName=Star Citizen companion
+Comment=Cockpit window for Star Citizen's local telemetry
+Exec="@EXEC@" --app
+Icon=star-panel
+Terminal=false
+Categories=Game;Utility;
+Keywords=Star Citizen;telemetry;OpenDeck;cockpit;Star-Panel;SC NetMon;
+StartupWMClass=star-panel

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; font-size: 13px; color: #d8e1ec; background: transparent; margin: 8px; }
+  label { display: block; margin-bottom: 4px; color: #b4c2d3; }
+  p { color: #9aa9bb; font-size: 12px; margin: 8px 0 0; }
+  select { width: 100%; padding: 4px; background: #ffffff; color: #1b2633; border: 1px solid #8a9bb0; border-radius: 4px; }
+  option { background: #ffffff; color: #1b2633; }
+  select:disabled, input:disabled { color: #4f6072; }
+</style></head>
+<body>
+  <label for="which">Switch to profile</label>
+  <select id="which" onchange="save()"><option value="">— choose —</option></select>
+  <p>The Auto profile key keeps this profile until your character state changes.</p>
+<script>
+  let ws, ctx, actionUUID, current = "";
+  function fill(profiles) {
+    const sel = document.getElementById("which");
+    sel.innerHTML = '<option value="">— choose —</option>';
+    const names = [...new Set(profiles.flatMap(d => d.profiles))];
+    if (current && !names.includes(current)) names.push(current);
+    names.forEach(n => { const o = document.createElement("option"); o.value = n; o.textContent = n; sel.appendChild(o); });
+    sel.value = current;
+  }
+  function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+    ctx = uuid;
+    const ai = JSON.parse(actionInfo);
+    actionUUID = ai.action;
+    current = ((ai.payload || {}).settings || {}).which || "";
+    fill([]);
+    ws = new WebSocket("ws://127.0.0.1:" + port);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ event: registerEvent, uuid }));
+      ws.send(JSON.stringify({ event: "sendToPlugin", action: actionUUID, context: uuid, payload: { request: "profiles" } }));
+    };
+    ws.onmessage = (m) => {
+      const ev = JSON.parse(m.data);
+      // only the reply to "profiles": the deck-style reply (style.js) comes the same way
+      if (ev.event === "sendToPropertyInspector" && ev.payload && Array.isArray(ev.payload.profiles)) fill(ev.payload.profiles);
+    };
+  }
+  function save() {
+    current = document.getElementById("which").value;
+    ws && ws.send(JSON.stringify({ event: "setSettings", context: ctx, payload: { which: current } }));
+  }
+</script>
+  <script src="style.js"></script>
+</body></html>

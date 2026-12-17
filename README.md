@@ -472,10 +472,8 @@ How it behaves:
 
 ## Building from source
 
-The source is on the [`source` branch](https://github.com/Narack1735/Star-Panel/tree/source):
-
 ```bash
-git clone --branch source --single-branch https://github.com/Narack1735/Star-Panel.git
+git clone https://github.com/Narack1735/Star-Panel.git
 ```
 
 You need stable Rust. `protoc` isn't needed. On Linux, building the map window also needs

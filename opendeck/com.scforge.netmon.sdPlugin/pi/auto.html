@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; font-size: 13px; color: #d8e1ec; background: transparent; margin: 8px; }
+  p { color: #9aa9bb; font-size: 12px; margin: 4px 0 10px; }
+  .rule { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 4px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #3a4a5e; align-items: center; }
+  select, input { width: 100%; box-sizing: border-box; padding: 4px; background: #ffffff; color: #1b2633; border: 1px solid #8a9bb0; border-radius: 4px; }
+  button { background: #ffffff; color: #1b2633; border: 1px solid #8a9bb0; border-radius: 4px; padding: 3px 7px; cursor: pointer; }
+  .head { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 4px; color: #b4c2d3; font-size: 12px; margin-bottom: 4px; }
+  .tools button { margin-left: 2px; }
+  option { background: #ffffff; color: #1b2633; }
+  select:disabled, input:disabled { color: #4f6072; }
+</style></head>
+<body>
+  <p>Rules are checked top to bottom; the first match picks the profile.
+     With several decks, each deck takes the first match whose page it has, so they can use differently named pages:
+     add a rule for each deck's page. The deck switches when your state
+     changes and has held for a second; a profile you pick by hand (with this plugin's Profile key) stays until your state changes.
+     Ship career and role come from the game files, e.g. Industrial / Light Mining.
+     Press the key to pause or resume.</p>
+  <div style="display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center;margin-bottom:10px">
+    <span style="color:#b4c2d3;font-size:12px">No telemetry for 10 s:</span>
+    <select id="idle"></select>
+  </div>
+  <div id="suggest" style="display:none;border:1px solid #f5b942;border-radius:6px;padding:8px;margin-bottom:10px">
+    <div style="color:#f5b942;font-size:12px;margin-bottom:6px">Rule idea from your Profile-key picks</div>
+    <div id="suggestText" style="margin-bottom:8px"></div>
+    <button id="suggestAdd">Add rule</button> <button id="suggestNo">No thanks</button>
+  </div>
+  <div class="head"><span>When</span><span>Profile</span><span></span><span></span>
+    <span>Ship career (optional)</span><span>Ship role (optional)</span><span>Ship name contains</span><span></span></div>
+  <div id="rules"></div>
+  <button id="add">Add rule</button>
+<script>
+  let ws, ctx, actionUUID, settings = { rules: [], paused: false, idle_profile: "Default" }, states = [], profiles = [], careers = [], roles = [], suggestion = null;
+  const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+  function option(sel, value, label) { sel.appendChild(el("option", { value, textContent: label })); }
+  function render() {
+    const idle = document.getElementById("idle"); idle.innerHTML = "";
+    option(idle, "", "Stay on the current profile");
+    const all = [...new Set(profiles.flatMap(d => d.profiles))];
+    if (settings.idle_profile && !all.includes(settings.idle_profile)) all.push(settings.idle_profile);
+    all.forEach(n => option(idle, n, "Switch to " + n));
+    idle.value = settings.idle_profile ?? "Default";
+    idle.onchange = () => { settings.idle_profile = idle.value; save(); };
+    const box = document.getElementById("rules"); box.innerHTML = "";
+    settings.rules.forEach((r, i) => {
+      const row = el("div", { className: "rule" });
+      const st = el("select"); states.forEach(s => option(st, s.value, s.label)); st.value = r.state || "pilot";
+      const ship = el("input", { placeholder: "any ship", value: r.ship || "" });
+      const pr = el("select"); option(pr, "", "— choose —");
+      const names = [...new Set(profiles.flatMap(d => d.profiles))];
+      if (r.profile && !names.includes(r.profile)) names.push(r.profile);
+      names.forEach(n => option(pr, n, n)); pr.value = r.profile || "";
+      const ca = el("select"); option(ca, "", "any career");
+      const cl = [...careers]; if (r.career && !cl.includes(r.career)) cl.push(r.career);
+      cl.forEach(n => option(ca, n, n)); ca.value = r.career || "";
+      const ro = el("select"); option(ro, "", "any role");
+      const rl = [...roles]; if (r.role && !rl.includes(r.role)) rl.push(r.role);
+      rl.forEach(n => option(ro, n, n)); ro.value = r.role || "";
+      ca.onchange = () => { r.career = ca.value; save(); };
+      ro.onchange = () => { r.role = ro.value; save(); };
+      const tools = el("span", { className: "tools" });
+      const up = el("button", { textContent: "↑", title: "Move up" }), del = el("button", { textContent: "✕", title: "Remove" });
+      up.onclick = () => { if (i > 0) { [settings.rules[i - 1], settings.rules[i]] = [settings.rules[i], settings.rules[i - 1]]; save(); render(); } };
+      del.onclick = () => { settings.rules.splice(i, 1); save(); render(); };
+      st.onchange = () => { r.state = st.value; save(); };
+      ship.onchange = () => { r.ship = ship.value; save(); };
+      pr.onchange = () => { r.profile = pr.value; save(); };
+      tools.append(up, del); row.append(st, pr, el("span"), tools, ca, ro, ship, el("span")); box.appendChild(row);
+    });
+  }
+  function showSuggestion() {
+    const box = document.getElementById("suggest");
+    if (!suggestion) { box.style.display = "none"; return; }
+    document.getElementById("suggestText").textContent =
+      suggestion.label + "  (picked " + suggestion.count + " times)";
+    box.style.display = "block";
+  }
+  function ask(request) {
+    ws && ws.send(JSON.stringify({ event: "sendToPlugin", action: actionUUID, context: ctx, payload: { request } }));
+  }
+  document.getElementById("suggestAdd").onclick = () => {
+    if (!suggestion) return;
+    // specific rules go first, so they win over general ones
+    settings.rules.unshift({ state: suggestion.state, ship: "", career: suggestion.career, role: suggestion.role, profile: suggestion.profile });
+    suggestion = null; showSuggestion(); save(); render();
+    setTimeout(() => ask("profiles"), 300);
+  };
+  document.getElementById("suggestNo").onclick = () => { suggestion = null; showSuggestion(); ask("dismiss_suggestion"); };
+  function save() {
+    ws && ws.send(JSON.stringify({ event: "setGlobalSettings", context: ctx, payload: settings }));
+  }
+  document.getElementById("add").onclick = () => { settings.rules.push({ state: "pilot", ship: "", career: "", role: "", profile: "" }); save(); render(); };
+  function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+    ctx = uuid; actionUUID = JSON.parse(actionInfo).action;
+    ws = new WebSocket("ws://127.0.0.1:" + port);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ event: registerEvent, uuid }));
+      ws.send(JSON.stringify({ event: "getGlobalSettings", context: uuid }));
+      ws.send(JSON.stringify({ event: "sendToPlugin", action: actionUUID, context: uuid, payload: { request: "profiles" } }));
+    };
+    ws.onmessage = (m) => {
+      const ev = JSON.parse(m.data);
+      if (ev.event === "didReceiveGlobalSettings") {
+        const s = (ev.payload || {}).settings || {};
+        settings = { rules: Array.isArray(s.rules) ? s.rules : [], paused: !!s.paused,
+                     idle_profile: typeof s.idle_profile === "string" ? s.idle_profile : "Default" }; render();
+      } else if (ev.event === "sendToPropertyInspector" && ev.payload && Array.isArray(ev.payload.states)) {
+        // only the reply to "profiles": the deck-style reply (style.js) comes the same way
+        states = ev.payload.states || []; profiles = ev.payload.profiles || [];
+        careers = ev.payload.careers || []; roles = ev.payload.roles || [];
+        suggestion = ev.payload.suggestion || null; showSuggestion(); render();
+      }
+    };
+  }
+</script>
+  <script src="style.js"></script>
+</body></html>

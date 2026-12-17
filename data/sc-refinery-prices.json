@@ -1,0 +1,131 @@
+{
+ "_comment": "Snapshot of UEX Corp /commodities averages (aUEC per SCU) taken 2026-11-17. Fallback only: production should fetch live. 0 = UEX has no price. Community-reported data. Owner-confirmed: Construction Pieces, Rubble and Salvage all refine into the commodity Construction Materials, so all three use its price. Owner-confirmed: Raw Ice refines into the commodity Pressurized Ice (UEX sell 5150 in the 2026-11-17 snapshot; buy side not captured).",
+ "snapshotDate": "2026-11-17",
+ "source": "https://api.uexcorp.uk/2.0/commodities (public, no token)",
+ "liveEndpoint": "https://api.uexcorp.uk/2.0/commodities",
+ "uexNameByOre": {
+  "construction-pieces": "Construction Materials",
+  "construction-rubble": "Construction Materials",
+  "construction-salvage": "Construction Materials",
+  "raw-ice": "Pressurized Ice"
+ },
+ "unpricedOres": [],
+ "prices": {
+  "agricium": {
+   "sell": 9655,
+   "buy": 8338
+  },
+  "aluminium": {
+   "sell": 3686,
+   "buy": 2989
+  },
+  "aslarite": {
+   "sell": 5100,
+   "buy": 0
+  },
+  "beryl": {
+   "sell": 19806,
+   "buy": 15390
+  },
+  "bexalite": {
+   "sell": 28535,
+   "buy": 23885
+  },
+  "borase": {
+   "sell": 27104,
+   "buy": 0
+  },
+  "construction-pieces": {
+   "sell": 11893,
+   "buy": 9128
+  },
+  "construction-rubble": {
+   "sell": 11893,
+   "buy": 9128
+  },
+  "construction-salvage": {
+   "sell": 11893,
+   "buy": 9128
+  },
+  "copper": {
+   "sell": 3712,
+   "buy": 3177
+  },
+  "corundum": {
+   "sell": 3668,
+   "buy": 2865
+  },
+  "gold": {
+   "sell": 28870,
+   "buy": 28062
+  },
+  "hephaestanite": {
+   "sell": 4597,
+   "buy": 3982
+  },
+  "iron": {
+   "sell": 3393,
+   "buy": 2688
+  },
+  "laranite": {
+   "sell": 8600,
+   "buy": 7344
+  },
+  "lindinium": {
+   "sell": 47579,
+   "buy": 0
+  },
+  "ouratite": {
+   "sell": 45677,
+   "buy": 0
+  },
+  "quantainium": {
+   "sell": 148409,
+   "buy": 0
+  },
+  "quartz": {
+   "sell": 4284,
+   "buy": 3445
+  },
+  "raw-ice": {
+   "sell": 5150,
+   "buy": 0
+  },
+  "riccite": {
+   "sell": 68492,
+   "buy": 0
+  },
+  "savrilium": {
+   "sell": 121111,
+   "buy": 0
+  },
+  "silicon": {
+   "sell": 2406,
+   "buy": 1864
+  },
+  "stileron": {
+   "sell": 137818,
+   "buy": 122850
+  },
+  "taranite": {
+   "sell": 25895,
+   "buy": 21924
+  },
+  "tin": {
+   "sell": 3999,
+   "buy": 3289
+  },
+  "titanium": {
+   "sell": 8153,
+   "buy": 7300
+  },
+  "torite": {
+   "sell": 7688,
+   "buy": 0
+  },
+  "tungsten": {
+   "sell": 10358,
+   "buy": 8490
+  }
+ }
+}

@@ -1,0 +1,234 @@
+{
+  "Name": "Star-Panel",
+  "Author": "SCFORGE",
+  "Version": "1.1.1",
+  "Description": "Star-Panel for Star Citizen: drawn status keys (vitals, environment, fuel, warning lights, threat, quantum, contract, location, wallet) and ship and on-foot function keys that press your own game bindings, with automatic page switching, and dials with a live touch strip on the Stream Deck + and + XL. Reads the game's local telemetry; never presses anything for you.",
+  "SDKVersion": 2,
+  "Icon": "icons/plugin",
+  "Category": "Star-Panel",
+  "CategoryIcon": "icons/category",
+  "CodePathLin": "bin/star-panel",
+  "CodePathWin": "bin/star-panel.exe",
+  "CodePaths": {
+    "x86_64-unknown-linux-gnu": "bin/star-panel",
+    "x86_64-pc-windows-msvc": "bin/star-panel.exe",
+    "x86_64-pc-windows-gnu": "bin/star-panel.exe"
+  },
+  "OS": [
+    {
+      "Platform": "linux"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "6.0"
+  },
+  "Actions": [
+    {
+      "UUID": "com.scforge.netmon.auto",
+      "Name": "Auto profile",
+      "Tooltip": "Switches OpenDeck profiles from your game state (on foot, pilot, turret, ship...). Press to pause or resume.",
+      "Icon": "icons/auto",
+      "PropertyInspectorPath": "pi/auto.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/auto",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.scforge.netmon.profile",
+      "Name": "Profile switch",
+      "Tooltip": "Switch to one OpenDeck profile; Auto profile keeps it until your character state changes",
+      "Icon": "icons/profile",
+      "PropertyInspectorPath": "pi/profile.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/profile",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.scforge.netmon.ship",
+      "Name": "Ship function",
+      "Tooltip": "Press to use a ship or ground-vehicle function (power, gear, VTOL, lights, doors, combat, mining, salvage, turret...) with your keyboard binding; shows the game's state",
+      "Icon": "icons/ship",
+      "PropertyInspectorPath": "pi/ship.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/ship",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.scforge.netmon.foot",
+      "Name": "On-foot function",
+      "Tooltip": "Press for an on-foot function (mobiGlas, flashlight, helmet, weapons, stance, emotes...) with your keyboard binding",
+      "Icon": "icons/foot",
+      "PropertyInspectorPath": "pi/foot.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/foot",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.scforge.netmon.status",
+      "Name": "Ship status",
+      "Tooltip": "Fuel (hydrogen, quantum) or one of the ship's warning lights",
+      "Icon": "icons/warning",
+      "PropertyInspectorPath": "pi/status.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/warning",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.scforge.netmon.character",
+      "Name": "Character",
+      "Tooltip": "Vitals (health, oxygen, food, water, body temperature) or the environment around you",
+      "Icon": "icons/vital",
+      "PropertyInspectorPath": "pi/character.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/vital",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.scforge.netmon.info",
+      "Name": "Game info",
+      "Tooltip": "Threat, quantum, contract, location, wallet or resources here (press Resources to open the map)",
+      "Icon": "icons/location",
+      "PropertyInspectorPath": "pi/info.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/location",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.scforge.netmon.connection",
+      "Name": "Connection",
+      "Tooltip": "Telemetry link, or live network and game performance (press to swap graph and gauge)",
+      "Icon": "icons/link",
+      "PropertyInspectorPath": "pi/connection.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/link",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.scforge.netmon.voice",
+      "Name": "Voice control",
+      "Tooltip": "Talk: hold it and say a command. Listen: turn the microphone on or off. Needs Star-Panel's voice control window open",
+      "Icon": "icons/voice",
+      "PropertyInspectorPath": "pi/voice.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/voice",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.scforge.netmon.dial",
+      "Name": "Ship dial",
+      "Tooltip": "Turn to tap your own game keys (one tap per click), press for a second key; the touch strip shows what it does",
+      "Icon": "icons/dial",
+      "PropertyInspectorPath": "pi/dial.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "layouts/strip.json",
+        "TriggerDescription": {
+          "Rotate": "Tap the game key (left / right)",
+          "Push": "Press the dial's game key",
+          "Touch": "Power dials: all power to that pool"
+        }
+      },
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/dial",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.scforge.netmon.readout",
+      "Name": "Readout dial",
+      "Tooltip": "Live values on the touch strip (fuel, flight, defence, hull, warning lights, vitals, place, contract, wallet, connection); turn or press to step through them. Sends nothing to the game",
+      "Icon": "icons/readout",
+      "PropertyInspectorPath": "pi/readout.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "layouts/strip.json",
+        "TriggerDescription": {
+          "Rotate": "Next / previous readout",
+          "Push": "Next readout",
+          "Touch": "Next readout"
+        }
+      },
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/readout",
+          "ShowTitle": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+# build output
+/target/
+/dist/
+# temporary files from safe edits
+*.tmp-edit
+*.tmp
+# speech engine and voice models (kept installed for the project; not committed)
+/tools/piper/
+__pycache__/
