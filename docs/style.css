@@ -204,8 +204,10 @@ h1 em, h2 em { font-style: normal; color: var(--blue-txt); }
 .review-intro p { color: #aab7c6; font-size: 15px; max-width: 640px; }
 .review-intro .actions { margin: 20px 0 0; }
 .review-intro .review-note { margin: 16px 0 0; font-size: 13px; color: var(--dim); }
+.reviews button[hidden] { display: none; }
 .reviews button.pill { cursor: pointer; font-family: var(--sans); }
 #reviews-here:not(:empty) { margin-top: 24px; }
+.reviews .giscus-frame { width: 100%; min-height: 380px; border: 0; }
 
 /* Download */
 .download { display: grid; grid-template-columns: 1.3fr .7fr; gap: 24px; align-items: center; }
