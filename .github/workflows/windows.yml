@@ -101,6 +101,9 @@ jobs:
           $d = "$env:APPDATA\opendeck\plugins\com.scforge.netmon.sdPlugin"
           foreach ($f in 'manifest.json', 'bin\star-panel.exe', 'pi\ship.html') { if (-not (Test-Path "$d\$f")) { throw "$f is missing" } }
           if ((Get-ChildItem "$d\mfd_modern\*.webp").Count -lt 50) { throw 'key pictures are missing' }
+          # the copy OpenDeck runs must start where it lies (a missing DLL ends it with -1073741515)
+          $p = Start-Process "$d\bin\star-panel.exe" --help -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode) { throw "the plugin's star-panel.exe ended with $($p.ExitCode)" }
       - name: The map opens from Star-Panel and stays open
         run: |
           Start-Process star-panel-windows\star-panel.exe '--map', 'hurston'
