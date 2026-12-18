@@ -76,7 +76,12 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           rustup default $env:RUST_VERSION
       - name: Tests
-        run: cargo test --locked
+        run: |
+          cargo test --locked 2>&1 | Tee-Object -FilePath tests.txt
+          $code = $LASTEXITCODE
+          # the failing tests' names where they can be read without signing in
+          Select-String -Path tests.txt -Pattern '^test .* FAILED$|panicked at' | ForEach-Object { "::error::$($_.Line)" }
+          exit $code
 
   try:
     name: Try the package on Windows

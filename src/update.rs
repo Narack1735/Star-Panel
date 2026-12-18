@@ -302,7 +302,10 @@ mod tests {
     /// The published file and the plugin must carry this program's version (tools/set_version.py).
     #[test]
     fn one_version_everywhere() {
-        assert_eq!(parse(include_str!("../latest.json")).expect("latest.json").app.version, RUNNING);
+        // on GitHub's main, latest.json announces the last release until the next one is out
+        // (tools/publish_main.py): it may be behind this program, never ahead of it
+        let announced = parse(include_str!("../latest.json")).expect("latest.json").app.version;
+        assert!(!newer(&announced, RUNNING), "latest.json announces {announced}, newer than this program's {RUNNING}");
         let m: Value = serde_json::from_str(include_str!("../opendeck/com.scforge.netmon.sdPlugin/manifest.json")).unwrap();
         assert_eq!(m["Version"], RUNNING);
     }
