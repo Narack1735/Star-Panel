@@ -1,7 +1,7 @@
 {
   "app": {
-    "version": "1.1.3",
-    "notes": "Easier telemetry on 5.0: Star-Panel reads the passphrase from the game, and changes nothing on your PC when only 5.0 or later is installed. Shows the main menu and loading screens, leaves menu time out of earnings per hour, and can read the game from a second PC."
+    "version": "1.2.0",
+    "notes": "Game actions on 5.0: deck keys and voice can have the game do its own actions, with no key bound and no window focus. 16 new deck keys (quantum, operator modes, scan, turrets), 35 new voice commands (Linux), quantum callouts, and bubble shields on the dials."
   },
   "data2": {
     "pack": 6,
