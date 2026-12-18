@@ -352,9 +352,14 @@ mod tests {
     fn the_published_pack_fits_this_program() {
         assert_eq!(hex(KEY).len(), 32);
         let latest: Value = serde_json::from_str(include_str!("../latest.json")).unwrap();
-        assert_eq!(latest["data2"]["pack"], built_in().pack);
+        // on GitHub's main, latest.json stays at the last release until the next one is out
+        // (tools/publish_main.py): it may be behind this program's data, never ahead of it
+        let pack = latest["data2"]["pack"].as_u64().unwrap() as u32;
+        assert!(pack <= built_in().pack, "latest.json announces data pack {pack}, newer than this program's {}", built_in().pack);
+        if pack == built_in().pack {
+            assert_eq!(latest["data2"]["game"], built_in().game.as_str());
+        }
         assert_eq!(latest["data2"]["format"], FORMAT);
-        assert_eq!(latest["data2"]["game"], built_in().game.as_str());
         let f = concat!(env!("CARGO_MANIFEST_DIR"), "/dist/star-panel-data-2.bin");
         if Path::new(f).exists() {
             assert_eq!(&check_file(f).unwrap(), built_in());
