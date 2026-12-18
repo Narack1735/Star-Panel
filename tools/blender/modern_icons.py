@@ -2040,6 +2040,122 @@ def paces():
     for k in range(3): line2((-0.66 + 0.16 * k, -0.62), (-0.56 + 0.16 * k, -0.62), 0.04, cyan)
     plate([(-0.14, -0.54), (0.02, -0.62), (-0.14, -0.70)], 0.02, cyan, bevel=0)
 
+# ---------------------------------------------------------------- game actions (5.0): quantum, operator modes, scanning, loading, head tracking
+QT = (0.30, 0.58, 1.0)
+
+def curved(x, y, r, a0, a1, m=cyan, w=0.055):
+    """An arc with its head at a1: a turn one way or the other."""
+    arc2(x, y, r, a0, a1, w, m); d = 1 if a1 > a0 else -1; e = rad(a1); t = V((-sin(e) * d, cos(e) * d, 0))
+    c = V((x + r * cos(e), y + r * sin(e), 0)); n = V((cos(e), sin(e), 0)); h = 0.16
+    plate([tuple((c + n * h * 0.75)[:2]), tuple((c - n * h * 0.75)[:2]), tuple((c + t * h * 1.2)[:2])], 0.04, m, bevel=0.006)
+
+def qt_housing(lit):
+    """The quantum drive along X: housing, three field coils, the emitter at the front."""
+    with at(R(90, "Y")):
+        lathe([(0, -0.98), (0.26, -0.98), (0.34, -0.90), (0.34, -0.62), (0.28, -0.56), (0.28, 0.52), (0.34, 0.58), (0.34, 0.80), (0.24, 0.92), (0, 0.94)], ghost, bevel=0.012)
+        bolts(16, 0.31, 0.80, 0.018); bolts(16, 0.31, -0.905, 0.018)
+        for k, z in enumerate((-0.38, -0.08, 0.22)):
+            lathe([(0.28, z - 0.07), (0.50, z - 0.055), (0.55, z), (0.50, z + 0.055), (0.28, z + 0.07)], dark, bevel=0.008)
+            lathe([(0.50, z - 0.040), (0.565, z - 0.034), (0.565, z + 0.034), (0.50, z + 0.040)], glow("coil%d" % k, QT, 3.4 if lit else 0.35), smooth=180)
+            for j in range(10):
+                with at(R(36 * j, "Z")): box((0.05, 0.03, 0.10), (0.53, 0, z), steel, bevel=0.006)
+        lathe([(0, 0.95), (0.16, 0.945), (0.22, 0.92)], glow("qlens", (0.60, 0.82, 1.0), 2.8 if lit else 0.6), smooth=180)
+        lathe([(0.20, 0.90), (0.25, 0.93), (0.25, 0.97), (0.20, 0.97)], steel)
+        for s in (-1, 1): tube([(0.30 * s, 0.10, -0.70), (0.44 * s, 0.22, -0.45), (0.40 * s, 0.20, -0.18)], 0.026, orange_hose)
+        box((0.20, 0.40, 0.30), (0, -0.33, -0.70), dark, bevel=0.03); box((0.04, 0.30, 0.06), (0, -0.44, -0.62), yellow, bevel=0.005)
+    if lit: bulb((1.15, 0, 0), (0.4, 0.65, 1.0), 30, 0.3)
+
+def qdrive():
+    """Quantum drive engaged: the coils lit and space drawn out ahead of it."""
+    with at(T(-0.42, 0, -0.04), Matrix.Scale(0.80, 4)): qt_housing(True)
+    with at(T(0.36, 0, -0.04), R(90, "Y")):
+        for k in range(3): lathe([(r := 0.22 + 0.13 * k, -0.016), (r + 0.022, 0), (r, 0.016), (r - 0.022, 0), (r, -0.016)], glow("qring%d" % k, QT, 2.6 - 0.5 * k), T(0, 0, 0.10 + 0.20 * k), smooth=180)
+        lathe([(0.14, 0), (0.50, 0.62)], glow("qcone", QT, 0.8, fade=(0, 0.7)), smooth=180)
+    for y, z, x, L in ((-0.80, 0.42, 0.75, 0.42), (0.85, -0.30, 0.85, 0.36), (-0.62, -0.50, 0.95, 0.30), (0.62, 0.52, 0.80, 0.40), (0.0, 0.74, 0.70, 0.34), (0.15, -0.74, 0.75, 0.36)): cyl((x, y, z), (x + L, y * 1.10, z * 1.10), 0.013, glow("qstreak", (0.55, 0.78, 1.0), 1.4), bevel=0)
+    return dict(az=-58, el=16, dist=6.6, aim=(0.08, 0, 0.0), fit=1.16)
+
+def quantum_mode():
+    """The quantum drive, ready: the operator mode it's used from."""
+    with at(Matrix.Scale(1.0, 4)): qt_housing(False)
+    return dict(az=-58, el=16, dist=6.6, aim=(0.0, 0, 0.0), fit=1.10)
+
+def flight_mode():
+    flying(150, 18, 4, 1.0)
+    return dict(az=-74, el=22, dist=6.8, aim=(0, 0, 0.04), fit=1.12)
+
+def refuel():
+    """Probe and drogue: the hose's basket, and the probe meeting it, fuel flowing."""
+    with at(T(-0.66, 0, 0.14), R(90, "Y"), R(-6, "X")):
+        lathe([(0, -0.30), (0.12, -0.30), (0.16, -0.20), (0.16, 0.02), (0.12, 0.08), (0, 0.08)], ghost, bevel=0.01); lathe([(0.162, -0.16), (0.168, -0.16), (0.168, -0.10), (0.162, -0.10)], yellow)
+        petals(16, 0.15, 0.62, 0.62, mat("drogue", (0.10, 0.11, 0.12), 0.2, 0.5, wear=0.5), z=0.06, gap=0.16, thick=0.018, bulge=0.02)
+        lathe([(0.60, 0.66), (0.66, 0.68), (0.66, 0.74), (0.60, 0.72)], mat("rimw", (0.80, 0.80, 0.78), 0, 0.4), bevel=0.004)
+        tube([(0, 0, -0.28), (0, 0.02, -0.70), (0.06, 0.20, -1.20), (0.10, 0.50, -1.70)], 0.06, rubber)
+    with at(T(1.08, 0.02, 0.10), R(-90, "Y"), R(4, "X")):
+        lathe([(0, -0.10), (0.075, -0.10), (0.075, 0.70), (0.10, 0.74), (0.10, 0.84), (0.05, 0.92), (0, 0.93)], chrome, bevel=0.004)
+        lathe([(0.15, -0.10), (0.15, -0.40), (0.0, -0.42)], ghost, bevel=0.01)
+        lathe([(0, 0.90), (0.06, 0.88), (0.10, 0.82)], glow("fuelflow", (0.25, 0.75, 1.0), 2.4), smooth=180)
+    bulb((0.2, 0.2, -0.05), (0.3, 0.7, 1.0), 14)
+    return dict(az=-62, el=14, dist=6.8, aim=(-0.06, 0, -0.04), fit=1.36)
+
+def mode_knob(way):
+    """The operator mode selector turned one step: its lamps, the next one lit."""
+    def build():
+        with at(R(90, "Z"), R(90, "X")):
+            box((1.95, 1.95, 0.12), (0, 0, -0.06), mat("panel", (0.06, 0.065, 0.07), 0, 0.55, wear=0.5), bevel=0.03)
+            for x in (-0.85, 0.85):
+                for y in (-0.85, 0.85): lathe([(0, 0), (0.06, 0), (0.06, 0.02), (0, 0.03)], steel, T(x, y, 0), seg=32, bevel=0.006)
+            lit_at = 2 + way
+            for k in range(5):
+                a = 150 - 30 * k; on = k == lit_at
+                with at(T(0.64 * cos(rad(a)), -0.14 + 0.64 * sin(rad(a)), 0)):
+                    lathe([(0.09, 0), (0.11, 0), (0.11, 0.04), (0.09, 0.05)], steel, bevel=0.004); lathe([(0, 0.06), (0.09, 0.045)], glow("mlamp%d" % k, (0.02, 0.62, 1.0), 2.4) if on else mat("mlampoff", (0.02, 0.05, 0.07), 0, 0.3), smooth=180)
+            with at(T(0, -0.14, 0)):
+                lathe([(0, 0), (0.42, 0), (0.42, 0.05), (0.38, 0.08), (0, 0.08)], steel, bevel=0.01)
+                for k in range(24): box((0.05, 0.05, 0.22), (0.335 * cos(2 * pi * k / 24), 0.335 * sin(2 * pi * k / 24), 0.19), dark, R(360 * k / 24, "Z"), bevel=0.012)
+                lathe([(0, 0.06), (0.33, 0.06), (0.33, 0.32), (0.29, 0.36), (0, 0.36)], dark, bevel=0.01)
+                with at(R(90 - 30 * way, "Z")): box((0.70, 0.15, 0.18), (0.08, 0, 0.42), dark, bevel=0.04); box((0.30, 0.04, 0.012), (0.24, 0, 0.515), paintw, bevel=0.0)
+        def over():
+            curved(0.0, -0.18, 0.86, 90 + 34 * way, 90 - 34 * way)   # clockwise: the next mode
+        return dict(az=22, el=22, dist=6.8, aim=(0.1, 0, 0.0), fit=1.20, over=over)
+    return build
+
+def gsafe():
+    """The G meter held short of the red: the G-force safety."""
+    v = gauge(("-4", "0", "4", "8", "12"), 0.70, 0.80, "G")(); v["fit"] = 1.30; v["shift"] = 0.10
+    v["over"] = lambda: padlock(0.66, 0.56, 0.62, amber); return v
+
+def loading_area():
+    """A cargo pad, marked and lit, a container waiting on it; the call going out."""
+    with at(T(0, 0, -0.60)):
+        box((2.10, 2.10, 0.08), (0, 0, -0.04), mat("padm", (0.07, 0.075, 0.08), 0.2, 0.6, wear=0.5), bevel=0.02)
+        for x, y, w, h in ((0, 0.92, 1.90, 0.07), (0, -0.92, 1.90, 0.07), (0.92, 0, 0.07, 1.90), (-0.92, 0, 0.07, 1.90)): box((w, h, 0.012), (x, y, 0.006), yellow, bevel=0.0)
+        for k in range(8): box((0.20, 0.06, 0.012), (-0.70 + 0.20 * k, -0.70 + 0.20 * k, 0.006), yellow, R(45, "Z"), bevel=0.0)
+        for x in (-1, 1):
+            for y in (-1, 1): lathe([(0, 0), (0.05, 0), (0.045, 0.05), (0, 0.06)], glow("padl", (1.0, 0.62, 0.20), 2.2), T(1.0 * x, 1.0 * y, 0.0), seg=16, smooth=180)
+        with at(T(0.0, 0.0, 0.42), R(22, "Z")): crate(0.80)
+    bulb((0.6, -0.8, 0.4), (1.0, 0.7, 0.4), 10)
+    def over():
+        for r in (0.18, 0.31): arc2(0.48, 0.42, r, 20, 110, 0.05, cyan)
+    return dict(az=-60, el=30, dist=6.8, aim=(0, 0, -0.04), fit=1.16, over=over)
+
+def turret_n(n):
+    def build():
+        v = gun_turret(yaw=-20)(); v["fit"] *= 1.16; v["aim"] = (0.16, 0, 0.10); v["over"] = lambda: tile(-0.56, 0.48, n, 0.54); return v
+    return build
+
+def beam_axis():
+    """The salvage beams' spacing turned to the other axis."""
+    v = heads(True, True, 0.50)(); v["fit"] = 1.28; v["aim"] = (0, 0, 0.20)
+    def over():
+        line2((-0.86, 0.58), (-0.36, 0.58), 0.05, cyan); [plate([(x, 0.58), (x - 0.13 * s, 0.67), (x - 0.13 * s, 0.49)], 0.04, cyan, bevel=0.005) for x, s in ((-0.90, -1), (-0.32, 1))]
+        line2((0.62, 0.30), (0.62, 0.80), 0.05, cyan); [plate([(0.62, y), (0.53, y - 0.13 * s), (0.71, y - 0.13 * s)], 0.04, cyan, bevel=0.005) for y, s in ((0.84, 1), (0.26, -1))]
+        curved(-0.02, 0.26, 0.36, 150, 72)
+    v["over"] = over; return v
+
+def head_recenter():
+    """The head tracker sent back to the centre."""
+    v = helmet(); v["fit"] = 1.62; v["over"] = lambda: turn_back(0, 0.03, 0.72); return v
+
 def part(f, **kw): return lambda: f(**kw)
 
 ICONS = dict(
@@ -2086,7 +2202,11 @@ ICONS = dict(
     f_unarmed=hand_key(loc=(0, 0, 0.14), size=1.12, curl=(88, 90, 90, 92), thumb=(-8, 74), spread=0),
     f_reload=reload, f_holster=holstered, f_firemode=selector, f_lower=posed(LOWR, ((.10, -.13, 1.04), -42), 1.10, (-0.06, 0, -1.10), lambda: arrow(0.66, -0.10, -1, 0.56), fit=1.0), f_underbarrel=shown(lambda: rifle(launcher=lit("gl", (1.0, 0.42, 0.03), 0.55)), 2.75, 14, (-0.36, 0, -0.16), fit=1.12),
     f_customize=apart, f_zeroup=zero(True), f_zerodown=zero(False), f_repool=repool, f_nextweapon=swap(1), f_prevweapon=swap(-1), f_inspect=inspect, f_drop=dropped,
-    f_grenades=shown(grenade, 1.16, 0, (0, 0, -0.06), az=-70, fit=1.10), f_consumables=supplies, f_rescue=rescue)
+    f_grenades=shown(grenade, 1.16, 0, (0, 0, -0.06), az=-70, fit=1.10), f_consumables=supplies, f_rescue=rescue,
+    # game actions (5.0)
+    qdrive=qdrive, quantummode=quantum_mode, flightmode=flight_mode, refuelmode=refuel, modenext=mode_knob(1), modeprev=mode_knob(-1), gsafe=gsafe,
+    scannow=lambda: {**sensor(), "fit": 1.40, "aim": (0, 0, 0.0), "over": lambda: [arc2(0.0, -0.05, r, 32, 148, 0.05, cyan) for r in (0.74, 0.88)]},
+    scanfocusup=powered(sensor, 5, 1), scanfocusdown=powered(sensor, 2, -1), loadarea=loading_area, turret1=turret_n(1), turret2=turret_n(2), turret3=turret_n(3), beamaxis=beam_axis, headrecenter=head_recenter)
 
 
 # ---------------------------------------------------------------- studio

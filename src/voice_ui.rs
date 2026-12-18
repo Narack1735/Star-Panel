@@ -147,21 +147,57 @@ impl Shared {
 /// Presses keys, one command at a time, on a thread of its own (a hold takes a while).
 /// `ready` = key pressing is on: the virtual keyboard is made then, not at the first command, or the
 /// game hasn't noticed it yet and misses that one.
-fn presser(ready: impl Fn() -> bool + Send + 'static) -> mpsc::Sender<(Vec<u16>, u32)> {
-    let (send, orders) = mpsc::channel::<(Vec<u16>, u32)>();
+/// What the presser does for a command.
+enum Order {
+    /// press these keys for this long
+    Keys(Vec<u16>, u32),
+    /// ask the game (command name, action, held ms), with its keys in case the game doesn't take it
+    Game(String, String, u32, Option<Vec<u16>>),
+}
+
+fn presser(ready: impl Fn() -> bool + Send + 'static, shared: Arc<Shared>) -> mpsc::Sender<Order> {
+    let (send, orders) = mpsc::channel::<Order>();
     std::thread::spawn(move || {
         let mut keyboard: Option<Keyboard> = None;
         loop {
             if keyboard.is_none() && ready() {
                 keyboard = Keyboard::open().ok();
             }
-            let (codes, ms) = match orders.recv_timeout(Duration::from_millis(300)) {
+            let order = match orders.recv_timeout(Duration::from_millis(300)) {
                 Ok(o) => o,
                 Err(mpsc::RecvTimeoutError::Timeout) => continue,
                 Err(mpsc::RecvTimeoutError::Disconnected) => return,
             };
-            if let Some(k) = keyboard.as_mut() {
-                press(k, &codes, ms);
+            match order {
+                Order::Keys(codes, ms) => {
+                    if let Some(k) = keyboard.as_mut() {
+                        press(k, &codes, ms);
+                    }
+                }
+                Order::Game(name, action, ms, keys) => {
+                    let game = crate::actions::shared();
+                    let hold = (ms > voice::TAPPED).then(|| Duration::from_millis(ms as u64));
+                    let answer = if game.trigger("voice", &action, hold) { game.answer_for("voice", &action) } else { Some(crate::actions::Answer::NotTaken) };
+                    let said = match answer {
+                        // the game didn't take it: its key, if the game is the window in front
+                        Some(crate::actions::Answer::NotTaken) => match (keys, keyboard.as_mut()) {
+                            (Some(codes), Some(k)) if voice::game_in_front() != Some(false) => {
+                                press(k, &codes, ms);
+                                None
+                            }
+                            _ => Some("the game didn't take it, and no key went".to_string()),
+                        },
+                        Some(crate::actions::Answer::Refused(why)) => Some(format!("the game: {why}")),
+                        None => Some("the game didn't answer".to_string()),
+                        _ => None,
+                    };
+                    if let Some(result) = said {
+                        crate::alerts::voice_no();
+                        let mut show = shared.show.lock().unwrap();
+                        show.last = Some((name.clone(), "no", Instant::now()));
+                        show.rows.push_back(Row { at: crate::session::clock(crate::now_secs()), heard: name, result, col: WARN, kind: "", mark: Mark::None });
+                    }
+                }
             }
         }
     });
@@ -183,7 +219,7 @@ struct Hands {
     bindings: Bindings,
     /// not listening until then: "Please confirm" from a loudspeaker would confirm itself
     deaf: Option<Instant>,
-    keys: mpsc::Sender<(Vec<u16>, u32)>,
+    keys: mpsc::Sender<Order>,
 }
 
 impl Hands {
@@ -201,14 +237,28 @@ impl Hands {
                 }
                 let live = self.live.lock().map(|l| l.to_value()).unwrap_or(Value::Null);
                 let c = &set.settings.commands[i];
-                let (text, col, how) = match voice::judge(c, &live, &mut self.bindings) {
+                let game = crate::actions::shared();
+                let (text, col, how) = match voice::judge(c, &live, &mut self.bindings, &|a| game.offers(a).is_some()) {
+                    Verdict::Game(action, ms, keys_too) => {
+                        // no key: the game needn't be the window in front, nor on this PC
+                        let running = crate::find_game().is_some() || crate::telemetry::game_pc().is_some();
+                        match voice::may_press(set.settings.press, running, None) {
+                            Ok(()) => {
+                                let keys = self.bindings.combo(&c.action).filter(|_| keys_too);
+                                let _ = self.keys.send(Order::Game(c.name.clone(), action, ms, keys));
+                                ("done by the game".into(), OK, "done")
+                            }
+                            Err(_) if !set.settings.press => ("the game would do it".into(), OK, "done"),
+                            Err(why) => (format!("not done: {why}"), WARN, "no"),
+                        }
+                    }
                     Verdict::Press(k, ms) => {
                         let held = if ms > 100 { format!(" for {:.1} s", ms as f32 / 1000.0) } else { String::new() };
                         let k = format!("{}{held}", k.to_uppercase());
                         let may = voice::may_press(set.settings.press, crate::find_game().is_some(), if !set.settings.press { None } else if shared.front.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_millis(1200)) { Some(false) } else { voice::game_in_front() });
                         match (may, self.bindings.combo(&c.action)) {
                             (Ok(()), Some(codes)) => {
-                                let _ = self.keys.send((codes, ms));
+                                let _ = self.keys.send(Order::Keys(codes, ms));
                                 (format!("pressed {k}"), OK, "done")
                             }
                             (Err(_), _) if !set.settings.press => (format!("would press {k}"), OK, "done"),
@@ -721,6 +771,9 @@ impl VoiceUi {
     }
 
     fn key(&mut self, action: &str) -> Option<String> {
+        if crate::actions::shared().offers(action).is_some() {
+            return Some("GAME ACTION".into());
+        }
         self.bindings.combo(action).and_then(|_| self.bindings.keyboard(action)).map(|k| k.to_uppercase())
     }
 
@@ -928,7 +981,7 @@ impl VoiceUi {
     /// Worth training with the rest: in use, with words, and a key to press.
     fn trainable(&mut self, i: usize) -> bool {
         let c = &self.draft.commands[i];
-        !c.off && !c.say.is_empty() && self.bindings.combo(&c.action).is_some()
+        !c.off && !c.say.is_empty() && (self.bindings.combo(&c.action).is_some() || crate::actions::shared().offers(&c.action).is_some())
     }
 
     fn start_training(&mut self, target: Option<usize>, all: bool) {
@@ -1152,10 +1205,13 @@ impl VoiceUi {
         self.shared = Self::share(&self.draft);
         self.touched(); // half-made commands are sorted out once the engine says which words it knows
         let shared = Arc::clone(&self.shared);
-        let keys = presser({
-            let shared = Arc::clone(&shared);
-            move || shared.want.lock().unwrap().set.settings.press
-        });
+        let keys = presser(
+            {
+                let shared = Arc::clone(&shared);
+                move || shared.want.lock().unwrap().set.settings.press
+            },
+            Arc::clone(&shared),
+        );
         let hands = Hands { live: Arc::clone(&self.live), state: Arc::clone(&self.state), bindings: bindings(), deaf: None, keys };
         match voice::link_open() {
             Ok(sock) => {

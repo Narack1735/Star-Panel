@@ -873,14 +873,18 @@ pub fn render(seg: &Seg, style: &str, flash_on: bool, alert: Option<Alert>) -> R
             // a ring of four independent quadrants, nose up: front top, right, back bottom, left.
             // Each fills from its middle outward with its own level, in its own colour.
             let (cx, cy, r_out, r_in) = (146.0f64, 52.0f64, 40.0f64, 29.0f64);
+            // a bubble shield (one face, the game's FaceType Bubble): one ring, filling from the nose
+            let bubble = faces[0].is_some() && faces[1..].iter().all(Option::is_none);
             // ships with only two faces (front / back): two halves, front top, back bottom
-            let two = faces[2].is_none() && faces[3].is_none() && (faces[0].is_some() || faces[1].is_some());
-            let quads: Vec<(Option<f64>, f64, &str)> = if two {
+            let two = !bubble && faces[2].is_none() && faces[3].is_none() && (faces[0].is_some() || faces[1].is_some());
+            let quads: Vec<(Option<f64>, f64, &str)> = if bubble {
+                vec![(faces[0], -90.0, "")]
+            } else if two {
                 vec![(faces[0], -90.0, "F"), (faces[1], 90.0, "B")]
             } else {
                 vec![(faces[0], -90.0, "F"), (faces[3], 0.0, "R"), (faces[1], 90.0, "B"), (faces[2], 180.0, "L")]
             };
-            let half = if two { 90.0 - 4.0 } else { 45.0 - 4.0 }; // degrees each side of a part's middle, minus the gap
+            let half = if bubble { 180.0 } else if two { 90.0 - 4.0 } else { 45.0 - 4.0 }; // degrees each side of a part's middle, minus the gap
             for y in 0..H as i32 {
                 for x in 0..W as i32 {
                     let (dx, dy) = (x as f64 + 0.5 - cx, y as f64 + 0.5 - cy);
@@ -1086,6 +1090,11 @@ fn scene(name: &str) -> Value {
             set(&mut live, &format!("{v}/flight/instruments/radar_altitude"), json!(18.0));
             set(&mut live, &format!("{v}/flight/instruments/altitude"), json!(640.0));
         }
+        "bubble" => {
+            // a bubble shield: one face (the C1 Spirit, 5.0)
+            set(&mut live, &format!("{v}/shields/faces"), json!([0.71]));
+            set(&mut live, &format!("{v}/shields/level"), json!(0.71));
+        }
         "twoface" => {
             // a small ship whose shield has two faces (front / back)
             set(&mut live, &format!("{v}/shields/faces"), json!([0.86, 0.22]));
@@ -1143,6 +1152,7 @@ const PRESETS: &[(&str, &str, [D; 6])] = &[
     ("Flight", "flight", [D::F("pips_weapons", None), D::F("pips_engines", None), D::F("pips_shields", Some(2)), D::F("zoom", None), D::R("flight", 0), D::R("fuel", 2)]),
     ("Flight · readouts", "flight", [D::R("flight", 0), D::R("flight", 1), D::R("flight", 2), D::R("fuel", 0), D::R("fuel", 1), D::R("fuel", 2)]),
     ("Combat", "combat", [D::F("pips_weapons", Some(-1)), D::R("defence", 0), D::F("convergence", None), D::F("decoyburst", None), D::F("missiles", Some(1)), D::F("target", None)]),
+    ("Combat · bubble shield", "bubble", [D::F("pips_weapons", None), D::R("defence", 0), D::F("convergence", None), D::F("decoyburst", None), D::F("missiles", None), D::F("target", Some(1))]),
     ("Combat · two-face shield", "twoface", [D::F("pips_weapons", None), D::R("defence", 0), D::F("convergence", None), D::F("decoyburst", None), D::F("missiles", None), D::F("target", Some(1))]),
     ("Mining", "mining", [D::F("laserpower", Some(3)), D::F("zoom", None), D::F("pips_engines", None), D::R("defence", 0), D::R("fuel", 0), D::R("flight", 1)]),
     ("Travel · in quantum (auto readout)", "flight", [D::R("travel", 0), D::R("travel", 1), D::F("zoom", None), D::R("fuel", 1), D::R("flight", 0), D::R("fuel", 0)]),
@@ -1238,6 +1248,18 @@ mod tests {
             Seg::Shields { faces, .. } => {
                 assert!(faces[0].is_some() && faces[1].is_some(), "front and back");
                 assert!(faces[2].is_none() && faces[3].is_none(), "no sides");
+            }
+            s => panic!("{s:?}"),
+        }
+    }
+
+    #[test]
+    fn a_bubble_shield_is_one_ring() {
+        match readout_seg("shields", &scene("bubble"), (1, 1)) {
+            Seg::Shields { faces, level } => {
+                assert_eq!(faces[0], Some(0.71));
+                assert!(faces[1..].iter().all(Option::is_none), "no back or sides: one ring");
+                assert!((level - 0.71).abs() < 1e-9);
             }
             s => panic!("{s:?}"),
         }

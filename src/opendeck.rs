@@ -66,7 +66,7 @@ struct Dial {
 const STEP_SHOW: Duration = Duration::from_millis(1500);
 
 impl Dial {
-    fn seg(&self, src: strip::Src, bindings: &mut Bindings) -> strip::Seg {
+    fn seg(&self, src: strip::Src, bindings: &mut Bindings, game: &crate::actions::GameActions) -> strip::Seg {
         if self.readout {
             let list = strip::readouts(&self.which);
             let i = self.page % list.len();
@@ -74,7 +74,9 @@ impl Dial {
         }
         let f = strip::dial_func(&self.which);
         let mut bound = |a: &str| bindings.combo(a).is_some();
-        let bound = strip::Bound { left: bound(f.left), right: bound(f.right), press: f.press.is_some_and(&mut bound) };
+        // turning is always keys (the game drops a second trigger within 200 ms); the press may be
+        // the game's own action
+        let bound = strip::Bound { left: bound(f.left), right: bound(f.right), press: f.press.is_some_and(|a| game.offers(a).is_some() || bound(a)) };
         let step = self.step_at.filter(|t| t.elapsed() < STEP_SHOW).map(|_| self.step);
         strip::func_seg(&self.which, src, step, bound)
     }
@@ -114,6 +116,7 @@ enum Show {
     Face(&'static str),                 // a shield face: its live level (face map in shields.rs)
     OnFoot,                             // on-foot function: ready when on foot or in EVA
     Boost,                              // ground boost: amber while the BOOST light is lit
+    Quantum,                            // quantum drive: amber aligning, green in travel
 }
 
 /// Ship function keys: (setting, title, game action, how the state is shown).
@@ -254,6 +257,23 @@ const SHIP_FUNCS: &[(&str, &str, &str, Show)] = &[
     ("zoomin", "ZOOM +", "v_view_zoom_in", Show::Tap),
     ("zoomout", "ZOOM −", "v_view_zoom_out", Show::Tap),
     ("lookbehind", "LOOK BEHIND", "v_view_look_behind", Show::Tap),
+    // the game's own actions (5.0): most have no keyboard key by default (Options > Game actions)
+    ("quantum", "QUANTUM", "v_toggle_qdrive_engagement", Show::Quantum),
+    ("qtmode", "QT MODE", "v_set_quantum_mode", Show::Mode(8)),
+    ("flightmode", "FLIGHT MODE", "v_set_flight_mode", Show::Mode(2)),
+    ("refuelmode", "REFUEL MODE", "v_set_refuel_mode", Show::Mode(9)),
+    ("modenext", "MODE +", "v_operator_mode_cycle_forward", Show::Tap),
+    ("modeprev", "MODE −", "v_operator_mode_cycle_back", Show::Tap),
+    ("gsafe", "G-SAFE", "v_ifcs_toggle_gforce_safety", Show::Assist("ifcs_g_safe")),
+    ("scannow", "SCAN", "v_scanning_trigger_scan", Show::Tap),
+    ("scanfocusup", "SCAN FOCUS +", "v_inc_scan_focus_level", Show::Tap),
+    ("scanfocusdown", "SCAN FOCUS −", "v_dec_scan_focus_level", Show::Tap),
+    ("loadarea", "LOADING AREA", "v_atc_loading_area_request", Show::Tap),
+    ("turret1", "TURRET 1", "v_enter_remote_turret_1", Show::Tap),
+    ("turret2", "TURRET 2", "v_enter_remote_turret_2", Show::Tap),
+    ("turret3", "TURRET 3", "v_enter_remote_turret_3", Show::Tap),
+    ("beamaxis", "BEAM AXIS", "v_salvage_toggle_beam_spacing_axis", Show::Tap),
+    ("headrecenter", "HEAD RECENTER", "headtrack_recenter_device", Show::Tap),
 ];
 
 /// A grouped action and its setting -> the single key it stands for (action, which).
@@ -385,7 +405,8 @@ fn power_key(which: &str) -> &'static (&'static str, &'static str, &'static str,
     POWER_KEYS.iter().find(|p| p.0 == which).unwrap_or(&POWER_KEYS[0])
 }
 
-/// Key presses: the virtual keyboard (opened on first use) and the game's bindings.
+/// Key presses: the virtual keyboard (opened on first use) and the game's bindings, and the game's
+/// own actions where it offers them (5.0, with Game Telemetry Actions on).
 struct Input {
     keyboard: Option<Box<dyn KeySink>>,
     bindings: Bindings,
@@ -403,6 +424,10 @@ struct Input {
     voice_state: Value,
     /// keys held for a set time (a screen tap that means "hold"): released at the instant given
     hold_until: HashMap<String, Instant>,
+    /// the game's own actions (5.0), used in place of a key where the game offers one
+    actions: crate::actions::GameActions,
+    /// holdable game actions waiting for their deck key to come up: ctx -> (action, pressed at)
+    charging: HashMap<String, (String, Instant)>,
 }
 
 /// What a Flight ready press does. Ship power is one key for on and off, so it's only pressed when
@@ -475,6 +500,55 @@ const MIN_PRESS: Duration = Duration::from_millis(40);
 const MAX_HOLD: Duration = Duration::from_secs(10);
 
 impl Input {
+    /// No way to do this game action: no key bound, and not one the game offers.
+    fn unbound(&mut self, action: &str) -> bool {
+        self.actions.offers(action).is_none() && self.bindings.keyboard(action).is_none()
+    }
+
+    /// Deck key pressed for a game action: the game's own action where it offers it, else its key,
+    /// held down until the deck key comes back up.
+    fn press(&mut self, ctx: &str, action: &str) -> bool {
+        self.up(ctx); // never stack two presses for one deck key
+        match self.actions.offers(action) {
+            // a holdable one goes when the deck key comes up, held as long as the deck key was
+            Some(true) => {
+                self.charging.insert(ctx.to_string(), (action.to_string(), Instant::now()));
+                true
+            }
+            Some(false) if self.actions.trigger(ctx, action, None) => true,
+            _ => match self.bindings.combo(action) {
+                Some(codes) => self.down(ctx, codes),
+                None => false,
+            },
+        }
+    }
+
+    /// One tap of a game action's key (the game didn't take its action). False if it has no key.
+    fn tap(&mut self, ctx: &str, action: &str) -> bool {
+        let Some(codes) = self.bindings.combo(action) else { return false };
+        self.queue_taps(&format!("{ctx}#key"), 0, &codes, 1);
+        true
+    }
+
+    /// The game's answers to its actions: a key for one it didn't take; an alert for a refusal.
+    /// Returns the deck keys to show an alert on.
+    fn answers(&mut self) -> Vec<String> {
+        use crate::actions::Answer;
+        let mut alert = Vec::new();
+        for o in self.actions.outcomes() {
+            match o.answer {
+                Answer::NotTaken if self.tap(&o.ctx, &o.action) => {}
+                Answer::NotTaken => alert.push(o.ctx),
+                Answer::Refused(why) => {
+                    eprintln!("star-panel: game action {}: {why}", o.action);
+                    alert.push(o.ctx);
+                }
+                Answer::Done | Answer::Busy => {}
+            }
+        }
+        alert
+    }
+
     /// Deck key pressed: hold the game key down until the deck key comes back up.
     fn down(&mut self, ctx: &str, codes: Vec<u16>) -> bool {
         self.up(ctx); // never stack two presses for one deck key
@@ -487,8 +561,14 @@ impl Input {
         true
     }
 
-    /// Deck key released (or gone): let the game key go.
+    /// Deck key released (or gone): let the game key go, or send a holdable action held as long.
     fn up(&mut self, ctx: &str) {
+        if let Some((action, at)) = self.charging.remove(ctx) {
+            let held = at.elapsed();
+            if !self.actions.trigger(ctx, &action, (held >= crate::actions::HOLD_FROM).then_some(held)) {
+                self.tap(ctx, &action); // the game stopped offering it meanwhile
+            }
+        }
         if let Some((codes, at)) = self.held.remove(ctx) {
             let pressed_for = at.elapsed();
             if pressed_for < MIN_PRESS {
@@ -500,8 +580,13 @@ impl Input {
         }
     }
 
-    /// Press a game key and let it go after `dur` (released by expire()).
-    fn hold_for(&mut self, ctx: &str, codes: Vec<u16>, dur: Duration) -> bool {
+    /// Hold a game action for `dur`: the game's own hold where it offers one, else the key pressed
+    /// and let go after `dur` (released by expire()).
+    fn hold_for(&mut self, ctx: &str, action: &str, dur: Duration) -> bool {
+        if self.actions.offers(action) == Some(true) && self.actions.trigger(ctx, action, Some(dur)) {
+            return true;
+        }
+        let Some(codes) = self.bindings.combo(action) else { return false };
         let key = format!("{ctx}#hold");
         let ok = self.down(&key, codes);
         if ok {
@@ -517,13 +602,16 @@ impl Input {
             self.hold_until.remove(&k);
             self.up(&k);
         }
-        let stale: Vec<String> = self.held.iter().filter(|(_, (_, at))| at.elapsed() > MAX_HOLD).map(|(k, _)| k.clone()).collect();
+        let stale: Vec<String> = self.held.iter().filter(|(_, (_, at))| at.elapsed() > MAX_HOLD).map(|(k, _)| k.clone())
+            .chain(self.charging.iter().filter(|(_, (_, at))| at.elapsed() >= crate::actions::MAX_HOLD).map(|(k, _)| k.clone()))
+            .collect();
         for ctx in stale {
             self.up(&ctx);
         }
     }
 
     fn release_all(&mut self) {
+        self.charging.clear(); // OpenDeck went away: nothing more goes to the game
         let all: Vec<String> = self.held.keys().cloned().collect();
         for ctx in all {
             self.up(&ctx);
@@ -628,7 +716,7 @@ pub fn run(m: Monitor, interval: u64) {
 
     let mut keys: HashMap<String, Key> = HashMap::new();
     let actionmaps = keys::actionmaps_near(&crate::default_log(crate::find_game().as_ref()));
-    let mut input = Input { keyboard: None, bindings: Bindings::new(actionmaps), held: HashMap::new(), taps: Default::default(), tap_down: None, tap_next: None, hold_until: HashMap::new(), powered: None, voice: Default::default(), voice_state: Value::Null };
+    let mut input = Input { keyboard: None, bindings: Bindings::new(actionmaps), held: HashMap::new(), taps: Default::default(), tap_down: None, tap_next: None, hold_until: HashMap::new(), powered: None, voice: Default::default(), voice_state: Value::Null, actions: crate::actions::GameActions::start(), charging: HashMap::new() };
     let mut dials: HashMap<String, Dial> = HashMap::new();
     let mut drawn_at = Instant::now() - Duration::from_secs(1);
     let mut auto = AutoProfile::new(a.port);
@@ -659,6 +747,9 @@ pub fn run(m: Monitor, interval: u64) {
             }
         }
         input.expire();
+        for ctx in input.answers() {
+            send(&mut ws, json!({ "event": "showAlert", "context": ctx }));
+        }
         input.pump();
         if drawn_at.elapsed() < Duration::from_millis(90) {
             continue; // pictures redraw at most ~10 times a second
@@ -692,11 +783,11 @@ pub fn run(m: Monitor, interval: u64) {
             key.drawn_at = Some(Instant::now());
             let img = match key.action.as_str() {
                 "power" => {
-                    let unbound = input.bindings.keyboard(power_key(&key.which).2).is_none();
+                    let unbound = input.unbound(power_key(&key.which).2);
                     power(&mut icons, &key.which, unbound, &state)
                 }
                 "ship" | "foot" => {
-                    let unbound = input.bindings.keyboard(func(&key.action, &key.which).2).is_none();
+                    let unbound = input.unbound(func(&key.action, &key.which).2);
                     func_key(&mut icons, &key.action, &key.which, unbound, &state)
                 }
                 "gear" => gear_key(&mut icons, &state),
@@ -713,7 +804,7 @@ pub fn run(m: Monitor, interval: u64) {
         for (ctx, dial) in dials.iter_mut() {
             let src = strip::Src { live: &live_v, ins: Some(&insights), sess: Some(&session) };
             let alert = strip::alert_for(&dial.which, dial.readout, &live_v);
-            let img = strip::render(&dial.seg(src, &mut input.bindings), &crate::deckstyle::for_key(&dial.look), flash_on, alert);
+            let img = strip::render(&dial.seg(src, &mut input.bindings, &input.actions), &crate::deckstyle::for_key(&dial.look), flash_on, alert);
             let hash = fnv(img.as_raw());
             if dial.last != Some(hash) {
                 dial.last = Some(hash);
@@ -800,6 +891,13 @@ fn handle(
             // the game key goes down with the deck key and comes up with it, so the game sees a
             // tap or a hold exactly as you press (decoy bursts, delayed presses, held functions)
             let which = keys.get(&ctx).map(|k| k.which.clone()).unwrap_or_default();
+            if action == "ship" && which == "flightready" && input.actions.offers("v_power_set_on").is_some() {
+                // the game's own "power on" can't turn the ship off: no need to know how it is now
+                if !input.press(&ctx, "v_power_set_on") {
+                    send(ws, json!({ "event": "showAlert", "context": ctx }));
+                }
+                return;
+            }
             if action == "ship" && which == "flightready" {
                 match ready_press(input.powered) {
                     Ready::Press => {}
@@ -808,12 +906,7 @@ fn handle(
                 }
             }
             let game_action = if action == "power" { power_key(&which).2 } else { func(&action, &which).2 };
-            let combo = input.bindings.combo(game_action);
-            let ok = match combo {
-                Some(codes) => input.down(&ctx, codes),
-                None => false,
-            };
-            if !ok {
+            if !input.press(&ctx, game_action) {
                 send(ws, json!({ "event": "showAlert", "context": ctx })); // unbound, or no keyboard access (/dev/uinput on Linux)
             } else if let Some(line) = press_line(game_action) {
                 // the press went to the game: confirm it out loud (Navigation callouts)
@@ -948,7 +1041,7 @@ fn handle_dial(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, dials: &mut HashMa
             }
             // the press key goes down with the dial and up with it, like a deck key
             let press = strip::dial_func(&d.which).press;
-            let ok = press.and_then(|a| input.bindings.combo(a)).map(|codes| input.down(ctx, codes)).unwrap_or(press.is_none());
+            let ok = press.map(|a| input.press(ctx, a)).unwrap_or(true);
             if !ok {
                 send(ws, json!({ "event": "showAlert", "context": ctx }));
             }
@@ -962,7 +1055,7 @@ fn handle_dial(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, dials: &mut HashMa
                 save_dial(ws, ctx, d);
             } else if let Some((game, dur, _)) = strip::dial_tap(&d.which) {
                 // e.g. all power to shields: the game key held long enough to count as a hold
-                let ok = input.bindings.combo(game).map(|codes| input.hold_for(ctx, codes, dur)).unwrap_or(false);
+                let ok = input.hold_for(ctx, game, dur);
                 if !ok {
                     send(ws, json!({ "event": "showAlert", "context": ctx }));
                 }
@@ -1132,6 +1225,11 @@ fn func_look(which: &str, show: Show, st: &State) -> (Look, Option<i64>) {
         Show::Master if !b(v, "/master_mode/spooled") => Look::Amber,
         Show::Master => if matches!(i(v, "/master_mode/mode"), 1 | 2) { Look::Green } else { Look::Dim },
         Show::Boost => if matches!(annunciator(v, "boost"), 4 | 6) { Look::Amber } else { Look::Plain },
+        Show::Quantum => match v.pointer("/quantum_travel/state").and_then(Value::as_i64) {
+            Some(3) => Look::Amber,
+            Some(4) => Look::Green,
+            _ => Look::Plain,
+        },
         Show::Face(name) => match crate::shields::level(v, name) {
             Some(x) if x >= 0.5 => Look::Lit,
             Some(x) if x >= 0.2 => Look::Amber,
@@ -1260,6 +1358,22 @@ fn ship_icon(which: &str) -> &'static str {
         "zoomin" => "g_zoomin",
         "zoomout" => "g_zoomout",
         "lookbehind" => "g_lookbehind",
+        "quantum" => "qdrive",
+        "qtmode" => "quantummode",
+        "flightmode" => "flightmode",
+        "refuelmode" => "refuelmode",
+        "modenext" => "modenext",
+        "modeprev" => "modeprev",
+        "gsafe" => "gsafe",
+        "scannow" => "scannow",
+        "scanfocusup" => "scanfocusup",
+        "scanfocusdown" => "scanfocusdown",
+        "loadarea" => "loadarea",
+        "turret1" => "turret1",
+        "turret2" => "turret2",
+        "turret3" => "turret3",
+        "beamaxis" => "beamaxis",
+        "headrecenter" => "headrecenter",
         "lights" => "lights",
         "doors" => "doors",
         "doorlocks" => "locks",
@@ -1895,7 +2009,7 @@ mod hold_tests {
     }
 
     fn input(rec: &Recorder) -> Input {
-        Input { keyboard: Some(Box::new(rec.clone())), bindings: Bindings::new(None), held: HashMap::new(), taps: Default::default(), tap_down: None, tap_next: None, hold_until: HashMap::new(), powered: None, voice: Default::default(), voice_state: Value::Null }
+        Input { keyboard: Some(Box::new(rec.clone())), bindings: Bindings::new(None), held: HashMap::new(), taps: Default::default(), tap_down: None, tap_next: None, hold_until: HashMap::new(), powered: None, voice: Default::default(), voice_state: Value::Null, actions: crate::actions::GameActions::idle(), charging: HashMap::new() }
     }
 
     /// Run the tap queue until it is empty (or a time limit), as the plugin loop does.
@@ -1907,6 +2021,53 @@ mod hold_tests {
         }
     }
 
+    /// The game's own actions where it offers them; keys for the rest and for what it won't take.
+    #[test]
+    fn game_actions_first_then_keys() {
+        use crate::actions::{fake, for_test};
+        let game = Arc::new(fake::Game {
+            actions: vec![("v_lights", false), ("v_invoke_ping", true), ("v_toggle_landing_system", false)],
+            answers: vec![("v_toggle_landing_system", crate::telemetry::pb::TriggerGameActionStatus::UnknownAction)],
+            ..Default::default()
+        });
+        let rec = Recorder::default();
+        let mut inp = input(&rec);
+        inp.actions = for_test(fake::serve(Arc::clone(&game)), true, Some(true), None);
+        let calls = || game.calls.lock().unwrap().clone();
+        // offered, a tap: the game does it as the deck key goes down; no key
+        assert!(inp.press("k1", "v_lights"));
+        inp.up("k1");
+        // offered and holdable: sent when the deck key comes up, held as long
+        assert!(inp.press("k2", "v_invoke_ping"));
+        std::thread::sleep(Duration::from_millis(450));
+        inp.up("k2");
+        inp.actions.wait_outcomes(0);
+        std::thread::sleep(Duration::from_millis(300));
+        let c = calls();
+        assert_eq!(c[0], ("v_lights".to_string(), None));
+        assert_eq!(c[1].0, "v_invoke_ping");
+        assert!(c[1].1.is_some_and(|ms| (450..1000).contains(&ms)), "{:?}", c[1]);
+        assert!(rec.0.lock().unwrap().is_empty(), "no key went");
+        // not offered: its key, held with the deck key
+        assert!(inp.press("k3", "v_power_toggle"));
+        inp.up("k3");
+        assert_eq!(rec.0.lock().unwrap().len(), 2, "down and up of U");
+        // offered, but the game says it doesn't know it: one tap of its key instead
+        assert!(inp.press("k4", "v_toggle_landing_system"));
+        let until = Instant::now() + Duration::from_secs(4);
+        let mut alerts = Vec::new();
+        while rec.0.lock().unwrap().len() < 4 && Instant::now() < until {
+            alerts.extend(inp.answers());
+            inp.pump();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(alerts.is_empty(), "{alerts:?}");
+        let ev = rec.0.lock().unwrap().clone();
+        assert_eq!(ev.len(), 4);
+        assert_eq!(ev[2].1, keys::parse_combo("n").unwrap());
+        assert_eq!(inp.actions.offers("v_toggle_landing_system"), None, "its key from now on");
+    }
+
     #[test]
     fn screen_tap_holds_the_max_key_long_enough() {
         // tapping a power dial's screen: "max shields" is F7 held past the game's 0.25 s
@@ -1914,7 +2075,7 @@ mod hold_tests {
         let rec = Recorder::default();
         let mut inp = input(&rec);
         let codes = keys::parse_combo(&inp.bindings.keyboard(game).unwrap()).unwrap();
-        assert!(inp.hold_for("d1", codes.clone(), dur));
+        assert!(inp.hold_for("d1", game, dur));
         inp.expire();
         assert_eq!(rec.0.lock().unwrap().len(), 1, "still held right after the tap");
         let until = Instant::now() + Duration::from_secs(2);

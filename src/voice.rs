@@ -66,6 +66,8 @@ pub const STATES: &[(&str, &str, &str, &[i64])] = &[
     ("prox_off", "proximity assist is off", "/flight/settings/ifcs_proximity_assist/active", &[0]),
     ("night_on", "light amplification is on", "/flight/settings/flight_light_amplification", &[1]),
     ("night_off", "light amplification is off", "/flight/settings/flight_light_amplification", &[0]),
+    ("gsafe_on", "G-safe is on", "/flight/settings/ifcs_g_safe/active", &[1]),
+    ("gsafe_off", "G-safe is off", "/flight/settings/ifcs_g_safe/active", &[0]),
 ];
 
 /// Ship power: one key for on and off, so it's only pressed when the game says which it is now.
@@ -132,8 +134,9 @@ impl Default for Settings {
     }
 }
 
-/// The built-in list of now: 1 = the trial's nineteen, 2 = the full one.
-const LIST: u32 = 2;
+/// The built-in list of now: 1 = the trial's nineteen, 2 = the full one, 3 = with the game's own
+/// actions (5.0: quantum, operator modes, scanning, emotes...).
+const LIST: u32 = 3;
 fn first_list() -> u32 {
     1
 }
@@ -175,6 +178,9 @@ impl Settings {
                 // "more decoys" and "fewer decoys" made the engine hear the word that way
                 "Launch decoy" => c.say.extend(["launch decoys", "decoys"].into_iter().filter(|p| !c.say.iter().any(|s| tidy(s) == *p)).map(String::from).collect::<Vec<_>>()),
                 "Request landing" => c.say.retain(|s| tidy(s) != "request docking"),
+                // 5.0 has Quantum and Flight operator modes: their names are theirs now
+                "Navigation mode" => c.say.retain(|s| tidy(s) != "quantum mode"),
+                "Combat mode" => c.say.retain(|s| tidy(s) != "flight mode"),
                 _ => {}
             }
         }
@@ -317,8 +323,8 @@ fn first_nineteen() -> Vec<Command> {
         c("Ship", "Open doors", &["open [the] doors", "open all doors"], "v_toggle_all_doors", TAP, "doors_open"),
         c("Ship", "Close doors", &["close [the] doors", "close all doors"], "v_toggle_all_doors", TAP, "doors_closed"),
         c("Flight", "Request landing", &["request landing", "request landing clearance"], "v_atc_request", TAP, ""),
-        c("Flight", "Navigation mode", &["navigation mode", "quantum mode"], "v_master_mode_cycle_long", 400, "mode_nav"),
-        c("Flight", "Combat mode", &["combat mode", "flight mode"], "v_master_mode_cycle_long", 400, "mode_scm"),
+        c("Flight", "Navigation mode", &["navigation mode", "nav mode"], "v_master_mode_cycle_long", 400, "mode_nav"),
+        c("Flight", "Combat mode", &["combat mode", "s c m mode"], "v_master_mode_cycle_long", 400, "mode_scm"),
         c("Power", "Power to shields", &["power to shields", "full power to shields", "maximum shields"], "v_engineering_assignment_shields_max", 400, ""),
         c("Power", "Power to weapons", &["power to weapons", "full power to weapons", "maximum weapons"], "v_engineering_assignment_weapons_max", 400, ""),
         c("Power", "Power to engines", &["power to engines", "full power to engines", "maximum engines"], "v_engineering_assignment_engine_max", 400, ""),
@@ -507,6 +513,55 @@ fn full_list() -> Vec<Command> {
         g("Accept", "accept invitation / accept request", "notification_accept"),
         g("Decline", "decline invitation / decline request", "notification_decline"),
         g("Wipe visor", "wipe [the] visor / clean [the] visor", "visor_wipe"),
+        g("Recenter head tracking", "recenter head tracking / center head tracking", "headtrack_recenter_device"),
+        g("Recenter headset", "recenter [the] headset / center [the] headset", "hmd_recenter"),
+    ]);
+
+    // the game's own actions (5.0, list 3): most have no keyboard key, so they need Game actions on
+    let g = switch("Flight");
+    all.extend([
+        risky(g("Engage quantum", "engage quantum / quantum jump / engage quantum drive", "v_toggle_qdrive_engagement", "")),
+        g("Quantum mode", "quantum mode", "v_set_quantum_mode", ""),
+        g("Flight mode", "flight mode", "v_set_flight_mode", ""),
+        g("Refuel mode", "refuel mode / refueling mode", "v_set_refuel_mode", ""),
+        g("Next mode", "next mode", "v_operator_mode_cycle_forward", ""),
+        g("Previous mode", "previous mode", "v_operator_mode_cycle_back", ""),
+        g("G-safe on", "g safe on / g force safety on", "v_ifcs_gsafe_on", "gsafe_on"),
+        g("G-safe off", "g safe off / g force safety off", "v_ifcs_gsafe_off", "gsafe_off"),
+        g("Request loading area", "request [a] loading area", "v_atc_loading_area_request", ""),
+        c("Flight", "ship", "Scan", "scan / run [a] scan", "v_scanning_trigger_scan", 1500, ""), // held, as the game wants
+        g("Scan focus up", "scan focus up / narrow [the] scan", "v_inc_scan_focus_level", ""),
+        g("Scan focus down", "scan focus down / widen [the] scan", "v_dec_scan_focus_level", ""),
+    ]);
+    let g = ship("Weapons");
+    all.extend([
+        g("Lock gimbals", "lock [the] gimbals", "v_weapon_gimbals_state_set_locked"),
+        g("Free gimbals", "free [the] gimbals / unlock [the] gimbals", "v_weapon_gimbals_state_set_unlocked"),
+        g("Staggered fire on", "staggered fire on", "v_weapon_staggered_fire_on"),
+        g("Staggered fire off", "staggered fire off", "v_weapon_staggered_fire_off"),
+        g("Lead pips", "lead pips / lead markers", "v_weapon_pip_set_lead"),
+        g("Lag pips", "lag pips / lag markers", "v_weapon_pip_set_lag"),
+    ]);
+    let g = ship("Turrets");
+    all.extend([
+        g("Turret one", "turret one / enter turret one", "v_enter_remote_turret_1"),
+        g("Turret two", "turret two / enter turret two", "v_enter_remote_turret_2"),
+        g("Turret three", "turret three / enter turret three", "v_enter_remote_turret_3"),
+    ]);
+    let g = |name: &str, say: &str, action: &str| c("Emotes", "foot", name, say, action, TAP, "");
+    all.extend([
+        g("Wave", "wave / wave hello", "emote_wave"),
+        g("Salute", "salute", "emote_salute"),
+        g("Point", "point / point there", "emote_point"),
+        g("Clap", "clap / applaud", "emote_clap"),
+        g("Cheer", "cheer", "emote_cheer"),
+        g("Dance", "dance", "emote_dance"),
+        g("Sit", "sit down", "emote_sit"),
+        g("Bow", "bow", "emote_bow"),
+        g("Laugh", "laugh", "emote_laugh"),
+        g("Agree", "agree / nod", "emote_agree"),
+        g("Disagree", "disagree", "emote_disagree"),
+        g("Greet", "greet / say hello", "emote_greet"),
     ]);
     all
 }
@@ -599,6 +654,9 @@ impl Set {
 pub enum Verdict {
     /// would press this key, for this long
     Press(String, u32),
+    /// the game's own action (5.0): this one, held this long if it can be held; and whether the
+    /// command's key may stand in if the game doesn't take it (not for a switch in an unknown state)
+    Game(String, u32, bool),
     /// the game says it's already so
     Already,
     /// the game doesn't say how it is now, and a press could do the opposite
@@ -608,7 +666,42 @@ pub enum Verdict {
     Elsewhere(&'static str),
 }
 
-pub fn judge(cmd: &Command, live: &Value, bindings: &mut Bindings) -> Verdict {
+/// The game's own action that sets a state (5.0), for a command that presses a switch's key unless
+/// it's so: (state, the switch's action, the action that sets it). It can't do the opposite, so it
+/// needs no telemetry to say how things are now.
+const SETS: &[(&str, &str, &str)] = &[
+    ("gear_down", "v_toggle_landing_system", "v_deploy_landing_system"),
+    ("gear_up", "v_toggle_landing_system", "v_retract_landing_system"),
+    ("vtol_on", "v_vtol_toggle", "v_vtol_on"),
+    ("vtol_off", "v_vtol_toggle", "v_vtol_off"),
+    ("lights_on", "v_lights", "v_lights_on"),
+    ("lights_off", "v_lights", "v_lights_off"),
+    ("doors_open", "v_toggle_all_doors", "v_open_all_doors"),
+    ("doors_closed", "v_toggle_all_doors", "v_close_all_doors"),
+    ("doors_locked", "v_toggle_all_doorlocks", "v_lock_all_doors"),
+    ("doors_unlocked", "v_toggle_all_doorlocks", "v_unlock_all_doors"),
+    ("mode_nav", "v_master_mode_cycle_long", "v_master_mode_set_nav"),
+    ("mode_scm", "v_master_mode_cycle_long", "v_master_mode_set_scm"),
+    ("power_on", POWER, "v_power_set_on"),
+    ("power_off", POWER, "v_power_set_off"),
+    ("engines_on", "v_power_toggle_thrusters", "v_power_set_thrusters_on"),
+    ("engines_off", "v_power_toggle_thrusters", "v_power_set_thrusters_off"),
+    ("shields_on", "v_power_toggle_shields", "v_power_set_shields_on"),
+    ("shields_off", "v_power_toggle_shields", "v_power_set_shields_off"),
+    ("weapons_on", "v_power_toggle_weapons", "v_power_set_weapons_on"),
+    ("weapons_off", "v_power_toggle_weapons", "v_power_set_weapons_off"),
+    ("decoupled", "v_ifcs_vector_decoupling_toggle", "v_ifcs_vector_decoupling_on"),
+    ("coupled", "v_ifcs_vector_decoupling_toggle", "v_ifcs_vector_decoupling_off"),
+    ("limiter_on", "v_ifcs_speed_limiter_toggle", "v_ifcs_speed_limiter_on"),
+    ("limiter_off", "v_ifcs_speed_limiter_toggle", "v_ifcs_speed_limiter_off"),
+    ("prox_on", "v_ifcs_proximity_assist_toggle", "v_ifcs_proximity_assist_on"),
+    ("prox_off", "v_ifcs_proximity_assist_toggle", "v_ifcs_proximity_assist_off"),
+    ("night_on", "v_light_amplification_toggle", "v_light_amplification_on"),
+    ("night_off", "v_light_amplification_toggle", "v_light_amplification_off"),
+];
+
+/// `offers`: does the game offer this action itself now (Game Telemetry Actions)?
+pub fn judge(cmd: &Command, live: &Value, bindings: &mut Bindings, offers: &dyn Fn(&str) -> bool) -> Verdict {
     let v = live.pointer("/sections/vehicle").filter(|s| s["stale"].as_bool() == Some(false)).map(|s| &s["data"]["state"]);
     let at = |p: &str| v.and_then(|v| v.pointer(p));
     // 1 on foot, 2 floating, 3 seated
@@ -625,8 +718,15 @@ pub fn judge(cmd: &Command, live: &Value, bindings: &mut Bindings) -> Verdict {
     if already == Some(true) {
         return Verdict::Already;
     }
+    // the action that sets it, where the game has one: no guess about how it is now
+    if let Some(set) = SETS.iter().find(|(s, a, set)| *s == cmd.unless && *a == cmd.action && offers(set)) {
+        return Verdict::Game(set.2.to_string(), cmd.hold, already == Some(false));
+    }
     if already.is_none() && SWITCHES.contains(&cmd.action.as_str()) && !cmd.unless.is_empty() {
         return Verdict::Unsure;
+    }
+    if offers(&cmd.action) {
+        return Verdict::Game(cmd.action.clone(), cmd.hold, true);
     }
     match bindings.combo(&cmd.action).and_then(|_| bindings.keyboard(&cmd.action)) {
         Some(k) => Verdict::Press(k, cmd.hold),
@@ -1447,7 +1547,7 @@ mod tests {
     fn the_game_says_when_its_already_so() {
         let mut live = crate::telemetry::sample_50(false);
         let mut b = Bindings::new(None);
-        let mut go = |live: &Value, n: &str| judge(&built_in()[index(n)], live, &mut b);
+        let mut go = |live: &Value, n: &str| judge(&built_in()[index(n)], live, &mut b, &|_| false);
         assert_eq!(go(&live, "Gear up"), Verdict::Already);
         assert_eq!(go(&live, "Gear down"), Verdict::Press("n".into(), 40));
         assert_eq!(go(&live, "Open doors"), Verdict::Unbound);
@@ -1468,6 +1568,29 @@ mod tests {
         live["sections"]["vehicle"]["stale"] = json!(true);
         assert_eq!(go(&live, "Ship power off"), Verdict::Unsure);
         assert_eq!(go(&live, "Gear up"), Verdict::Press("n".into(), 40), "no telemetry: just the press");
+        // the game's own action where it offers it, even with no key bound; its state still counts
+        let mut live = crate::telemetry::sample_50(false);
+        let mut b = Bindings::new(None);
+        let all = |_: &str| true;
+        let toggles = |a: &str| !SETS.iter().any(|s| s.2 == a); // a game with only the switches
+        let mut go = |live: &Value, n: &str, offers: &dyn Fn(&str) -> bool| judge(&built_in()[index(n)], live, &mut b, offers);
+        assert_eq!(go(&live, "Open doors", &toggles), Verdict::Game("v_toggle_all_doors".into(), 40, true));
+        // the doors' state isn't in this sample: the switch's key mustn't stand in
+        assert_eq!(go(&live, "Open doors", &all), Verdict::Game("v_open_all_doors".into(), 40, false));
+        assert_eq!(go(&live, "Gear up", &all), Verdict::Already, "it's so: nothing goes to the game");
+        assert_eq!(go(&live, "Gear down", &all), Verdict::Game("v_deploy_landing_system".into(), 40, true));
+        assert_eq!(go(&live, "Navigation mode", &all), Verdict::Game("v_master_mode_set_nav".into(), 400, true));
+        // the state unknown: the action that sets it is sure; the switch's key isn't, so it can't stand in
+        live["sections"]["vehicle"]["data"]["state"]["power"] = Value::Null;
+        assert_eq!(go(&live, "Flight ready", &toggles), Verdict::Unsure);
+        assert_eq!(go(&live, "Flight ready", &all), Verdict::Game("v_power_set_on".into(), 40, false));
+        live["sections"]["vehicle"]["stale"] = json!(true);
+        assert_eq!(go(&live, "Ship power off", &all), Verdict::Game("v_power_set_off".into(), 40, false));
+        assert_eq!(go(&live, "Request landing", &toggles), Verdict::Game("v_atc_request".into(), 40, true));
+        for (state, switch, _) in SETS {
+            assert!(STATES.iter().any(|s| s.0 == *state), "{state}");
+            assert!(built_in().iter().any(|c| c.unless == *state && c.action == *switch), "no command for {state} by {switch}");
+        }
     }
 
     #[test]
@@ -1487,6 +1610,32 @@ mod tests {
         assert!(!b.complete("computer request landing"), "\"clearance\" may follow");
         // saved and read back as they were
         assert_eq!(serde_json::from_slice::<Settings>(&serde_json::to_vec(&all).unwrap()).unwrap(), all);
+    }
+
+    /// A list saved before 5.0's game actions gets their commands, and gives up the two phrases
+    /// that name operator modes now; what you changed stays.
+    #[test]
+    fn list_3_brings_the_game_actions() {
+        let mut old = Settings { list: 2, ..Default::default() };
+        old.commands.retain(|c| c.group != "Emotes" && !c.action.starts_with("v_set_") && c.name != "Engage quantum");
+        for c in &mut old.commands {
+            match c.name.as_str() {
+                "Navigation mode" => c.say = vec!["navigation mode".into(), "quantum mode".into()],
+                "Combat mode" => c.say = vec!["combat mode".into(), "flight mode".into(), "dogfight".into()],
+                _ => {}
+            }
+        }
+        old.renew();
+        let find = |n: &str| old.commands.iter().find(|c| c.name == n).cloned();
+        assert_eq!(old.list, LIST);
+        assert!(find("Engage quantum").is_some_and(|c| c.confirm));
+        assert_eq!(find("Quantum mode").unwrap().action, "v_set_quantum_mode");
+        assert!(find("Wave").is_some());
+        assert_eq!(find("Navigation mode").unwrap().say, ["navigation mode"]);
+        assert_eq!(find("Combat mode").unwrap().say, ["combat mode", "dogfight"], "yours stay");
+        let names: std::collections::HashSet<&str> = old.commands.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names.len(), old.commands.len(), "a name twice");
+        assert_eq!(old.problems(|_| true), []);
     }
 
     #[test]

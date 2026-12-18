@@ -58,7 +58,8 @@ LINES = {
     "radiation_detected": "Radiation detected.",
     # navigation
     "quantum_ready": "Quantum drive ready.",
-    "quantum_engaged": "Quantum travel.",
+    "quantum_aligning": "Aligning for quantum.",
+    "quantum_engaged": "Quantum drive engaged.",
     "arriving": "Arriving.",
     "entering_armistice": "Entering armistice zone.",
     "leaving_armistice": "Leaving armistice zone.",

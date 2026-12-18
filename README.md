@@ -7,8 +7,9 @@ ship's control panel.
 ![The Star-Panel window in a MISC Prospector](docs/images/window-ship.png)
 
 Star-Panel reads the game's own **local telemetry** (on your own PC) and its log files.
-It is **read-only**: it never talks to CIG's servers, never automates anything, and the only
-input it ever sends to the game is the key binding of a deck key **you press yourself**.
+It never talks to CIG's servers and never automates anything: the only thing it ever sends to the
+game is a deck key **you press yourself** or a voice command you give, as that key's binding or, on 5.0
+with your say-so, as the game's own action for it ([Game actions](#game-actions-50)).
 
 ---
 
@@ -305,10 +306,13 @@ last step.
 
 ### Voice control
 
-Say a command and Star-Panel presses your own key for it: "computer, lower landing gear". **Options > Voice
+Say a command and Star-Panel presses your own key for it, or on 5.0 asks the game to do it
+([Game actions](#game-actions-50)): "computer, lower landing gear". **Options > Voice
 control** in the window has everything:
 
-- **133 commands** in ten groups (power, flight, targets, weapons, mining, on foot…). Change what you
+- **168 commands** in eleven groups (power, flight, targets, weapons, mining, on foot, emotes…). About
+  thirty, such as *engage quantum*, *refuel mode*, the turrets and the emotes, have no key by default and
+  need [game actions](#game-actions-50). Change what you
   say, add your own, or switch off what you don't want.
 - **Two ways to talk:** a wake word ("computer", or one you pick), or hold a Talk key: in the window, or
   the **Voice control** key on your deck. The microphone is open only while it listens or you hold Talk.
@@ -391,8 +395,23 @@ start and shows a banner (with Undo):
 
 Then fully close the RSI Launcher (including its tray icon) and the game, and start them again.
 
-Star-Panel only reads; it doesn't need **Game Telemetry Actions**, and **Local Services Access** can
-stay on **Local Only**.
+Star-Panel needs **Game Telemetry Actions** only for [game actions](#game-actions-50), and **Local
+Services Access** can stay on **Local Only**.
+
+<a id="game-actions-50"></a>**Game actions (5.0).** The game can do many of its actions itself when a tool asks
+(CIG's `TriggerGameAction`): power, gear, VTOL, lights, doors, flight assists, weapons and more, about 190
+on the 5.0 PTU. Tick **Use the game's own actions for deck keys and voice** in the **Telemetry check**, and
+turn on **Game Telemetry Actions** in the game (Options > FOIP, at the bottom). Then a deck key or voice
+command whose action the game offers asks the game instead of pressing a key:
+
+- it works with no key bound, without the game window in front, and from another PC;
+- voice commands like "gear up" or "flight ready" use the game's own *set* actions (retract the gear,
+  power on), so they work even when the game doesn't say how things are now;
+- a held deck key holds the action as long (where the game lets it be held, up to 10 seconds).
+
+Everything the game doesn't offer (on-foot keys, turrets, targeting, views, dials) is still a key
+press, and so is an action the game doesn't take. Nothing is ever done by itself: only what you press or
+say. The **Telemetry check** shows how many actions the game offers.
 
 **Star-Panel on another PC** (a laptop or a second screen beside the game PC): set **Local Services
 Access** to **External** on the game PC, then type the game PC's network address (such as
@@ -459,7 +478,8 @@ How it behaves:
 
 ## Notes
 
-- Key presses go to the focused window, like a real keyboard: keep the game focused.
+- Key presses go to the focused window, like a real keyboard: keep the game focused (game actions
+  don't need it: [Game actions](#game-actions-50)).
 - Your rebinds are read from the game's `actionmaps.xml` automatically. Defaults are built in.
 - After a game patch the window says so, and names can be rebuilt with **Rebuild names**.
 - **Updates:** the version button in the window's top bar lights up when something newer is out. To

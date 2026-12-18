@@ -10,8 +10,8 @@ from google.protobuf import descriptor_pb2 as d
 
 GAME = os.path.expanduser("~/Games/star-citizen/drive_c/Program Files/Roberts Space Industries/StarCitizen")
 PROTO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "proto", "telemetry.proto")
-# Left out of our proto on purpose: sc-netmon only reads.
-OMITTED = re.compile(r"ListTriggerableActions|TriggerGameAction|TriggerableAction")
+# Nothing is left out any more: the action calls are in too (game actions, 1.2).
+OMITTED = re.compile(r"(?!)")
 T = {1:'double',2:'float',3:'int64',4:'uint64',5:'int32',6:'fixed64',7:'fixed32',8:'bool',
      9:'string',12:'bytes',13:'uint32',15:'sfixed32',16:'sfixed64',17:'sint32',18:'sint64'}
 
@@ -86,7 +86,7 @@ def main():
     gone = sorted(ours - exe_set)
     print(f"{exe}\n  {', '.join(f.name for f in fds)}; {len(exe_set)} entries in game, {len(ours)} in ours")
     if not added and not gone:
-        print("  MATCH: telemetry unchanged (action RPCs left out on purpose)"); return 0
+        print("  MATCH: telemetry unchanged, the action calls included"); return 0
     if added: print("  In the game, not in ours:"); [print("   +", x) for x in added]
     if gone: print("  In ours, not in the game (renumbered or retired):"); [print("   -", x) for x in gone]
     return 1

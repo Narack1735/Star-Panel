@@ -265,8 +265,45 @@ pub(crate) fn debug_screenshot(ctx: &egui::Context) {
 struct Was {
     radiation: bool,
     quantum: bool,
+    /// the quantum drive's state as the game last said it (5.0: 3 aligning, 4 travelling)
+    qt_state: Option<i64>,
     qt_ready: bool,
     connected: bool,
+}
+
+/// The quantum callouts as the drive's state changes: "Aligning for quantum" as it starts to align,
+/// "Quantum drive engaged" as it jumps. A game that doesn't say the state (LIVE 4.10): "engaged"
+/// when the speed says it's quantum travel.
+fn quantum_lines(before: Option<i64>, now: Option<i64>, was_quantum: bool, quantum: bool) -> Vec<&'static str> {
+    match now {
+        Some(3) if before != Some(3) => vec!["quantum_aligning"],
+        Some(4) if before != Some(4) => vec!["quantum_engaged"],
+        Some(_) => vec![],
+        None if quantum && !was_quantum => vec!["quantum_engaged"],
+        None => vec![],
+    }
+}
+
+#[cfg(test)]
+mod quantum_line_tests {
+    use super::quantum_lines;
+
+    #[test]
+    fn aligning_then_engaged_once_each() {
+        let mut was = (None, false);
+        let mut heard = Vec::new();
+        // idle, aligning (a few frames), travelling (a few frames), cooldown, idle
+        for (state, quantum) in [(2, false), (3, true), (3, true), (4, true), (4, true), (5, false), (2, false)] {
+            heard.extend(quantum_lines(was.0, Some(state), was.1, quantum));
+            was = (Some(state), quantum);
+        }
+        assert_eq!(heard, ["quantum_aligning", "quantum_engaged"]);
+        // straight to travel (no aligning frame seen)
+        assert_eq!(quantum_lines(Some(2), Some(4), false, true), ["quantum_engaged"]);
+        // LIVE 4.10: no state, the speed says it
+        assert_eq!(quantum_lines(None, None, false, true), ["quantum_engaged"]);
+        assert!(quantum_lines(None, None, true, true).is_empty());
+    }
 }
 
 /// How long a warning light must stay on before it makes a sound.
@@ -1178,6 +1215,22 @@ struct Check {
     help: String,
 }
 
+/// The game's own actions (5.0): whether deck keys and voice commands use them now.
+fn actions_check() -> Check {
+    let k = crate::actions::shared().known();
+    if !k.wanted {
+        return Check { ok: None, what: "Deck keys and voice press keys".into(), help: "To have the game do the actions it offers itself, tick \"Use the game's own actions\" below.".into() };
+    }
+    if k.switch == Some(false) {
+        return Check { ok: Some(false), what: "Game Telemetry Actions is off in the game".into(), help: "In the game: Options > FOIP, at the bottom: Game Telemetry Actions: Yes. Until then deck keys and voice commands press keys.".into() };
+    }
+    if k.on() {
+        return Check { ok: Some(true), what: format!("The game offers {} actions: deck keys and voice use them", k.names.len()), help: String::new() };
+    }
+    let why = if !k.asked { "Asking the game…".to_string() } else { k.error.unwrap_or_else(|| "The game offers none now.".into()) };
+    Check { ok: None, what: "No game actions yet: deck keys and voice press keys".into(), help: format!("{why} Asked again every 15 seconds.") }
+}
+
 fn pill(ui: &mut Ui, text: &str, fg: Color32, border: Color32) -> egui::Response {
     Frame::new()
         .stroke(Stroke::new(1.0_f32, border))
@@ -1494,6 +1547,9 @@ impl Cockpit {
             if on && crate::smart::sec_present(live, "game") && crate::smart::perf_block(live).is_none() {
                 v.push(Check { ok: None, what: "Performance data is off".into(), help: "Turn on Game Telemetry Debug Info on the game PC (Options > FOIP, at the bottom).".into() });
             }
+            if on {
+                v.push(actions_check());
+            }
             return v;
         }
         let running = has(&self.snap, "/pid") || demo;
@@ -1564,6 +1620,9 @@ impl Cockpit {
                     what: if perf { "Performance data is coming in".into() } else { "Performance data is off".into() },
                     help: if perf { String::new() } else { "For ping, server and frame rates, turn on Game Telemetry Debug Info in the game (Options > FOIP, at the bottom). Everything else works without it.".into() },
                 });
+            }
+            if on && !demo && crate::game_install::current().is_some_and(|c| c.own_switch()) {
+                v.push(actions_check());
             }
         }
         v
@@ -1636,6 +1695,19 @@ impl Cockpit {
                 }
                 ui.label(RichText::new(self.game_pc.1).size(12.0).color(DIM));
             });
+            // the game's own actions for the deck keys and voice commands (5.0)
+            let mut use_actions = crate::actions::wanted();
+            if ui
+                .checkbox(&mut use_actions, RichText::new("Use the game's own actions for deck keys and voice (5.0)").size(12.5))
+                .on_hover_text("Where the game offers an action itself, a deck key or voice command asks the game to do it instead of pressing its key: it works without the game window in front, from another PC too, and with no key bound. Everything the game doesn't offer is still a key press.
+
+Nothing is ever done by itself: only what you press or say. Needs Game Telemetry Actions on in the game (Options > FOIP, at the bottom).")
+                .changed()
+            {
+                crate::actions::set_wanted(use_actions);
+                crate::actions::shared().relist();
+                self.check = None;
+            }
             if telemetry::game_pc().is_some() {
                 ui.add(Label::new(RichText::new("From another PC, the session can't read the game's log: contract pay and blueprints won't show up.").size(11.5).color(FAINT)).wrap());
             }
@@ -2214,9 +2286,9 @@ impl Cockpit {
         if radiation && !w.radiation {
             lines.push("radiation_detected");
         }
-        if ins.quantum && !w.quantum {
-            lines.push("quantum_engaged");
-        }
+        let qt_state = vs.and_then(|v| v.pointer("/quantum_travel/state")).and_then(Value::as_i64);
+        lines.extend(quantum_lines(w.qt_state, qt_state, w.quantum, ins.quantum));
+        w.qt_state = qt_state;
         if ins.arriving {
             lines.push("arriving");
         }

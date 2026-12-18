@@ -183,3 +183,19 @@ f_drop	DROP
 f_grenades	THROWABLES
 f_consumables	CONSUMABLES
 f_rescue	RESCUE
+qdrive	QUANTUM
+quantummode	QT MODE
+flightmode	FLIGHT
+refuelmode	REFUEL
+modenext	MODE +
+modeprev	MODE −
+gsafe	G-SAFE
+scannow	SCAN
+scanfocusup	FOCUS +
+scanfocusdown	FOCUS −
+loadarea	LOAD AREA
+turret1	TURRET 1
+turret2	TURRET 2
+turret3	TURRET 3
+beamaxis	BEAM AXIS
+headrecenter	HEAD CTR

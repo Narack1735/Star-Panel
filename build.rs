@@ -4,7 +4,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=proto/telemetry.proto");
     let fds = protox::compile(["telemetry.proto"], ["proto"])?;
     tonic_build::configure()
-        .build_server(false)
+        .build_server(true) // the game's side too: tests run a stand-in game (src/actions.rs)
         .build_client(true)
         // Serialize frames straight to the dashboard's JSON.
         .type_attribute(".", "#[derive(serde::Serialize)]")

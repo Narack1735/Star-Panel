@@ -35,7 +35,9 @@ LABEL = dict(
     g_horn='HORN', g_brake='BRAKE', g_autobrake='AUTO BRAKE', g_gboost='BOOST', g_lockrot='LOCK P / Y', g_camera='CAMERA', g_freelook='FREELOOK', g_lookbehind='LOOK BEHIND', g_zoomin='ZOOM +', g_zoomout='ZOOM −',
     f_mobiglas='MOBIGLAS', f_inventory='INVENTORY', f_flashlight='FLASHLIGHT', f_helmet='HELMET', f_visorwipe='VISOR WIPE', f_thirdperson='3RD PERSON', f_pit='PIT MENU', f_interact='INTERACT', f_emotes='EMOTES', f_recall='RECALL', f_corpse='CLR MARKER',
     f_crouch='CROUCH', f_prone='PRONE', f_walk='WALK', f_primary='PRIMARY', f_secondary='SECONDARY', f_sidearm='SIDEARM', f_melee='MELEE', f_gadget='GADGET', f_unarmed='UNARMED', f_reload='RELOAD', f_holster='HOLSTER', f_firemode='FIRE MODE', f_lower='LOWER WPN',
-    f_underbarrel='UNDERBARREL', f_customize='CUSTOMIZE', f_zeroup='ZERO +', f_zerodown='ZERO −', f_repool='REPOOL', f_nextweapon='NEXT WPN', f_prevweapon='PREV WPN', f_inspect='INSPECT', f_drop='DROP', f_grenades='THROWABLES', f_consumables='CONSUMABLES', f_rescue='RESCUE')
+    f_underbarrel='UNDERBARREL', f_customize='CUSTOMIZE', f_zeroup='ZERO +', f_zerodown='ZERO −', f_repool='REPOOL', f_nextweapon='NEXT WPN', f_prevweapon='PREV WPN', f_inspect='INSPECT', f_drop='DROP', f_grenades='THROWABLES', f_consumables='CONSUMABLES', f_rescue='RESCUE',
+    qdrive='QUANTUM', quantummode='QT MODE', flightmode='FLIGHT', refuelmode='REFUEL', modenext='MODE +', modeprev='MODE −', gsafe='G-SAFE', scannow='SCAN',
+    scanfocusup='FOCUS +', scanfocusdown='FOCUS −', loadarea='LOAD AREA', turret1='TURRET 1', turret2='TURRET 2', turret3='TURRET 3', beamaxis='BEAM AXIS', headrecenter='HEAD CTR')
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'fonts', 'modern-keys.ttf')   # as src/modern.rs
 
 def vgrad(top, bottom, h=W, w=W):

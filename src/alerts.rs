@@ -282,6 +282,7 @@ const VOICE: &[(&str, &[u8])] = &[
     ("oxygen_critical", include_bytes!("../data/voice/oxygen_critical.wav")),
     ("radiation_detected", include_bytes!("../data/voice/radiation_detected.wav")),
     ("quantum_ready", include_bytes!("../data/voice/quantum_ready.wav")),
+    ("quantum_aligning", include_bytes!("../data/voice/quantum_aligning.wav")),
     ("quantum_engaged", include_bytes!("../data/voice/quantum_engaged.wav")),
     ("arriving", include_bytes!("../data/voice/arriving.wav")),
     ("entering_armistice", include_bytes!("../data/voice/entering_armistice.wav")),
@@ -303,7 +304,7 @@ pub const VOICE_CATEGORIES: [&str; 6] = ["Threat", "Life support", "Navigation",
 fn category(key: &str) -> usize {
     match key {
         "oxygen_low" | "oxygen_critical" | "radiation_detected" | "health_critical" | "taking_damage" => 1,
-        "quantum_ready" | "quantum_engaged" | "arriving" | "job_complete" | "entering_armistice" | "leaving_armistice" | "jurisdiction_change"
+        "quantum_ready" | "quantum_aligning" | "quantum_engaged" | "arriving" | "job_complete" | "entering_armistice" | "leaving_armistice" | "jurisdiction_change"
         | "clearance_requested" | "changing_configuration" => 2,
         "contract_10min" | "contract_2min" | "contract_objective" | "crime_stat_increased" | "crime_stat_cleared" => 3,
         "telemetry_connected" => 4,
@@ -486,7 +487,7 @@ mod tests {
     fn voice_lines_are_wavs() {
         let ask = super::VOICE.iter().find(|(k, _)| *k == "please_confirm").unwrap().1;
         assert!((0.5..2.5).contains(&super::length(ask).as_secs_f64()), "{:?}", super::length(ask));
-        assert_eq!(super::VOICE.len(), 49);
+        assert_eq!(super::VOICE.len(), 50);
         for (k, w) in super::VOICE {
             assert_eq!(&w[0..4], b"RIFF", "{k}");
             assert!(w.len() > 2000, "{k} too short");
