@@ -1,6 +1,6 @@
 [package]
 name = "star-panel"
-version = "1.1.2"
+version = "1.1.3"
 edition = "2021"
 license = "GPL-3.0-only"
 description = "Star-Panel: a read-only Star Citizen cockpit companion (window, OpenDeck plugin, blueprints, refinery, map)"

@@ -367,20 +367,44 @@ To remove it on Windows, delete the unpacked folder, then (if you want nothing l
 **OpenDeck plugin:** start OpenDeck once, then open **Options > Deck** in Star-Panel and click
 **Install plugin**. (On Linux, `./install.sh` does this for you.)
 
-**Turning on the game's telemetry.** On its first start Star-Panel does this for you and shows a
-banner (with Undo):
+**Turning on the game's telemetry.**
 
-- **Windows:** sets the user environment variable `GRPC_CLIENT_SERVER_ENABLED=true`.
-- **Linux:** adds the same setting to the game's Wine prefix (`user.reg`, found from the running
-  game or `~/Games/star-citizen`). It only edits the file while that prefix's Wine is closed, and
-  keeps a backup as `user.reg.star-panel.bak`.
+**Star Citizen 5.0 and later** have their own switches, at the bottom of **Options > Comms, FOIP, VR
+& Head Tracking** (CIG documents the same as `server.game.telemetry.*` lines in `user.cfg`):
+
+- **Game Telemetry**: turn it on.
+- **Game Telemetry Debug Info**: turn it on for the Server and performance panel and the deck's
+  performance keys (ping, server and frame rates). Everything else works without it.
+- **Game Telemetry Passphrase**: nothing to do. The game saves it in your profile, and Star-Panel
+  reads it from there, as CIG's own Stream Deck plugin does. To use another one, paste it into
+  Star-Panel's **Telemetry check** (below); it's kept on your PC and only sent to the game.
+
+With only 5.0 or later installed, Star-Panel changes nothing on your PC.
+
+**Before 5.0 (LIVE 4.10)** the game needs a setting on the PC, which Star-Panel makes on its first
+start and shows a banner (with Undo):
+
+- **Windows:** the user environment variable `GRPC_CLIENT_SERVER_ENABLED=true`.
+- **Linux:** the same setting in the game's Wine prefix (`user.reg`, found from the running game or
+  `~/Games/star-citizen`). It only edits the file while that prefix's Wine is closed, and keeps a
+  backup as `user.reg.star-panel.bak`.
 
 Then fully close the RSI Launcher (including its tray icon) and the game, and start them again.
-That's the only setup step.
 
-**On the 5.0 PTU** the game has its own switch as well: turn on **Options > Game Telemetry**, click **Game
-Telemetry Passphrase** to copy it, and paste it into Star-Panel's **Telemetry check** (below). It's kept on
-your PC and only sent to the game.
+Star-Panel only reads; it doesn't need **Game Telemetry Actions**, and **Local Services Access** can
+stay on **Local Only**.
+
+**Star-Panel on another PC** (a laptop or a second screen beside the game PC): set **Local Services
+Access** to **External** on the game PC, then type the game PC's network address (such as
+`192.168.1.20`) in Star-Panel's **Telemetry check > Game PC**, and paste the game PC's passphrase. If you
+gave the game another port (`grpc.client.server.port`), add it: `192.168.1.20:2950`, or `127.0.0.1:2950`
+for this PC. Only do this
+on a network you trust: with External, any PC on it can read the game and trigger its actions, and
+the passphrase isn't encrypted on the way. From another PC Star-Panel can't read the game's log, so
+contract pay and blueprints won't show up there.
+
+**Main menu and loading:** on 5.0 the top bar says when the game is in its main menu or loading.
+Time there, or with a menu open, isn't counted in the session's aUEC per hour.
 
 **No telemetry?** Click the status in the top bar (**Telemetry off** or **Game not running**) for the
 **Telemetry check**: it shows each step from the setting to the game and what to do about the one that's

@@ -104,6 +104,33 @@ fn eta(secs: f64, amber: f64, red: f64, what: &'static str) -> Eta {
 pub const TEMP_LOW: f64 = 35.0;
 pub const TEMP_HIGH: f64 = 39.0;
 
+/// Where the game is (5.0): main menu, loading, in the verse; None when it doesn't say (4.10).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Where {
+    MainMenu,
+    Loading,
+    InGame,
+}
+
+pub fn game_where(live: &Value) -> Option<Where> {
+    match sec(live, "game")?.get("state")?.as_i64()? {
+        1 => Some(Where::MainMenu),
+        2 => Some(Where::Loading),
+        3 => Some(Where::InGame),
+        _ => None,
+    }
+}
+
+/// A menu is open over the game, or you're not in the verse: time that isn't play.
+pub fn not_playing(live: &Value) -> bool {
+    matches!(game_where(live), Some(Where::MainMenu | Where::Loading)) || sec(live, "game").and_then(|g| g.get("menu_open")).and_then(Value::as_bool).unwrap_or(false)
+}
+
+/// The game is sending this section (5.0 sends "game"; LIVE 4.10 doesn't).
+pub fn sec_present(live: &Value, k: &str) -> bool {
+    sec(live, k).is_some()
+}
+
 fn sec<'a>(live: &'a Value, k: &str) -> Option<&'a Value> {
     let x = live.pointer(&format!("/sections/{k}"))?;
     (!x["stale"].as_bool().unwrap_or(true)).then(|| &x["data"])
@@ -674,6 +701,18 @@ impl Insights {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn performance_needs_debug_info() {
+        // 5.0 with Debug Info on, then off (the game block comes without its debug part)
+        let mut live = crate::telemetry::sample_50(true);
+        assert!(super::sec_present(&live, "game") && super::perf_block(&live).is_some());
+        live["sections"]["game"]["data"]["debug"] = serde_json::Value::Null;
+        assert!(super::sec_present(&live, "game") && super::perf_block(&live).is_none());
+        // LIVE 4.10 sends no game block at all: nothing to say about Debug Info
+        live["sections"].as_object_mut().unwrap().remove("game");
+        assert!(!super::sec_present(&live, "game"));
+    }
+
     use super::*;
     use serde_json::json;
 

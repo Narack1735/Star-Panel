@@ -200,6 +200,8 @@ struct Cockpit {
     check: Option<(std::time::Instant, Vec<Check>)>,
     /// the passphrase being pasted, and what came of it
     phrase: (String, &'static str),
+    /// the game PC's address as typed, and what saving it said
+    game_pc: (String, &'static str),
     deck: DeckBuilder,
     autosize: AutoSize,
     top_height: f32,
@@ -414,6 +416,7 @@ pub fn run(m: Monitor, interval: u64, overlay: bool) -> eframe::Result<()> {
                 check_open: std::env::var_os("SC_NETMON_CHECK").is_some(), // (pictures)
                 check: None,
                 phrase: Default::default(),
+                game_pc: (telemetry::game_pc().unwrap_or_default(), ""),
                 deck: DeckBuilder::default(),
                 autosize: AutoSize::default(),
                 top_height: 60.0,
@@ -484,9 +487,14 @@ impl Cockpit {
         }
         self.voice.tick(ctx, &self.snap);
         // SC_NETMON_DEMO=summary: the session summary window for a made-up two-hour session
-        if std::env::var("SC_NETMON_DEMO").as_deref() == Ok("summary") && !self.demo_summary_shown {
+        // (=summarymenu: with 12 minutes in menus)
+        let demo = std::env::var("SC_NETMON_DEMO").unwrap_or_default();
+        if demo.starts_with("summary") && !self.demo_summary_shown {
             self.demo_summary_shown = true;
             self.session = crate::session::demo_finished();
+            if demo == "summarymenu" {
+                self.session.menu_secs = 720.0;
+            }
         }
         // SC_NETMON_DEMO=1: show the built-in 5.0 sample (seated in a ship) instead of the game,
         // to check layouts without flying
@@ -514,6 +522,17 @@ impl Cockpit {
                 st["flight"]["instruments"]["altitude"] = serde_json::json!(812.0);
             }
             // SC_NETMON_DEMO=refinery: quantum travelling to ARC-L1 (the refinery card)
+            // SC_NETMON_DEMO=mainmenu: connected, in the game's main menu (no character yet)
+            if mode == "mainmenu" {
+                v["sections"]["game"]["data"]["state"] = serde_json::json!(1);
+                v["sections"]["actor"]["stale"] = serde_json::json!(true);
+                v["sections"]["vehicle"]["stale"] = serde_json::json!(true);
+                v["connected"] = serde_json::json!(true);
+            }
+            // SC_NETMON_DEMO=nodebug: Game Telemetry Debug Info off (no performance block)
+            if mode == "nodebug" {
+                v["sections"]["game"]["data"]["debug"] = serde_json::Value::Null;
+            }
             // SC_NETMON_DEMO=foot: on foot (no vehicle), for the on-foot layout
             if mode == "foot" {
                 v["sections"]["vehicle"]["stale"] = serde_json::json!(true);
@@ -1417,13 +1436,22 @@ impl Cockpit {
     fn link_pill(&mut self, ui: &mut Ui, live: &Value) {
         let running = has(&self.snap, "/pid");
         let port = s(&self.snap, "/game_telemetry/state");
+        let remote = live.pointer("/remote").and_then(Value::as_str).filter(|r| !r.is_empty());
         let (text, fg, border, tip) = if b(live, "/connected") {
+            use crate::smart::Where;
+            let at = match crate::smart::game_where(live) {
+                Some(Where::MainMenu) => "Main menu".to_string(),
+                Some(Where::Loading) => "Loading".to_string(),
+                _ => format!("{:.0} fps", f(live, "/rate")),
+            };
             (
-                format!("• Live · {:.0} fps", f(live, "/rate")),
+                format!("• Live · {at}"),
                 OK,
                 OK_LINE,
-                format!("Reading Game Telemetry on 127.0.0.1:2942 since {}.", s(live, "/connected_at")),
+                format!("Reading Game Telemetry on {} since {}.", remote.unwrap_or("127.0.0.1:2942"), s(live, "/connected_at")),
             )
+        } else if let Some(pc) = remote {
+            ("• Game PC…".into(), WARN, WARN_LINE, format!("Looking for the game on {pc}: {}", s(live, "/status")))
         } else if port == "up" {
             ("• Connecting…".into(), WARN, WARN_LINE, s(live, "/status").to_string())
         } else if running {
@@ -1431,7 +1459,7 @@ impl Cockpit {
                 "• Telemetry off".into(),
                 WARN,
                 WARN_LINE,
-                "The game isn't serving Game Telemetry. Needs GRPC_CLIENT_SERVER_ENABLED=true and you in the verse.".into(),
+                if crate::game_install::needs_variable() { "The game isn't serving Game Telemetry. Needs GRPC_CLIENT_SERVER_ENABLED=true and you in the verse.".into() } else { "The game isn't serving Game Telemetry. Turn it on in the game: Options > FOIP, at the bottom.".into() },
             )
         } else if self.snap.is_null() {
             ("• Starting…".into(), DIM, LINE2, String::new())
@@ -1447,14 +1475,57 @@ impl Cockpit {
 
     /// Each step from the setting to the stream, so it's plain which one is missing.
     fn checks(&self, live: &Value) -> Vec<Check> {
-        let running = has(&self.snap, "/pid");
-        let port = s(&self.snap, "/game_telemetry/state");
-        let set = crate::setup::Setup::is_set();
-        let mut v = vec![Check {
-            ok: set,
-            what: format!("{}=true is set", crate::setup::VAR),
-            help: if set == Some(true) { String::new() } else { "Star-Panel sets this when it starts. Close the game and the launcher, then restart Star-Panel.".into() },
-        }];
+        // the demo (pictures) plays a running game serving telemetry
+        let demo = std::env::var_os("SC_NETMON_DEMO").is_some();
+        // the game on another PC: only the connection can be checked from here
+        if let Some(pc) = telemetry::game_pc() {
+            let on = b(live, "/connected");
+            let mut v = vec![Check {
+                ok: Some(on),
+                what: if on { format!("Reading the game on {pc}") } else { format!("Can't reach the game on {pc}") },
+                help: if on {
+                    String::new()
+                } else if s(live, "/status").starts_with(telemetry::LOCKED) {
+                    "The game wants its passphrase: copy it on the game PC (Options > FOIP, at the bottom: Game Telemetry Passphrase) and paste it below.".into()
+                } else {
+                    format!("On the game PC, in Options > FOIP at the bottom: Game Telemetry on, and Local Services Access set to External. Its firewall must let other PCs reach port {}. ({})", pc.rsplit(':').next().unwrap_or("2942"), s(live, "/status"))
+                },
+            }];
+            if on && crate::smart::sec_present(live, "game") && crate::smart::perf_block(live).is_none() {
+                v.push(Check { ok: None, what: "Performance data is off".into(), help: "Turn on Game Telemetry Debug Info on the game PC (Options > FOIP, at the bottom).".into() });
+            }
+            return v;
+        }
+        let running = has(&self.snap, "/pid") || demo;
+        let port = if demo { "up" } else { s(&self.snap, "/game_telemetry/state") };
+        let mut v = Vec::new();
+        if crate::game_install::needs_variable() {
+            // before 5.0: the environment variable turns the game's telemetry on
+            let set = crate::setup::Setup::is_set();
+            v.push(Check {
+                ok: set,
+                what: format!("{}=true is set", crate::setup::VAR),
+                help: if set == Some(true) { String::new() } else { "Star-Panel sets this when it starts. Close the game and the launcher, then restart Star-Panel.".into() },
+            });
+        }
+        // 5.0 and later: the game's own switch, as its profile says
+        if let Some(c) = crate::game_install::current().filter(crate::game_install::Channel::own_switch) {
+            let s = crate::game_install::settings(&c.dir).unwrap_or_default();
+            let on = s.enabled.unwrap_or(false);
+            v.push(Check {
+                ok: Some(on),
+                what: if on { format!("Game Telemetry is on in {}", c.name) } else { format!("Game Telemetry is off in {}", c.name) },
+                help: if on { String::new() } else { format!("In the game ({} {}): Options > FOIP, at the bottom: Game Telemetry: Yes.", c.name, c.version.as_deref().unwrap_or("")) },
+            });
+            if !demo {
+                let pass = telemetry::passphrase().is_some();
+                v.push(Check {
+                    ok: if pass { Some(true) } else { None },
+                    what: if telemetry::typed_passphrase().is_some() { "Passphrase: the one pasted below".into() } else if pass { "Passphrase: read from the game's profile".into() } else { "No passphrase yet".into() },
+                    help: if pass { String::new() } else { "The game makes one when you turn Game Telemetry on. Or copy it in the game (Game Telemetry Passphrase) and paste it below.".into() },
+                });
+            }
+        }
         #[cfg(windows)]
         if !running {
             let open = crate::launcher::running();
@@ -1472,19 +1543,28 @@ impl Cockpit {
                 help: match port {
                     "up" => String::new(),
                     "other" => "The game can't use it while that program has it. Restart the PC if you don't know which one it is.".into(),
-                    _ => "On the 5.0 PTU, first turn on Options, Game Telemetry in the game. It starts as you enter the verse. If you're in already, it was started without the setting: quit the game and the RSI Launcher (its icon next to the clock too), then start the launcher again, best with the button here.".into(),
+                    _ => "On the 5.0 PTU, first turn on Game Telemetry in the game: Options > FOIP, at the bottom. It starts as you enter the verse. If you're in already, it was started without the setting: quit the game and the RSI Launcher (its icon next to the clock too), then start the launcher again, best with the button here.".into(),
                 },
             });
         }
         if port == "up" {
-            let on = b(live, "/connected");
+            let on = b(live, "/connected") || demo;
             v.push(Check { ok: Some(on), what: if on { "Star-Panel is reading it".into() } else { "Star-Panel can't read it".into() }, help: if on {
                 String::new()
             } else if s(live, "/status").starts_with(telemetry::LOCKED) {
-                "The game wants its passphrase. In the game: Options, Game Telemetry Passphrase: click it to copy it, then paste it below.".into()
+                "The game wants its passphrase. In the game: Options > FOIP, at the bottom: Game Telemetry Passphrase. Click it to copy it, then paste it below.".into()
             } else {
                 s(live, "/status").to_string()
             } });
+            // 5.0 sends the game block; its performance part only with Debug Info on
+            if on && crate::smart::sec_present(live, "game") {
+                let perf = crate::smart::perf_block(live).is_some();
+                v.push(Check {
+                    ok: if perf { Some(true) } else { None },
+                    what: if perf { "Performance data is coming in".into() } else { "Performance data is off".into() },
+                    help: if perf { String::new() } else { "For ping, server and frame rates, turn on Game Telemetry Debug Info in the game (Options > FOIP, at the bottom). Everything else works without it.".into() },
+                });
+            }
         }
         v
     }
@@ -1515,9 +1595,10 @@ impl Cockpit {
             }
             ui.separator();
             ui.horizontal(|ui| {
-                ui.label(RichText::new("5.0 passphrase").size(12.5).color(DIM)).on_hover_text("Star Citizen 5.0 (PTU) only. In the game: Options, Game Telemetry Passphrase. LIVE 4.10 has none.");
-                let have = telemetry::passphrase().is_some();
-                let hint = if have { "saved; paste another to replace it" } else { "paste it here" };
+                ui.label(RichText::new("5.0 passphrase").size(12.5).color(DIM)).on_hover_text("Star Citizen 5.0 (PTU) only. In the game: Options > FOIP, at the bottom: Game Telemetry Passphrase. LIVE 4.10 has none.");
+                let have = telemetry::typed_passphrase().is_some();
+                let from_game = !have && telemetry::passphrase().is_some();
+                let hint = if have { "saved; paste another to replace it" } else if from_game { "read from the game: nothing to paste" } else { "paste it here" };
                 let edit = ui.add(egui::TextEdit::singleline(&mut self.phrase.0).password(true).hint_text(hint).desired_width(220.0));
                 if edit.changed() {
                     self.phrase.1 = "";
@@ -1537,6 +1618,27 @@ impl Cockpit {
                 }
                 ui.label(RichText::new(self.phrase.1).size(12.0).color(DIM));
             });
+            // the game on another PC of the network
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Game PC").size(12.5).color(DIM)).on_hover_text("To run Star-Panel on another PC than the game (a laptop, a second screen): the game PC's network address, such as 192.168.1.20. Leave it empty when the game runs on this PC.\n\nIf you gave the game another port (grpc.client.server.port in user.cfg), add it: 192.168.1.20:2950, or 127.0.0.1:2950 for this PC.\n\nOn the game PC: Options > FOIP, at the bottom: Local Services Access: External. That lets any PC on your network read the game and trigger its actions, and the passphrase crosses the network unencrypted: only on a network you trust.");
+                let edit = ui.add(egui::TextEdit::singleline(&mut self.game_pc.0).hint_text("this PC").desired_width(220.0));
+                if edit.changed() {
+                    self.game_pc.1 = "";
+                }
+                let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if ui.button("Save").clicked() || enter {
+                    self.game_pc.1 = if telemetry::set_game_pc(&self.game_pc.0) {
+                        self.game_pc.0 = telemetry::game_pc().unwrap_or_default();
+                        if self.game_pc.0.is_empty() { "This PC" } else { "Saved" }
+                    } else {
+                        "Not an address"
+                    };
+                }
+                ui.label(RichText::new(self.game_pc.1).size(12.0).color(DIM));
+            });
+            if telemetry::game_pc().is_some() {
+                ui.add(Label::new(RichText::new("From another PC, the session can't read the game's log: contract pay and blueprints won't show up.").size(11.5).color(FAINT)).wrap());
+            }
             ui.separator();
             ui.horizontal_wrapped(|ui| {
                 #[cfg(windows)]
@@ -1571,16 +1673,32 @@ impl Cockpit {
         ui.add_space(ui.available_height() * 0.3);
         ui.vertical_centered(|ui| {
             let connected = b(live, "/connected");
-            ui.label(big(if connected { "Waiting for the game" } else { "No telemetry yet" }, 22.0, TEXT));
+            let remote = live.pointer("/remote").and_then(Value::as_str).filter(|r| !r.is_empty());
+            use crate::smart::Where;
+            let at = crate::smart::game_where(live);
+            let title = match (connected, at) {
+                (true, Some(Where::MainMenu)) => "Main menu",
+                (true, Some(Where::Loading)) => "Loading",
+                (true, _) => "Waiting for the game",
+                (false, _) if remote.is_some() => "Looking for the game PC",
+                _ => "No telemetry yet",
+            };
+            ui.label(big(title, 22.0, TEXT));
             ui.add_space(4.0);
             let msg = if connected {
-                "Connected. Spawn your character and the cockpit fills in.".to_string()
+                match at {
+                    Some(Where::MainMenu) => "Connected. Choose a game mode and enter the verse; the cockpit fills in when you're in.".to_string(),
+                    Some(Where::Loading) => "Connected. The cockpit fills in once the game has loaded.".to_string(),
+                    _ => "Connected. Spawn your character and the cockpit fills in.".to_string(),
+                }
+            } else if let Some(pc) = remote {
+                format!("Reading the game on {pc}: {}", s(live, "/status"))
             } else if self.snap.is_null() {
                 "Starting…".to_string()
             } else if !has(&self.snap, "/pid") {
                 "Star Citizen isn't running.".to_string()
             } else if s(&self.snap, "/game_telemetry/state") != "up" {
-                "The game isn't serving Game Telemetry on 127.0.0.1:2942. Turn it on (GRPC_CLIENT_SERVER_ENABLED=true) and enter the verse.".to_string()
+                if crate::game_install::needs_variable() { "The game isn't serving Game Telemetry on 127.0.0.1:2942. Turn it on (GRPC_CLIENT_SERVER_ENABLED=true) and enter the verse.".to_string() } else { "The game isn't serving Game Telemetry. Turn it on in the game: Options > FOIP, at the bottom.".to_string() }
             } else {
                 format!("Connecting: {}", s(live, "/status"))
             };
@@ -3635,6 +3753,17 @@ fn session_graphs(ui: &mut Ui, s: &crate::session::Session) {
             let e = s.activity_earned[k];
             let per_h = if s.activity_secs[k] >= 300.0 && e > 0 { format!("  ·  {} aUEC/h", thousands((e as f64 / s.activity_secs[k] * 3600.0) as i64)) } else { String::new() };
             ui.label(RichText::new(if e != 0 { format!("{}{} aUEC{per_h}", if e > 0 { "+" } else { "" }, thousands(e)) } else { String::new() }).size(12.5).color(if e >= 0 { OK } else { BAD }));
+            ui.end_row();
+        }
+        // 5.0: main menu, loading and open menus, kept apart from the play
+        if s.menu_secs >= 30.0 {
+            ui.horizontal(|ui| {
+                ui.add_space(14.0);
+                ui.label(RichText::new("In menus").size(12.5).color(DIM));
+            });
+            ui.label(RichText::new(dur(s.menu_secs)).size(12.5).color(DIM));
+            ui.label("");
+            ui.label(RichText::new("not counted per hour").size(12.0).color(FAINT));
             ui.end_row();
         }
     });

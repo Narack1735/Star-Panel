@@ -33,6 +33,7 @@ mod steel;
 mod storage;
 mod map_view;
 mod crash;
+mod game_install;
 mod wikelo;
 mod strip;
 mod session;
@@ -218,6 +219,11 @@ fn default_log(game: Option<&Game>) -> PathBuf {
             "Games/star-citizen/drive_c/Program Files/Roberts Space Industries/StarCitizen/LIVE/Game.log",
         )
     }
+}
+
+/// The running game's StarCitizen.exe, if it says where it is.
+pub fn find_game_exe() -> Option<PathBuf> {
+    find_game().and_then(|g| g.exe)
 }
 
 /// The LIVE channel folder (blueprints count from LIVE only): beside the running game's channel
@@ -868,7 +874,7 @@ impl Monitor {
         o += &match self.game_telemetry {
             Some((ip, true)) => format!("game telemetry (local): UP  {ip}:{GAME_TELEMETRY_PORT}  (GameTelemetryService, read by e.g. SCForge Bridge)\n"),
             Some((ip, false)) => format!("game telemetry (local): port {GAME_TELEMETRY_PORT} on {ip} is held by another process, not StarCitizen.exe\n"),
-            None => format!("game telemetry (local): not listening on :{GAME_TELEMETRY_PORT}  (Options > Game Telemetry off, not in the verse, or disabled by CIG)\n"),
+            None => format!("game telemetry (local): not listening on :{GAME_TELEMETRY_PORT}  (5.0: Options > FOIP > Game Telemetry off, not in the verse, or disabled by CIG)\n"),
         };
         o += &format!("\ngRPC services ({}):\n", self.log.services.len());
         for (name, s) in &self.log.services {

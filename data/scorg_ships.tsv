@@ -180,10 +180,10 @@ anvl_arrow_unmanned_salvage	173	Anvil Arrow
 anvl_asgard	299	Anvil Asgard
 anvl_asgard_pu_ai_civ	299	Anvil Asgard
 anvl_asgard_pu_ai_crim	299	Anvil Asgard
-anvl_ballista	183	Anvil Ballista
-anvl_ballista_ea_outlaw	183	Anvil Ballista
-anvl_ballista_ea_uee	183	Anvil Ballista
-anvl_ballista_pu_ai_nt	183	Anvil Ballista
+anvl_ballista	183	Anvil HM6 Ballista
+anvl_ballista_ea_outlaw	183	Anvil HM6 Ballista
+anvl_ballista_ea_uee	183	Anvil HM6 Ballista
+anvl_ballista_pu_ai_nt	183	Anvil HM6 Ballista
 anvl_c8_pisces	191	Anvil C8 Pisces
 anvl_c8_pisces_pu_ai_civ	191	Anvil C8 Pisces
 anvl_c8_pisces_pu_ai_crim	191	Anvil C8 Pisces
@@ -202,8 +202,8 @@ anvl_carrack_pu_ai_civ	62	Anvil Carrack
 anvl_carrack_pu_ai_civ_def	62	Anvil Carrack
 anvl_carrack_pu_ai_crim	62	Anvil Carrack
 anvl_carrack_unmanned_salvage	62	Anvil Carrack
-anvl_centurion	233	Anvil Centurion
-anvl_centurion_ai_ninetails	233	Anvil Centurion
+anvl_centurion	233	Anvil HM6 Centurion
+anvl_centurion_ai_ninetails	233	Anvil HM6 Centurion
 anvl_gladiator	64	Anvil Gladiator
 anvl_gladiator_bmbrck_s03_test	64	Anvil Gladiator
 anvl_gladiator_bmbrck_s05_test	64	Anvil Gladiator
@@ -279,7 +279,7 @@ anvl_paladin	282	Anvil Paladin
 anvl_paladin_ai_super_civ	282	Anvil Paladin
 anvl_paladin_ai_super_crim	282	Anvil Paladin
 anvl_paladin_pu_ai_crim	282	Anvil Paladin
-anvl_spartan	225	Anvil Spartan
+anvl_spartan	225	Anvil HM6 Spartan
 anvl_terrapin	115	Anvil Terrapin
 anvl_terrapin_medic	283	Anvil Terrapin Medic
 anvl_terrapin_medic_ai_template	283	Anvil Terrapin Medic
@@ -321,6 +321,7 @@ argo_moth	311	ARGO MOTH
 argo_moth_pu_ai_civ	311	ARGO MOTH
 argo_moth_pu_ai_crim	311	ARGO MOTH
 argo_mpuv	114	ARGO MPUV Cargo
+argo_mpuv_1t	268	ARGO MPUV
 argo_mpuv_pu_ai_civ_lorville	114	ARGO MPUV Cargo
 argo_mpuv_transport	113	ARGO MPUV Personnel
 argo_raft	226	ARGO RAFT
@@ -664,6 +665,7 @@ misc_prospector_pu_ai_nt	109	MISC Prospector
 misc_prospector_pu_ai_nt_nonlethal	109	MISC Prospector
 misc_prospector_unmanned_ninetails	109	MISC Prospector
 misc_prospector_unmanned_salvage	109	MISC Prospector
+misc_raptor	332	MISC RAPTOR
 misc_razor	126	MIRAI Razor
 misc_razor_ex	157	MIRAI Razor EX
 misc_razor_ex_pu_ai_civ	157	MIRAI Razor EX

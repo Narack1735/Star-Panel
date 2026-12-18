@@ -121,6 +121,8 @@ pub struct Session {
     pub samples: Vec<Sample>,
     /// Seconds and aUEC earned per activity (ACTIVITIES order).
     pub activity_secs: [f64; 7],
+    /// in the main menu, loading, or with a menu open (5.0): not play, so not in aUEC per hour
+    pub menu_secs: f64,
     pub activity_earned: [i64; 7],
     activity: usize,
     telemetry_lost: Option<Instant>,
@@ -434,9 +436,9 @@ impl Session {
         }
     }
 
-    /// aUEC per hour, once there's at least 3 minutes of session.
+    /// aUEC per hour of play (time in menus left out), once there's at least 3 minutes of it.
     pub fn per_hour(&self) -> Option<f64> {
-        let h = self.elapsed() / 3600.0;
+        let h = (self.elapsed() - self.menu_secs).max(0.0) / 3600.0;
         self.earnings().filter(|_| h >= 0.05).map(|e| e as f64 / h)
     }
 
@@ -449,6 +451,10 @@ impl Session {
         let vs = sec(live, "vehicle").map(|v| &v["state"]);
         let dt = self.last_tick.map(|t| now.duration_since(t).as_secs_f64().min(1.0)).unwrap_or(0.0);
         self.last_tick = Some(now);
+        let menu = crate::smart::not_playing(live);
+        if self.active && menu {
+            self.menu_secs += dt;
+        }
 
         // the telemetry stream, connected before, went away. Its port closed too: the game closed,
         // so end the session after TELEMETRY_GONE. Port still open: the stream only dropped, and
@@ -491,8 +497,10 @@ impl Session {
 
         // ---- what you're doing: time per activity, and a graph sample every SAMPLE_EVERY s
         self.activity = activity(live, ins);
-        self.activity_secs[self.activity] += dt;
-        if WORK.contains(&self.activity) {
+        if !menu {
+            self.activity_secs[self.activity] += dt;
+        }
+        if !menu && WORK.contains(&self.activity) {
             self.work_since[self.activity] += dt;
         }
         let fighting = self.activity == 3;
@@ -770,6 +778,10 @@ impl Session {
                 format!("{} {}{}", ACTIVITIES[k], dur(self.activity_secs[k]), if e != 0 { format!(" ({}{} aUEC)", if e > 0 { "+" } else { "" }, thousands(e)) } else { String::new() })
             })
             .collect();
+        let mut acts = acts;
+        if self.menu_secs >= 30.0 {
+            acts.push(format!("In menus {} (not counted per hour)", dur(self.menu_secs)));
+        }
         if !acts.is_empty() {
             r.push_str(&format!("Time: {}\n", acts.join(", ")));
         }
@@ -794,6 +806,7 @@ impl Session {
             "started": self.started_unix,
             "ended": self.ended_unix.unwrap_or_else(crate::now_secs),
             "seconds": self.elapsed(),
+            "menu_seconds": self.menu_secs,
             "wallet_start": self.wallet_start, "wallet_end": self.wallet, "earned": self.earnings(), "payments_only": self.payments_only(), "per_hour": self.per_hour(),
             "distance_m": self.distance_m, "hits": self.hits, "downed": self.downed, "deaths": self.deaths,
             "flights": self.flights.iter().map(|f| json!({ "seconds": f.secs, "h2_used": f.h2_used, "distance_m": f.distance_m, "from": f.from, "to": f.to })).collect::<Vec<_>>(),
@@ -886,6 +899,44 @@ pub fn sessions_dir() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Time in the main menu, on loading screens or with a menu open isn't play: it's kept apart
+    /// and left out of aUEC per hour.
+    #[test]
+    fn menu_time_is_not_play() {
+        let ins = Insights::default();
+        let t0 = Instant::now();
+        let mut s = Session::new(false);
+        let live = |bal: i64, game: Option<Value>| {
+            let mut f = frame(json!({ "state": { "uec_balance": bal, "locomotion": 1 } }), None, &[], 0);
+            if let Some(g) = game {
+                f["sections"]["game"] = json!({ "stale": false, "data": g });
+            }
+            f
+        };
+        let playing = json!({ "state": 3, "menu_open": false });
+        let menu = json!({ "state": 3, "menu_open": true });
+        // 10 minutes of play, then 10 with the menu open, earning 100,000 in the play
+        for k in 0..=600 {
+            s.update_at(&live(if k < 600 { 50_000 } else { 150_000 }, Some(playing.clone())), &ins, t0 + Duration::from_secs(k));
+        }
+        for k in 601..=1200 {
+            s.update_at(&live(150_000, Some(menu.clone())), &ins, t0 + Duration::from_secs(k));
+        }
+        s.finish();
+        assert!((s.menu_secs - 600.0).abs() < 2.0, "{}", s.menu_secs);
+        assert!(s.activity_secs.iter().sum::<f64>() < 602.0);
+        // 100,000 in 10 minutes of play is 600,000 an hour, not 300,000 over the 20 minutes
+        let h = s.per_hour().unwrap();
+        assert!((h - 600_000.0).abs() < 5_000.0, "{h}");
+        assert!(s.report().contains("In menus 10m"), "{}", s.report());
+        // 4.10 sends no game block: everything counts, as before
+        let mut s = Session::new(false);
+        for k in 0..=600 {
+            s.update_at(&live(50_000, None), &ins, t0 + Duration::from_secs(k));
+        }
+        assert_eq!(s.menu_secs, 0.0);
+    }
 
     fn frame(actor: Value, vehicle: Option<Value>, events: &[&str], total: u64) -> Value {
         let mut s = json!({ "actor": { "stale": false, "data": actor } });
