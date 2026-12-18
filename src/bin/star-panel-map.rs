@@ -1,3 +1,4 @@
+#![cfg_attr(windows, windows_subsystem = "windows")] // no console window popping up beside the map
 //! star-panel-map: the harvestable map in its own window (a built-in web view), so the map
 //! opens inside Star-Panel instead of an external browser.
 //!
@@ -8,6 +9,20 @@
 //! refinery popup, built from data/sc-refinery-data.json, so the map file itself isn't patched).
 
 use std::path::PathBuf;
+
+/// What went wrong, in <data folder>/logs/map.log: Star-Panel starts this without a console, so
+/// nobody would see it printed. The data folder is the main program's (src/dirs.rs).
+fn note(what: &str) {
+    eprintln!("star-panel-map: {what}");
+    let dir = if cfg!(windows) { std::env::var_os("LOCALAPPDATA").map(PathBuf::from) } else { std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share"))) };
+    let Some(dir) = dir.map(|d| d.join("star-panel").join("logs")) else { return };
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("map.log")) {
+        use std::io::Write;
+        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let _ = writeln!(f, "{secs} star-panel-map: {}", what.replace('\n', " / "));
+    }
+}
 
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoop};
@@ -42,6 +57,7 @@ fn file_url(p: &std::path::Path) -> String {
 }
 
 fn main() -> wry::Result<()> {
+    std::panic::set_hook(Box::new(|info| note(&format!("crashed: {info}"))));
     let mut args = std::env::args().skip(1);
     let Some(map) = args.next().map(PathBuf::from).filter(|p| p.exists()) else {
         eprintln!("usage: star-panel-map <harvestable_map.html> [place id] [script.js]");
@@ -75,7 +91,7 @@ fn main() -> wry::Result<()> {
         Ok(w) => w,
         Err(e) => {
             // no WebView2 on this PC (Windows 10 without Edge's runtime): the browser can show it too
-            eprintln!("star-panel-map: {e}");
+            note(&format!("no web view ({e}); the map opens in the browser"));
             let opened = std::process::Command::new("cmd").args(["/C", "start", "", &url]).spawn();
             return opened.map(|_| ()).map_err(|_| e);
         }

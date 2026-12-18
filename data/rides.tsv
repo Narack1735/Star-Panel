@@ -21,8 +21,8 @@ grin_greycat_scitem_seat_passenger	grin_ptv	Greycat PTV
 grin_greycat_scitem_seataccess	grin_ptv	Greycat PTV
 grin_mdc_scitem_seatdashboard_pilot	grin_mdc	Greycat MDC
 grin_mtc_scitem_seatdashboard_support	grin_mtc	Greycat MTC
-grin_mxc_scitem_seatdashboard_pilot	grin_mtc	Greycat MTC
-grin_mxc_seataccess	grin_mdc	Greycat MDC / Greycat MTC
+grin_mxc_scitem_seatdashboard_pilot	grin_mfc	Greycat MFC / Greycat MTC
+grin_mxc_seataccess	grin_mdc	Greycat MDC / Greycat MFC / Greycat MTC
 grin_mxc_seataccess_support	grin_mtc	Greycat MTC
 grin_ptv_scitem_seatdashboard_pilot	grin_ptv	Greycat PTV
 grin_roc_cargo_scitem_seataccess	grin_roc	Greycat ROC
@@ -39,8 +39,8 @@ grin_utv_driver_seataccess	grin_utv	Greycat UTV
 grin_utv_passenger_seataccess	grin_utv	Greycat UTV
 grin_utv_seat_driver	grin_utv	Greycat UTV
 grin_utv_seat_passenger	grin_utv	Greycat UTV
-misc_raptor_driver_seataccess	misc_raptor	MISC Raptor
-misc_raptor_seat_driver	misc_raptor	MISC Raptor
+misc_raptor_driver_seataccess	misc_raptor	MISC RAPTOR
+misc_raptor_seat_driver	misc_raptor	MISC RAPTOR
 rsi_lynx_copilot_seataccess	rsi_lynx	RSI Lynx
 rsi_lynx_scitem_seatdashboard_gunner	rsi_lynx	RSI Lynx
 rsi_lynx_scitem_seatdashboard_pilot	rsi_lynx	RSI Lynx

@@ -32,6 +32,7 @@ mod smart;
 mod steel;
 mod storage;
 mod map_view;
+mod crash;
 mod wikelo;
 mod strip;
 mod session;
@@ -1013,7 +1014,11 @@ fn main() {
     #[cfg(windows)]
     win::attach_console();
     // OpenDeck starts plugins with its own arguments (-port, -pluginUUID, -registerEvent, -info)
-    if opendeck::launched_by_opendeck() {
+    let from_opendeck = opendeck::launched_by_opendeck();
+    // a crash leaves a line in logs/crash.log; the window also says so (the plugin only logs: a box
+    // popping up from OpenDeck would be a puzzle)
+    crash::install(!from_opendeck);
+    if from_opendeck {
         let m = Monitor {
             log: LogState::new(default_log(find_game().as_ref())),
             log_overridden: false,
@@ -1137,7 +1142,11 @@ fn main() {
 
     if args.app {
         if let Err(e) = app::run(m, args.interval, args.overlay) {
-            eprintln!("could not open the window: {e}");
+            crash::log(&format!("the window couldn't open: {e}"));
+            crash::tell(&format!(
+                "Star-Panel's window couldn't open:\n\n{e}\n\nIt needs graphics that support OpenGL 2 or newer. Updating your graphics driver usually fixes this. The details are in {}.",
+                crate::dirs::data().join("logs").join("crash.log").display()
+            ));
             std::process::exit(1);
         }
         return;

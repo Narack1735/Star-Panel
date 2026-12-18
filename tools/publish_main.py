@@ -5,7 +5,8 @@
 
 `main` holds the source (from `private`, as below), the website (docs/), latest.json and the data
 packs (star-panel-data*.bin). Installed copies read latest.json and fetch data from there, and GitHub
-Pages serves docs/, so those stay as main has them: edit them in a worktree of main
+Pages serves docs/, so those stay as main has them. latest.json announces a version to every running
+copy, so it's copied over only once that version's GitHub release exists: edit them in a worktree of main
 (git worktree add target/site main) and commit there with the no-reply address.
 
 From `private`: everything but preview pictures, voice samples and plans (OUT), and not its history.
@@ -17,7 +18,7 @@ import json, os, re, subprocess, sys, tempfile
 NAME, EMAIL = 'Narack1735', '186209201+Narack1735@users.noreply.github.com'
 OUT = re.compile(r'[^/]+\.png$|voice-samples/|docs/(?!images/)|.*__pycache__/')
 # what main keeps of its own (the website and what installed copies fetch)
-KEEP = re.compile(r'docs/|star-panel-data[^/]*\.bin$')
+KEEP = re.compile(r'docs/|star-panel-data[^/]*\.bin$|latest\.json$')
 here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 
 index = os.path.join(tempfile.mkdtemp(), 'index')
@@ -36,6 +37,13 @@ def files(ref):
             out[path] = meta.split()
     return out
 
+# changes made on GitHub itself (its editor, a pull request) must be in `private` first, or this
+# commit would quietly take them back out
+subprocess.run(['git', '-C', here, 'fetch', '-q', 'origin', 'main'], env=env)
+ahead = git('rev-list', 'refs/heads/main..refs/remotes/origin/main').split()
+if ahead:
+    sys.exit(f'GitHub has {len(ahead)} commit(s) on main that this PC hasn\'t: cherry-pick them into private, '
+             'then git branch -f main origin/main, and run this again')
 src = {p: m for p, m in files('refs/heads/private').items() if not OUT.match(p)}
 ours = {p: m for p, m in files('refs/heads/main').items() if KEEP.match(p)}
 tree = {**src, **ours}

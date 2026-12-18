@@ -1948,15 +1948,11 @@
    "route": false,
    "pools": [
     {
-     "pool": "blueprintmissionpools/nyx_missionboard/bp_missionreward_nyx_missionboard_30",
-     "chance": 1.0
-    },
-    {
      "pool": "blueprintmissionpools/nyx_missionboard/bp_missionreward_nyx_missionboard_31",
      "chance": 1.0
     }
    ],
-   "variants": 2,
+   "variants": 1,
    "buyin": 0,
    "enemies": [
     {
@@ -2021,6 +2017,99 @@
    "reward_min": 50500,
    "reward_max": 50500,
    "minutes": 9.0
+  },
+  {
+   "id": "mercenary_guild/bountyhunterguild/bountyhuntersguild_killship#Verified Bounty: [TARGET NAME] | [DANGER]#Probationary Guild Member+Head Contractor (Mercenary Guild)",
+   "title": "Verified Bounty: [TARGET NAME] | [DANGER]",
+   "contractor": "Bounty Hunters Guild",
+   "kind": "Bounty hunting",
+   "illegal": false,
+   "briefs": [
+    "--------------------------------------------------------\n----------------- BOUNTY CONTRACT -----------------\n--------------------------------------------------------\n\nBOUNTY HUNTERS GUILD\nPROCESSING & DISTRIBUTION\n\nThe Bounty Hunters Guild has authorized an official bounty.\n\nNAME: [TARGET NAME]\nSYSTEM: [SYSTEM]\nRISK ASSESSMENT: [DANGER]\nLAST KNOWN LOCATION: [LOCATION]\nKNOWN AFFILIATIONS:\nNOTES: They have several known associates with criminal records so they may not be alone so arm up and exercise caution when engaging.\n\nBOUNTY HUNTERS GUILD\nIn Pursuit of Justice\n\nThe Bounty Hunters Guild is a security service sanctioned by the Mercenary Guild and authorized to operate in both the UEE and beyond in accordance with Xenotrade Authority Acts."
+   ],
+   "systems": [
+    "Nyx"
+   ],
+   "where": [
+    "Nyx"
+   ],
+   "chain": "chain",
+   "ranks": [
+    "Probationary Guild Member",
+    "Head Contractor (Mercenary Guild)"
+   ],
+   "route": false,
+   "pools": [
+    {
+     "pool": "blueprintmissionpools/nyx_missionboard/bp_missionreward_nyx_missionboard_30",
+     "chance": 1.0
+    }
+   ],
+   "variants": 1,
+   "buyin": 0,
+   "enemies": [
+    {
+     "name": "Target and Defenders",
+     "side": "protect",
+     "options": [
+      {
+       "min": 1,
+       "max": 1,
+       "what": "Criminal ships"
+      },
+      {
+       "min": 3,
+       "max": 4,
+       "what": "Criminal ships (very hard pilots)"
+      },
+      {
+       "min": 2,
+       "max": 2,
+       "what": "Criminal ships (hard pilots)"
+      }
+     ]
+    }
+   ],
+   "tier": "Very hard",
+   "shareable": true,
+   "reputation": [
+    {
+     "faction": "Mercenary Guild",
+     "min": 250,
+     "max": 250
+    },
+    {
+     "faction": "Bounty Hunters Guild",
+     "min": 425,
+     "max": 425
+    }
+   ],
+   "items": [],
+   "difficulty": {
+    "mechanicalSkill": {
+     "level": 6,
+     "words": "Multiplayer PvE or Expert PvP action"
+    },
+    "mentalLoad": {
+     "level": 6,
+     "words": "Extremely hard to manage alone"
+    },
+    "riskOfLoss": {
+     "level": 6,
+     "words": "Player likely to die Ship too"
+    },
+    "gameKnowledge": {
+     "level": 6,
+     "words": "Pro understanding of optimal tactics"
+    }
+   },
+   "difficulty_min": 6.0,
+   "difficulty_max": 6.0,
+   "opens": [],
+   "opens_total": 0,
+   "reward_min": 76000,
+   "reward_max": 76000,
+   "minutes": 10.0
   },
   {
    "id": "mercenary_guild/citizensforprosperity/citizensforprosperity_mercenary_fps#Alert: [LOCATION] under attack#Sr. Contractor",
@@ -3542,150 +3631,6 @@
    "minutes": 25.0
   },
   {
-   "id": "mercenary_guild/citizensforprosperity/citizensforprosperity_destroyitems#Disable Outlaw Stronghold at [LOCATION]#Applicant",
-   "title": "Disable Outlaw Stronghold at [LOCATION]",
-   "contractor": "Citizens for Prosperity",
-   "kind": "Mercenary",
-   "illegal": false,
-   "briefs": [
-    "Following a series of raids against Citizens for Prosperity aligned settlements, we believe we have traced those responsible back to [LOCATION].\n\nAttacking them directly will pose too great of a risk and most likely encourage aggressive reprisals. Instead, we believe that if their power generators were to be disable it could force them to settle somewhere else.\n\nDo you think you could handle it for us?\n\nLima Endicott\nLead Dispatcher\nCitizens for Prosperity"
-   ],
-   "systems": [
-    "Pyro"
-   ],
-   "where": [
-    "Pyro region A",
-    "Pyro region B",
-    "Pyro region C",
-    "Pyro region D"
-   ],
-   "chain": null,
-   "ranks": [
-    "Applicant"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "blueprintmissionpools/bp_missionreward_citizensforprosperitydestroyitems_ab",
-     "chance": 1.0
-    },
-    {
-     "pool": "blueprintmissionpools/bp_missionreward_citizensforprosperitydestroyitems_cd",
-     "chance": 1.0
-    }
-   ],
-   "variants": 4,
-   "buyin": 0,
-   "enemies": [],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Citizens For Prosperity",
-     "min": 25,
-     "max": 50
-    }
-   ],
-   "items": [],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 3,
-     "words": "Easy PvE only action"
-    },
-    "mentalLoad": {
-     "level": 3,
-     "words": "Routine light work"
-    },
-    "riskOfLoss": {
-     "level": 3,
-     "words": "Minimal danger FPS NOT ship action"
-    },
-    "gameKnowledge": {
-     "level": 4,
-     "words": "Standard understanding FPS flight professions"
-    }
-   },
-   "difficulty_min": 3.0,
-   "difficulty_max": 3.11,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 38000,
-   "reward_max": 61250,
-   "minutes": 18.0
-  },
-  {
-   "id": "mercenary_guild/citizensforprosperity/citizensforprosperity_destroyitems#Disable Outlaw Stronghold at [LOCATION]#Jr. Contractor",
-   "title": "Disable Outlaw Stronghold at [LOCATION]",
-   "contractor": "Citizens for Prosperity",
-   "kind": "Mercenary",
-   "illegal": false,
-   "briefs": [
-    "Following a series of raids against Citizens for Prosperity aligned settlements, we believe we have traced those responsible back to [LOCATION].\n\nAttacking them directly will pose too great of a risk and most likely encourage aggressive reprisals. Instead, we believe that if their power generators were to be disable it could force them to settle somewhere else.\n\nDo you think you could handle it for us?\n\nLima Endicott\nLead Dispatcher\nCitizens for Prosperity"
-   ],
-   "systems": [
-    "Pyro"
-   ],
-   "where": [
-    "Pyro region A",
-    "Pyro region B",
-    "Pyro region C",
-    "Pyro region D"
-   ],
-   "chain": null,
-   "ranks": [
-    "Jr. Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "blueprintmissionpools/bp_missionreward_citizensforprosperitydestroyitems_ab",
-     "chance": 1.0
-    },
-    {
-     "pool": "blueprintmissionpools/bp_missionreward_citizensforprosperitydestroyitems_cd",
-     "chance": 1.0
-    }
-   ],
-   "variants": 4,
-   "buyin": 0,
-   "enemies": [],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Citizens For Prosperity",
-     "min": 25,
-     "max": 50
-    }
-   ],
-   "items": [],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 3,
-     "words": "Easy PvE only action"
-    },
-    "mentalLoad": {
-     "level": 3,
-     "words": "Routine light work"
-    },
-    "riskOfLoss": {
-     "level": 3,
-     "words": "Minimal danger FPS NOT ship action"
-    },
-    "gameKnowledge": {
-     "level": 4,
-     "words": "Standard understanding FPS flight professions"
-    }
-   },
-   "difficulty_min": 3.11,
-   "difficulty_max": 3.11,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 38000,
-   "reward_max": 38000,
-   "minutes": 12.0
-  },
-  {
    "id": "mercenary_guild/citizensforprosperity/citizensforprosperity_destroyitems#Eliminate Fuel Stores#Contractor",
    "title": "Eliminate Fuel Stores",
    "contractor": "Citizens for Prosperity",
@@ -4983,78 +4928,6 @@
    "reward_min": 61500,
    "reward_max": 61500,
    "minutes": 17.0
-  },
-  {
-   "id": "mercenary_guild/citizensforprosperity/citizensforprosperity_destroyitems#Reduce Outlaw's Operational Readiness#Sr. Contractor",
-   "title": "Reduce Outlaw's Operational Readiness",
-   "contractor": "Citizens for Prosperity",
-   "kind": "Mercenary",
-   "illegal": false,
-   "briefs": [
-    "There is a group of outlaws at [LOCATION] that have become increasingly brazen in their attacks on Citizens for Prosperity assets in the system.\n\nTo minimize loss of life, we want to first try convincing them to move on to somewhere else by disabling their generators and destroying their fuel reserves.\n\nHopefully, that should be enough to convince them to move on to greener pastures.\n\nThanks,\n\nLima Endicott\nLead Dispatcher\nCitizens for Prosperity"
-   ],
-   "systems": [
-    "Pyro"
-   ],
-   "where": [
-    "Pyro region A",
-    "Pyro region B",
-    "Pyro region C",
-    "Pyro region D"
-   ],
-   "chain": null,
-   "ranks": [
-    "Sr. Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "blueprintmissionpools/bp_missionreward_citizensforprosperitydestroyitems_ab",
-     "chance": 1.0
-    },
-    {
-     "pool": "blueprintmissionpools/bp_missionreward_citizensforprosperitydestroyitems_cd",
-     "chance": 1.0
-    }
-   ],
-   "variants": 4,
-   "buyin": 0,
-   "enemies": [],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Citizens For Prosperity",
-     "min": 50,
-     "max": 300
-    }
-   ],
-   "items": [],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 3,
-     "words": "Easy PvE only action"
-    },
-    "mentalLoad": {
-     "level": 3,
-     "words": "Routine light work"
-    },
-    "riskOfLoss": {
-     "level": 3,
-     "words": "Minimal danger FPS NOT ship action"
-    },
-    "gameKnowledge": {
-     "level": 3,
-     "words": "Flight mechanics fly dock quantum"
-    }
-   },
-   "difficulty_min": 3.0,
-   "difficulty_max": 3.0,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 61250,
-   "reward_max": 61250,
-   "minutes": 20.0
   },
   {
    "id": "mercenary_guild/citizensforprosperity/citizensforprosperity_defendship#Respond to Distress Beacon#Veteran Contractor",
@@ -6836,302 +6709,6 @@
    "minutes": 20.2
   },
   {
-   "id": "mercenary_guild/eckhartsecurity/eckhartsecurity_escortships#Executive Protection Detail#Jr. Contractor",
-   "title": "Executive Protection Detail",
-   "contractor": "Eckhart Security",
-   "kind": "Escort",
-   "illegal": false,
-   "briefs": [
-    "ECKHART SECURITY, LLC.\nCONTRACTS & DISPATCH\n\nCONTRACT TYPE: Escort Ship\nApproval code: = [APPROVAL CODE]\n\nFOR IMMEDIATE PROCESSING\n\nA group of ships located at [LOCATION] are requesting an escort. If you accept, head to the location immediately and await instructions. The client claims that this escort is purely a precautionary measure, but that doesn’t mean you should drop your guard. Expect some hostile forces and deal with them appropriately.\n\nThis contract is non-negotiable.\n\nThis message may contain confidential, proprietary, privileged and/or private information. The information is intended to be for the use of the individual or entity designated above."
-   ],
-   "systems": [
-    "Nyx"
-   ],
-   "where": [
-    "Nyx"
-   ],
-   "chain": "chain",
-   "ranks": [
-    "Jr. Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipseasy",
-     "chance": 1.0
-    }
-   ],
-   "variants": 1,
-   "buyin": 0,
-   "enemies": [
-    {
-     "name": "Attackers",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Initial Enemies",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Escort Ship",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Civilian Nomad, Light Fighter (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 1",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 2",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 3",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    }
-   ],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Eckhart Security",
-     "min": 100,
-     "max": 100
-    }
-   ],
-   "items": [
-    {
-     "name": "MG Scrip",
-     "amount": 3,
-     "choice": false
-    }
-   ],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 3,
-     "words": "Easy PvE only action"
-    },
-    "mentalLoad": {
-     "level": 3,
-     "words": "Routine light work"
-    },
-    "riskOfLoss": {
-     "level": 3,
-     "words": "Minimal danger FPS NOT ship action"
-    },
-    "gameKnowledge": {
-     "level": 3,
-     "words": "Flight mechanics fly dock quantum"
-    }
-   },
-   "difficulty_min": 3.0,
-   "difficulty_max": 3.0,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 79500,
-   "reward_max": 79500,
-   "minutes": 26.0
-  },
-  {
-   "id": "mercenary_guild/eckhartsecurity/eckhartsecurity_escortships#Experienced Protection Detail Needed#Contractor",
-   "title": "Experienced Protection Detail Needed",
-   "contractor": "Eckhart Security",
-   "kind": "Escort",
-   "illegal": false,
-   "briefs": [
-    "ECKHART SECURITY, LLC.\nCONTRACTS & DISPATCH\n\nCONTRACT TYPE: Escort Ship\nApproval code: = [APPROVAL CODE]\n\nFOR IMMEDIATE PROCESSING\n\nOne of my clients needs an immediate escort through dangerous space. Rendezvous at [LOCATION] and they’ll meet you after they launch. Reports indicate increased outlaw activity in the area, so don’t let your guard down.\n\nThis contract is non-negotiable.\n\nThis message may contain confidential, proprietary, privileged and/or private information. The information is intended to be for the use of the individual or entity designated above."
-   ],
-   "systems": [
-    "Nyx"
-   ],
-   "where": [
-    "Nyx"
-   ],
-   "chain": "chain",
-   "ranks": [
-    "Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipseasy",
-     "chance": 1.0
-    },
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipsmed",
-     "chance": 1.0
-    }
-   ],
-   "variants": 1,
-   "buyin": 0,
-   "enemies": [
-    {
-     "name": "Attackers",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Initial Enemies",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Escort Ship",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Civilian Industrial (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 1",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 2",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 3",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (easy pilots)"
-      },
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Interdiction Ships",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal Avenger Stalker, Avenger, Light Interceptor (easy pilots)"
-      }
-     ]
-    }
-   ],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Eckhart Security",
-     "min": 150,
-     "max": 150
-    }
-   ],
-   "items": [
-    {
-     "name": "MG Scrip",
-     "amount": 5,
-     "choice": false
-    }
-   ],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 4,
-     "words": "Normal PvE only action"
-    },
-    "mentalLoad": {
-     "level": 4,
-     "words": "Moments of concentration required"
-    },
-    "riskOfLoss": {
-     "level": 4,
-     "words": "Ship could get damaged Could lose cargo"
-    },
-    "gameKnowledge": {
-     "level": 4,
-     "words": "Standard understanding FPS flight professions"
-    }
-   },
-   "difficulty_min": 4.0,
-   "difficulty_max": 4.0,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 198750,
-   "reward_max": 198750,
-   "minutes": 48.0
-  },
-  {
    "id": "mercenary_guild/eckhartsecurity/eckhartsecurity_defendship#Extremely Dangerous Defense#Head Contractor",
    "title": "Extremely Dangerous Defense",
    "contractor": "Eckhart Security",
@@ -7919,144 +7496,6 @@
    "minutes": 11.2
   },
   {
-   "id": "mercenary_guild/eckhartsecurity/eckhartsecurity_escortships#Low Risk Protection Detail#Applicant",
-   "title": "Low Risk Protection Detail",
-   "contractor": "Eckhart Security",
-   "kind": "Escort",
-   "illegal": false,
-   "briefs": [
-    "ECKHART SECURITY, LLC.\nCONTRACTS & DISPATCH\n\nCONTRACT TYPE: Escort Ship\nApproval code: = [APPROVAL CODE]\n\nFOR IMMEDIATE PROCESSING\n\nA client has requested a contractor with immediate availability to provide extra support to a number of ships leaving an asteroid base located at [LOCATION]). Once you’ve accepted, rendezvous there and await further instructions. In this instance, your job is to provide support for their safe passage. Hostiles may be present, but they shouldn’t be too challenging to deal with.\n\nThis contract is non-negotiable.\n\nThis message may contain confidential, proprietary, privileged and/or private information. The information is intended to be for the use of the individual or entity designated above."
-   ],
-   "systems": [
-    "Nyx"
-   ],
-   "where": [
-    "Nyx"
-   ],
-   "chain": "chain",
-   "ranks": [
-    "Applicant"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipseasy",
-     "chance": 1.0
-    }
-   ],
-   "variants": 1,
-   "buyin": 0,
-   "enemies": [
-    {
-     "name": "Attackers",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Initial Enemies",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Escort Ship",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Civilian Cutter, Light Fighter, Cutter Base (easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 1",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 2",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 3",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    }
-   ],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Eckhart Security",
-     "min": 100,
-     "max": 100
-    }
-   ],
-   "items": [
-    {
-     "name": "MG Scrip",
-     "amount": 2,
-     "choice": false
-    }
-   ],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 3,
-     "words": "Easy PvE only action"
-    },
-    "mentalLoad": {
-     "level": 3,
-     "words": "Routine light work"
-    },
-    "riskOfLoss": {
-     "level": 3,
-     "words": "Minimal danger FPS NOT ship action"
-    },
-    "gameKnowledge": {
-     "level": 3,
-     "words": "Flight mechanics fly dock quantum"
-    }
-   },
-   "difficulty_min": 3.0,
-   "difficulty_max": 3.0,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 33750,
-   "reward_max": 33750,
-   "minutes": 11.0
-  },
-  {
    "id": "mercenary_guild/eckhartsecurity/eckhartsecurity_shipambush#New Opportunity - Ambush Strike#Applicant",
    "title": "New Opportunity - Ambush Strike",
    "contractor": "Eckhart Security",
@@ -8222,182 +7661,10 @@
      "count": 2
     }
    ],
-   "opens_total": 46,
+   "opens_total": 40,
    "reward_min": 26250,
    "reward_max": 26250,
    "minutes": 7.0
-  },
-  {
-   "id": "mercenary_guild/eckhartsecurity/eckhartsecurity_escortships#Protection Detail Needed. High Risk.#Veteran Contractor",
-   "title": "Protection Detail Needed. High Risk.",
-   "contractor": "Eckhart Security",
-   "kind": "Escort",
-   "illegal": false,
-   "briefs": [
-    "ECKHART SECURITY, LLC.\nCONTRACTS & DISPATCH\n\nCONTRACT TYPE: Escort Ship\nApproval code: = [APPROVAL CODE]\n\nFOR IMMEDIATE PROCESSING\n\nI’m in need of a highly competent pilot who can gather a crew of equally capable pilots for an escort mission. The mining base at [LOCATION] is currently under attack from a group of outlaws and the crew there is unable to leave without assistance. Our scouts have reported that the attackers are armed with exceptional weaponry and ships.\n\nThis contract is non-negotiable.\n\nThis message may contain confidential, proprietary, privileged and/or private information. The information is intended to be for the use of the individual or entity designated above."
-   ],
-   "systems": [
-    "Nyx"
-   ],
-   "where": [
-    "Nyx"
-   ],
-   "chain": "chain",
-   "ranks": [
-    "Veteran Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipseasy",
-     "chance": 1.0
-    },
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipshardplus",
-     "chance": 1.0
-    },
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipsmed",
-     "chance": 1.0
-    }
-   ],
-   "variants": 1,
-   "buyin": 0,
-   "enemies": [
-    {
-     "name": "Attackers",
-     "side": "protect",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Initial Enemies",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (hard pilots)"
-      },
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Escort Ship",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Civilian Corsair"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 1",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 2",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (hard pilots)"
-      },
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 3",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (very hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Interdiction Ships",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal Scorpius Antares, Scorpius"
-      },
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal Mantis"
-      }
-     ]
-    }
-   ],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Eckhart Security",
-     "min": 250,
-     "max": 250
-    }
-   ],
-   "items": [
-    {
-     "name": "MG Scrip",
-     "amount": 8,
-     "choice": false
-    }
-   ],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 6,
-     "words": "Multiplayer PvE or Expert PvP action"
-    },
-    "mentalLoad": {
-     "level": 6,
-     "words": "Extremely hard to manage alone"
-    },
-    "riskOfLoss": {
-     "level": 6,
-     "words": "Player likely to die Ship too"
-    },
-    "gameKnowledge": {
-     "level": 6,
-     "words": "Pro understanding of optimal tactics"
-    }
-   },
-   "difficulty_min": 6.0,
-   "difficulty_max": 6.0,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 683250,
-   "reward_max": 683250,
-   "minutes": 90.0
   },
   {
    "id": "mercenary_guild/eckhartsecurity/eckhartsecurity_careerboard#Pursue Wanted Criminal: [TARGET NAME]#Sr. Contractor+Veteran Contractor (Mercenary Guild)",
@@ -9194,178 +8461,6 @@
    "minutes": 10.1
   },
   {
-   "id": "mercenary_guild/eckhartsecurity/eckhartsecurity_escortships#Top Tier Operator Needed#Head Contractor",
-   "title": "Top Tier Operator Needed",
-   "contractor": "Eckhart Security",
-   "kind": "Escort",
-   "illegal": false,
-   "briefs": [
-    "ECKHART SECURITY, LLC.\nCONTRACTS & DISPATCH\n\nCONTRACT TYPE: Escort Ship\nApproval code: = [APPROVAL CODE]\n\nFOR IMMEDIATE PROCESSING\n\nThis contract should only be considered by the most capable of pilots. A highly valued client is currently under attack at [LOCATION] and requires immediate extraction. They’re sitting in the hangar ready to leave, but are unable to move until the hostile ships in the area have been neutralized.\n\nI don’t see the outlaws stopping any time soon and our client’s reporting they’re packing high-grade weaponry on their ships. This will be a test of your skill as much as your endurance. Assemble whoever you need and head there immediately to assist them.\n\nThis contract is non-negotiable.\n\nThis message may contain confidential, proprietary, privileged and/or private information. The information is intended to be for the use of the individual or entity designated above."
-   ],
-   "systems": [
-    "Nyx"
-   ],
-   "where": [
-    "Nyx"
-   ],
-   "chain": "chain",
-   "ranks": [
-    "Head Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipseasy",
-     "chance": 1.0
-    },
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipshardplus",
-     "chance": 1.0
-    },
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipsmed",
-     "chance": 1.0
-    }
-   ],
-   "variants": 1,
-   "buyin": 0,
-   "enemies": [
-    {
-     "name": "Attackers",
-     "side": "protect",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (very hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Initial Enemies",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (hard pilots)"
-      },
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (very hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Escort Ship",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Civilian Corsair"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 1",
-     "side": "protect",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (very hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 2",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (hard pilots)"
-      },
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (very hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 3",
-     "side": "protect",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (very hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Interdiction Ships",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal Scorpius Antares, Scorpius"
-      },
-      {
-       "min": 4,
-       "max": 4,
-       "what": "Criminal Mantis"
-      }
-     ]
-    }
-   ],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Eckhart Security",
-     "min": 300,
-     "max": 300
-    }
-   ],
-   "items": [
-    {
-     "name": "MG Scrip",
-     "amount": 9,
-     "choice": false
-    }
-   ],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 7,
-     "words": "PvE PvP large group action eg warzone"
-    },
-    "mentalLoad": {
-     "level": 6,
-     "words": "Extremely hard to manage alone"
-    },
-    "riskOfLoss": {
-     "level": 6,
-     "words": "Player likely to die Ship too"
-    },
-    "gameKnowledge": {
-     "level": 6,
-     "words": "Pro understanding of optimal tactics"
-    }
-   },
-   "difficulty_min": 6.34,
-   "difficulty_max": 6.34,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 1060250,
-   "reward_max": 1060250,
-   "minutes": 126.0
-  },
-  {
    "id": "mercenary_guild/eckhartsecurity/eckhartsecurity_careerboard#Track Down [TARGET NAME]#Applicant",
    "title": "Track Down [TARGET NAME]",
    "contractor": "Eckhart Security",
@@ -9600,173 +8695,6 @@
    "reward_min": 90500,
    "reward_max": 90500,
    "minutes": 16.7
-  },
-  {
-   "id": "mercenary_guild/eckhartsecurity/eckhartsecurity_escortships#VIP Client Needs Protection#Sr. Contractor",
-   "title": "VIP Client Needs Protection",
-   "contractor": "Eckhart Security",
-   "kind": "Escort",
-   "illegal": false,
-   "briefs": [
-    "ECKHART SECURITY, LLC.\nCONTRACTS & DISPATCH\n\nCONTRACT TYPE: Escort Ship\nApproval code: = [APPROVAL CODE]\n\nFOR IMMEDIATE PROCESSING\n\nIn need of a contractor who can report in now. A client has found themselves in hot water over at [LOCATION] and a protection detail to get away from an asteroid base. They’ve reported multiple, well-armed hostile ships meaning you’ll need a crew of your own to deal with them. Based on the client’s account, these attackers seem highly motivated so they will likely not back down easily.\n\nThis contract is non-negotiable.\n\nThis message may contain confidential, proprietary, privileged and/or private information. The information is intended to be for the use of the individual or entity designated above."
-   ],
-   "systems": [
-    "Nyx"
-   ],
-   "where": [
-    "Nyx"
-   ],
-   "chain": "chain",
-   "ranks": [
-    "Sr. Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipseasy",
-     "chance": 1.0
-    },
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipshardplus",
-     "chance": 1.0
-    },
-    {
-     "pool": "48blueprints/bp_rewards_eckhartsecurityescortshipsmed",
-     "chance": 1.0
-    }
-   ],
-   "variants": 1,
-   "buyin": 0,
-   "enemies": [
-    {
-     "name": "Attackers",
-     "side": "protect",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Initial Enemies",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      },
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Escort Ship",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Civilian Terrapin, Terrapin Medic, Dropship"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 1",
-     "side": "protect",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 2",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      },
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 3",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Interdiction Ships",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal Mantis, Medium Interceptor"
-      }
-     ]
-    }
-   ],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Eckhart Security",
-     "min": 200,
-     "max": 200
-    }
-   ],
-   "items": [
-    {
-     "name": "MG Scrip",
-     "amount": 7,
-     "choice": false
-    }
-   ],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 5,
-     "words": "Hard PvE or Easy PvP action"
-    },
-    "mentalLoad": {
-     "level": 5,
-     "words": "Like spinning 10 plates at once"
-    },
-    "riskOfLoss": {
-     "level": 5,
-     "words": "Player might die Ship could explode"
-    },
-    "gameKnowledge": {
-     "level": 5,
-     "words": "Expert understanding FPS flight professions"
-    }
-   },
-   "difficulty_min": 5.0,
-   "difficulty_max": 5.0,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 403750,
-   "reward_max": 403750,
-   "minutes": 72.0
   },
   {
    "id": "interstellartransport_guild/ftl/ftl_careerboard#COURIER NEEDED: SUPPLY – EXP: U#Applicant",
@@ -10621,172 +9549,6 @@
    "minutes": 27.3
   },
   {
-   "id": "mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_escortships#Orange Level Contract: Protect Our Client’s Interests#Contractor",
-   "title": "Orange Level Contract: Protect Our Client’s Interests",
-   "contractor": "Foxwell Enforcement",
-   "kind": "Escort",
-   "illegal": false,
-   "briefs": [
-    "The folks at [DEFEND LOCATION WRAPPER LOCATION] are under attack and need our support. Their ships in the wider area are being targeted and there’s a growing concern that this is only a precursor to something bigger.\n\nThe situation is evolving, but I’m being fed constant updates on what’s going on and will keep you informed as the contract progresses.\n\nAre you available to come to their aid? Would be smart to recruit some friends to help. These are important clients and we can’t afford to fail them. The main contractor will earn a bonus payment of **[SCRIP AMOUNT] MG Scrip** if you get the job done.\n\nGood luck,\n\nEugene Walton\nDispatcher, Foxwell Enforcement\n'Security, Your Way'\n\nFoxwell Enforcement is a bonded security specialist licensed to operate throughout the UEE. We are always looking for new operators to join our family. If you or anyone you know is interested, please reach out to one of our contract representatives."
-   ],
-   "systems": [
-    "Pyro",
-    "Stanton"
-   ],
-   "where": [
-    "Hurston",
-    "Crusader",
-    "ArcCorp",
-    "microTech",
-    "Pyro region A",
-    "Pyro region B",
-    "Pyro region C"
-   ],
-   "chain": "chain",
-   "ranks": [
-    "Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "blueprintmissionpools/bp_missionreward_foxwellenforcement_escortships",
-     "chance": 1.0
-    }
-   ],
-   "variants": 2,
-   "buyin": 0,
-   "enemies": [
-    {
-     "name": "Attackers",
-     "side": "protect",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Initial Enemies",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      },
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Escort Ship",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Civilian Terrapin, Terrapin Medic, Dropship"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 1",
-     "side": "protect",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 2",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      },
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 3",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Interdiction Ships",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal Mantis, Medium Interceptor"
-      }
-     ]
-    }
-   ],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Foxwell Enforcement",
-     "min": 200,
-     "max": 200
-    }
-   ],
-   "items": [
-    {
-     "name": "MG Scrip",
-     "amount": 7,
-     "choice": false
-    }
-   ],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 5,
-     "words": "Hard PvE or Easy PvP action"
-    },
-    "mentalLoad": {
-     "level": 5,
-     "words": "Like spinning 10 plates at once"
-    },
-    "riskOfLoss": {
-     "level": 5,
-     "words": "Player might die Ship could explode"
-    },
-    "gameKnowledge": {
-     "level": 5,
-     "words": "Expert understanding FPS flight professions"
-    }
-   },
-   "difficulty_min": 5.0,
-   "difficulty_max": 5.0,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 403750,
-   "reward_max": 403750,
-   "minutes": 72.0
-  },
-  {
    "id": "mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_ambush#Orange Level Contract: Return the Favor#Sr. Contractor",
    "title": "Orange Level Contract: Return the Favor",
    "contractor": "Foxwell Enforcement",
@@ -11048,168 +9810,6 @@
    "reward_min": 83750,
    "reward_max": 83750,
    "minutes": 20.2
-  },
-  {
-   "id": "mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_escortships#Orange Level Contract: Ship Protection Needed#Contractor",
-   "title": "Orange Level Contract: Ship Protection Needed",
-   "contractor": "Foxwell Enforcement",
-   "kind": "Escort",
-   "illegal": false,
-   "briefs": [
-    "We’ve got clients reporting outlaw attacks on ships around [DEFEND LOCATION WRAPPER LOCATION]. They got locked down tight and anybody heading in or out is a target. Any attempts to solve the issue have just been met with more outlaw reinforcements appearing.\n\nThe client is desperate for a solution, so we’re hiring a contractor to go and restore peace in the area. If any other issues flare up once you're there, I’ll comm you directions on how to help.\n\nReally need someone on this fast. So to sweeten the pot, the main contractor will also get a bonus payment of **[SCRIP AMOUNT] MG Scrip**.\n\nGood luck,\n\nEugene Walton\nDispatcher, Foxwell Enforcement\n'Security, Your Way'\n\nFoxwell Enforcement is a bonded security specialist licensed to operate throughout the UEE. We are always looking for new operators to join our family. If you or anyone you know is interested, please reach out to one of our contract representatives."
-   ],
-   "systems": [
-    "Pyro",
-    "Stanton"
-   ],
-   "where": [
-    "Hurston",
-    "Crusader",
-    "ArcCorp",
-    "microTech",
-    "Pyro region A",
-    "Pyro region B",
-    "Pyro region C",
-    "Pyro region D"
-   ],
-   "chain": "chain",
-   "ranks": [
-    "Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "blueprintmissionpools/bp_missionreward_foxwellenforcement_escortships",
-     "chance": 1.0
-    }
-   ],
-   "variants": 2,
-   "buyin": 0,
-   "enemies": [
-    {
-     "name": "Attackers",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Initial Enemies",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Escort Ship",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Civilian Industrial (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 1",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 2",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 3",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (easy pilots)"
-      },
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Interdiction Ships",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal Avenger Stalker, Avenger, Light Interceptor (easy pilots)"
-      }
-     ]
-    }
-   ],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Foxwell Enforcement",
-     "min": 150,
-     "max": 150
-    }
-   ],
-   "items": [
-    {
-     "name": "MG Scrip",
-     "amount": 5,
-     "choice": false
-    }
-   ],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 4,
-     "words": "Normal PvE only action"
-    },
-    "mentalLoad": {
-     "level": 4,
-     "words": "Moments of concentration required"
-    },
-    "riskOfLoss": {
-     "level": 4,
-     "words": "Ship could get damaged Could lose cargo"
-    },
-    "gameKnowledge": {
-     "level": 4,
-     "words": "Standard understanding FPS flight professions"
-    }
-   },
-   "difficulty_min": 4.0,
-   "difficulty_max": 4.0,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 198750,
-   "reward_max": 198750,
-   "minutes": 48.0
   },
   {
    "id": "mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_ambush#Orange Level Contract: Spring a Trap#Contractor",
@@ -12890,178 +11490,6 @@
    "minutes": 25.0
   },
   {
-   "id": "mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_escortships#Red Level Contract: Save Ships at [DEFEND LOCATION WRAPPER LOCATION]#Sr. Contractor",
-   "title": "Red Level Contract: Save Ships at [DEFEND LOCATION WRAPPER LOCATION]",
-   "contractor": "Foxwell Enforcement",
-   "kind": "Escort",
-   "illegal": false,
-   "briefs": [
-    "Ship support is needed at [DEFEND LOCATION WRAPPER LOCATION] immediately. Our client’s interests in the area are under fierce attack by outlaw forces. Looking for someone who can grab their gear, a few support ships they can trust, and deploy before it’s too late. Once you arrive, I’ll send any sitrep updates your way.\n\nDon’t mess this up. These clients are paying for and expecting top tier protection. If anything goes wrong, we could lose this contract. That’s why we’ll give the main contractor a bonus payment of **[SCRIP AMOUNT] MG Scrip** if all goes down without a hitch.\n\nGood luck,\n\nEugene Walton\nDispatcher, Foxwell Enforcement\n'Security, Your Way'\n\nFoxwell Enforcement is a bonded security specialist licensed to operate throughout the UEE. We are always looking for new operators to join our family. If you or anyone you know is interested, please reach out to one of our contract representatives."
-   ],
-   "systems": [
-    "Pyro",
-    "Stanton"
-   ],
-   "where": [
-    "Hurston",
-    "Crusader",
-    "ArcCorp",
-    "microTech",
-    "Pyro region A",
-    "Pyro region B",
-    "Pyro region C",
-    "Pyro region D"
-   ],
-   "chain": "chain",
-   "ranks": [
-    "Sr. Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "blueprintmissionpools/bp_missionreward_foxwellenforcement_escortships",
-     "chance": 1.0
-    }
-   ],
-   "variants": 2,
-   "buyin": 0,
-   "enemies": [
-    {
-     "name": "Attackers",
-     "side": "protect",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Initial Enemies",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (hard pilots)"
-      },
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Escort Ship",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Civilian Corsair"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 1",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 2",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (hard pilots)"
-      },
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 3",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (very hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Interdiction Ships",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal Scorpius Antares, Scorpius, Heavy Interceptor"
-      },
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal Mantis, Medium Interceptor"
-      }
-     ]
-    }
-   ],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Foxwell Enforcement",
-     "min": 250,
-     "max": 250
-    }
-   ],
-   "items": [
-    {
-     "name": "MG Scrip",
-     "amount": 8,
-     "choice": false
-    }
-   ],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 6,
-     "words": "Multiplayer PvE or Expert PvP action"
-    },
-    "mentalLoad": {
-     "level": 6,
-     "words": "Extremely hard to manage alone"
-    },
-    "riskOfLoss": {
-     "level": 6,
-     "words": "Player likely to die Ship too"
-    },
-    "gameKnowledge": {
-     "level": 6,
-     "words": "Pro understanding of optimal tactics"
-    }
-   },
-   "difficulty_min": 6.0,
-   "difficulty_max": 6.0,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 683250,
-   "reward_max": 683250,
-   "minutes": 90.0
-  },
-  {
    "id": "mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_patrol#Red Level Contract: Secure Threatened Space#Head Contractor",
    "title": "Red Level Contract: Secure Threatened Space",
    "contractor": "Foxwell Enforcement",
@@ -13447,178 +11875,6 @@
    "reward_min": 149750,
    "reward_max": 149750,
    "minutes": 25.0
-  },
-  {
-   "id": "mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_escortships#Red Level Contract: Support VIP Clients#Sr. Contractor",
-   "title": "Red Level Contract: Support VIP Clients",
-   "contractor": "Foxwell Enforcement",
-   "kind": "Escort",
-   "illegal": false,
-   "briefs": [
-    "Looking for a consummate professional to handle a high-stakes job. We’ve got VIP clients at [DEFEND LOCATION WRAPPER LOCATION] who are facing extremely aggressive and motivated outlaws targeting ships around their location. Exact details on the attack are still rolling in, but it appears to be a wide ranging, multi-pronged operation.\n\nIf you’re available, I highly recommend that you bring additional combat support ships, plenty of supplies, and your A-game. Get this right, and we’ll reward the main contractor with a bonus payment of **[SCRIP AMOUNT] MG Scrip**.\n\nGood luck,\n\nEugene Walton\nDispatcher, Foxwell Enforcement\n'Security, Your Way'\n\nFoxwell Enforcement is a bonded security specialist licensed to operate throughout the UEE. We are always looking for new operators to join our family. If you or anyone you know is interested, please reach out to one of our contract representatives."
-   ],
-   "systems": [
-    "Pyro",
-    "Stanton"
-   ],
-   "where": [
-    "Hurston",
-    "Crusader",
-    "ArcCorp",
-    "microTech",
-    "Pyro region A",
-    "Pyro region B",
-    "Pyro region C",
-    "Pyro region D"
-   ],
-   "chain": "chain",
-   "ranks": [
-    "Sr. Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "blueprintmissionpools/bp_missionreward_foxwellenforcement_escortships",
-     "chance": 1.0
-    }
-   ],
-   "variants": 2,
-   "buyin": 0,
-   "enemies": [
-    {
-     "name": "Attackers",
-     "side": "protect",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (very hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Initial Enemies",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (hard pilots)"
-      },
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (very hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Escort Ship",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Civilian Corsair"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 1",
-     "side": "protect",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (very hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 2",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (hard pilots)"
-      },
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (very hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 3",
-     "side": "protect",
-     "options": [
-      {
-       "min": 3,
-       "max": 3,
-       "what": "Criminal ships (very hard pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Interdiction Ships",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal Scorpius Antares, Scorpius, Heavy Interceptor"
-      },
-      {
-       "min": 4,
-       "max": 4,
-       "what": "Criminal Mantis, Medium Interceptor"
-      }
-     ]
-    }
-   ],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Foxwell Enforcement",
-     "min": 300,
-     "max": 16000
-    }
-   ],
-   "items": [
-    {
-     "name": "MG Scrip",
-     "amount": 9,
-     "choice": false
-    }
-   ],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 7,
-     "words": "PvE PvP large group action eg warzone"
-    },
-    "mentalLoad": {
-     "level": 6,
-     "words": "Extremely hard to manage alone"
-    },
-    "riskOfLoss": {
-     "level": 6,
-     "words": "Player likely to die Ship too"
-    },
-    "gameKnowledge": {
-     "level": 6,
-     "words": "Pro understanding of optimal tactics"
-    }
-   },
-   "difficulty_min": 6.34,
-   "difficulty_max": 6.34,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 1060250,
-   "reward_max": 1060250,
-   "minutes": 126.0
   },
   {
    "id": "mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_ambush#Red Level Contract: Surprise Attack#Head Contractor",
@@ -14934,152 +13190,6 @@
    "minutes": 8.0
   },
   {
-   "id": "mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_escortships#Yellow Level Contract: Defend [DEFEND LOCATION WRAPPER LOCATION]#Jr. Contractor",
-   "title": "Yellow Level Contract: Defend [DEFEND LOCATION WRAPPER LOCATION]",
-   "contractor": "Foxwell Enforcement",
-   "kind": "Escort",
-   "illegal": false,
-   "briefs": [
-    "Ships coming and going from [DEFEND LOCATION WRAPPER LOCATION] are being targeted by hostile forces. The folks there have hired us to deal with this problem immediately.\n\nNeed someone to get there pronto and start fighting off these ships. The situation appears to be constantly evolving, so I’ll keep you updated on where you’re needed most.\n\nFor the hustle and effort, we’ll also be paying a bonus of **[SCRIP AMOUNT] MG Scrip** to the main contractor for dealing with this.\n\nGood luck,\n\nEugene Walton\nDispatcher, Foxwell Enforcement\n'Security, Your Way'\n\nFoxwell Enforcement is a bonded security specialist licensed to operate throughout the UEE. We are always looking for new operators to join our family. If you or anyone you know is interested, please reach out to one of our contract representatives."
-   ],
-   "systems": [
-    "Pyro",
-    "Stanton"
-   ],
-   "where": [
-    "Hurston",
-    "Crusader",
-    "ArcCorp",
-    "microTech",
-    "Pyro region A",
-    "Pyro region B",
-    "Pyro region C",
-    "Pyro region D"
-   ],
-   "chain": "chain",
-   "ranks": [
-    "Jr. Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "blueprintmissionpools/bp_missionreward_foxwellenforcement_escortships",
-     "chance": 1.0
-    }
-   ],
-   "variants": 2,
-   "buyin": 0,
-   "enemies": [
-    {
-     "name": "Attackers",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Initial Enemies",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Escort Ship",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Civilian Nomad, Light Fighter (medium pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 1",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 2",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 3",
-     "side": "protect",
-     "options": [
-      {
-       "min": 2,
-       "max": 2,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    }
-   ],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Foxwell Enforcement",
-     "min": 100,
-     "max": 100
-    }
-   ],
-   "items": [
-    {
-     "name": "MG Scrip",
-     "amount": 3,
-     "choice": false
-    }
-   ],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 3,
-     "words": "Easy PvE only action"
-    },
-    "mentalLoad": {
-     "level": 3,
-     "words": "Routine light work"
-    },
-    "riskOfLoss": {
-     "level": 3,
-     "words": "Minimal danger FPS NOT ship action"
-    },
-    "gameKnowledge": {
-     "level": 3,
-     "words": "Flight mechanics fly dock quantum"
-    }
-   },
-   "difficulty_min": 3.0,
-   "difficulty_max": 3.0,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 79500,
-   "reward_max": 79500,
-   "minutes": 26.0
-  },
-  {
    "id": "mercenary_guild/foxwellenforcement/foxwellenforcement_destroyitems#Yellow Level Contract: Limiting Potential Threat#Applicant",
    "title": "Yellow Level Contract: Limiting Potential Threat",
    "contractor": "Foxwell Enforcement",
@@ -15659,152 +13769,6 @@
    "reward_min": 60000,
    "reward_max": 60000,
    "minutes": 15.0
-  },
-  {
-   "id": "mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_escortships#Yellow Level Contract: Stand Up to Aggressors#Jr. Contractor",
-   "title": "Yellow Level Contract: Stand Up to Aggressors",
-   "contractor": "Foxwell Enforcement",
-   "kind": "Escort",
-   "illegal": false,
-   "briefs": [
-    "Outlaw ships are harassing anyone attempting to land or leave our client’s operations at [DEFEND LOCATION WRAPPER LOCATION]. Need someone to fly there to defend the site and protect our client’s ships before the situation gets out of control. Get there, get after those aggressors, and I'll keep you updated on the situation.\n\nHelp take care of this and we'll pass along a bonus payment of **[SCRIP AMOUNT] MG Scrip** to the main contractor.\n\nGood luck,\n\nEugene Walton\nDispatcher, Foxwell Enforcement\n'Security, Your Way'\n\nFoxwell Enforcement is a bonded security specialist licensed to operate throughout the UEE. We are always looking for new operators to join our family. If you or anyone you know is interested, please reach out to one of our contract representatives."
-   ],
-   "systems": [
-    "Pyro",
-    "Stanton"
-   ],
-   "where": [
-    "Hurston",
-    "Crusader",
-    "ArcCorp",
-    "microTech",
-    "Pyro region A",
-    "Pyro region B",
-    "Pyro region C",
-    "Pyro region D"
-   ],
-   "chain": "chain",
-   "ranks": [
-    "Jr. Contractor"
-   ],
-   "route": false,
-   "pools": [
-    {
-     "pool": "blueprintmissionpools/bp_missionreward_foxwellenforcement_escortships",
-     "chance": 1.0
-    }
-   ],
-   "variants": 2,
-   "buyin": 0,
-   "enemies": [
-    {
-     "name": "Attackers",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Initial Enemies",
-     "side": "hostile",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Escort Ship",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Civilian Cutter, Light Fighter, Cutter Base (easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 1",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 2",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    },
-    {
-     "name": "Reinforcements wave 3",
-     "side": "protect",
-     "options": [
-      {
-       "min": 1,
-       "max": 1,
-       "what": "Criminal ships (very easy pilots)"
-      }
-     ]
-    }
-   ],
-   "tier": null,
-   "shareable": true,
-   "reputation": [
-    {
-     "faction": "Foxwell Enforcement",
-     "min": 100,
-     "max": 100
-    }
-   ],
-   "items": [
-    {
-     "name": "MG Scrip",
-     "amount": 2,
-     "choice": false
-    }
-   ],
-   "difficulty": {
-    "mechanicalSkill": {
-     "level": 3,
-     "words": "Easy PvE only action"
-    },
-    "mentalLoad": {
-     "level": 3,
-     "words": "Routine light work"
-    },
-    "riskOfLoss": {
-     "level": 3,
-     "words": "Minimal danger FPS NOT ship action"
-    },
-    "gameKnowledge": {
-     "level": 3,
-     "words": "Flight mechanics fly dock quantum"
-    }
-   },
-   "difficulty_min": 3.0,
-   "difficulty_max": 3.0,
-   "opens": [],
-   "opens_total": 0,
-   "reward_min": 33750,
-   "reward_max": 33750,
-   "minutes": 11.0
   },
   {
    "id": "mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_ambush#Yellow Level Contract: Surprise Strike#Jr. Contractor",
@@ -30163,7 +28127,13 @@
    "enemies": [],
    "tier": null,
    "shareable": false,
-   "reputation": [],
+   "reputation": [
+    {
+     "faction": "Wikelo Emporium",
+     "min": 100,
+     "max": 100
+    }
+   ],
    "items": [
     {
      "name": "Drake Clipper Wikelo War Special",
@@ -30324,7 +28294,13 @@
    "enemies": [],
    "tier": null,
    "shareable": false,
-   "reputation": [],
+   "reputation": [
+    {
+     "faction": "Wikelo Emporium",
+     "min": 500,
+     "max": 500
+    }
+   ],
    "items": [
     {
      "name": "Drake Ironclad Assault Wikelo War Special",
@@ -30375,7 +28351,13 @@
    "enemies": [],
    "tier": null,
    "shareable": false,
-   "reputation": [],
+   "reputation": [
+    {
+     "faction": "Wikelo Emporium",
+     "min": 500,
+     "max": 500
+    }
+   ],
    "items": [
     {
      "name": "Drake Ironclad Wikelo Work Special",
@@ -30503,7 +28485,13 @@
    "enemies": [],
    "tier": null,
    "shareable": false,
-   "reputation": [],
+   "reputation": [
+    {
+     "faction": "Wikelo Emporium",
+     "min": 20,
+     "max": 20
+    }
+   ],
    "items": [
     {
      "name": "Drake Pitbull Wikelo Sneak Special",
@@ -30550,7 +28538,13 @@
    "enemies": [],
    "tier": null,
    "shareable": false,
-   "reputation": [],
+   "reputation": [
+    {
+     "faction": "Wikelo Emporium",
+     "min": 30,
+     "max": 30
+    }
+   ],
    "items": [
     {
      "name": "MISC Starlite Wikelo Work Special",
@@ -30655,7 +28649,13 @@
    "enemies": [],
    "tier": null,
    "shareable": false,
-   "reputation": [],
+   "reputation": [
+    {
+     "faction": "Wikelo Emporium",
+     "min": 500,
+     "max": 500
+    }
+   ],
    "items": [
     {
      "name": "Aegis Tiburon Wikelo War Special",
@@ -30895,8 +28895,11 @@
   "ors/bp_reward_cds_combat_medium_core_01_02_01": "Event reward: ORS (ROX scenario progress)",
   "ors/bp_reward_cds_combat_medium_legs_01_02_01": "Event reward: ORS (ROX scenario progress)",
   "48blueprints/bp_rewards_asd3vgear": "Not offered by any mission in this build",
+  "48blueprints/bp_rewards_eckhartsecurityescortshipseasy": "Not offered by any mission in this build",
   "48blueprints/bp_rewards_redwind": "Not offered by any mission in this build",
   "48blueprints/bp_rewards_assistshipincombata": "Not offered by any mission in this build",
+  "48blueprints/bp_rewards_eckhartsecurityescortshipshardplus": "Not offered by any mission in this build",
+  "48blueprints/bp_rewards_eckhartsecurityescortshipsmed": "Not offered by any mission in this build",
   "48blueprints/bp_rewards_assistshipincombatb": "Not offered by any mission in this build",
   "blueprintmissionpools/bp_missionreward_cargo_shipmining_pod_prospector": "Not offered by any mission in this build",
   "blueprintmissionpools/bp_missionreward_mining_modules_active_stampede": "Not offered by any mission in this build",
@@ -30906,6 +28909,7 @@
   "blueprintmissionpools/bp_missionreward_carryable_2h_fl_missionitem_microsatellite_a": "Not offered by any mission in this build",
   "blueprintmissionpools/bp_missionreward_battaglia": "Not offered by any mission in this build",
   "blueprintmissionpools/bp_missionreward_battagliaexclusive": "Not offered by any mission in this build",
+  "blueprintmissionpools/bp_missionreward_foxwellenforcement_escortships": "Not offered by any mission in this build",
   "blueprintmissionpools/nyx_missionboard/bp_missionreward_nyx_missionboard_04": "Not offered by any mission in this build",
   "blueprintmissionpools/nyx_missionboard/bp_missionreward_nyx_missionboard_06": "Not offered by any mission in this build"
  }

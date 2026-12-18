@@ -799,6 +799,7 @@ orig_m50_pu_ai_civ	22	Origin M50
 orig_m50_pu_ai_crim	22	Origin M50
 orig_m50_pu_ai_ninetails	22	Origin M50
 orig_m50_pu_ai_nt	22	Origin M50
+orig_m60	331	Origin M60
 orig_m80	315	Origin M80
 orig_m80_pu_ai_civ	315	Origin M80
 orig_m80_pu_ai_crim	315	Origin M80
@@ -949,7 +950,6 @@ rsi_ursa_rover_unmanned_ff	139	RSI Ursa
 rsi_ursa_rover_unmanned_template	139	RSI Ursa
 rsi_zeus_cl	257	RSI Zeus Mk II CL
 rsi_zeus_cl_ai_template	257	RSI Zeus Mk II CL
-rsi_zeus_cl_collector_indust	257	RSI Zeus Mk II CL
 rsi_zeus_cl_pu_ai_civ	257	RSI Zeus Mk II CL
 rsi_zeus_cl_pu_ai_civ_def	257	RSI Zeus Mk II CL
 rsi_zeus_cl_pu_ai_crim	257	RSI Zeus Mk II CL

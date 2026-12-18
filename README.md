@@ -102,7 +102,8 @@ environment.
 A 3D map of the Stanton, Pyro and Nyx systems showing **what can be harvested where**: every
 planet, moon, asteroid belt, Lagrange point, mining base, station and city, with its resources. Planets
 and moons show their real surface colours and stations their in-game shapes, both built from the
-game's files. It opens in Star-Panel's own map window.
+game's files. On Windows it opens inside Star-Panel's window (the **Map** pill); on Linux, in a
+map window of its own.
 
 ![The harvestable map at Hurston](docs/images/harvestable-map.png)
 
@@ -464,9 +465,11 @@ How it behaves:
   blocks the key presses.
 - The program isn't code-signed yet, so SmartScreen warns the first time (see
   [Install](#install) for how to get past it).
-- The map window uses WebView2 (part of Windows 11, and of Windows 10 with Edge). Without it the map
-  opens in your browser. Keep `WebView2Loader.dll` beside `star-panel-map.exe`.
+- The map uses WebView2 (part of Windows 11, and of Windows 10 with Edge). Without it the map
+  opens in your browser. Keep `WebView2Loader.dll` beside `star-panel.exe`: the program needs it to start.
 - Files: settings in `%APPDATA%\star-panel`, sessions and cache in `%LOCALAPPDATA%\star-panel`.
+- If something goes wrong, Star-Panel says so and writes it to `%LOCALAPPDATA%\star-panel\logs`
+  (`crash.log`, and `map.log` for the map). Please send those with a report.
 
 ---
 

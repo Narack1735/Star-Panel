@@ -485,6 +485,7 @@ class	amrs_lasercannon_s4	Omnisky XII Cannon	Amon & Reese Co.
 class	amrs_lasercannon_s5	Omnisky XV Cannon	Amon & Reese Co.
 class	amrs_lasercannon_s6	Omnisky XVIII Cannon	Amon & Reese Co.
 class	amrs_lasercannon_s6_turret	Omnisky XVIII Cannon	Amon & Reese Co.
+class	amrs_lasercannon_s8_turret	Omnisky XVIII Cannon	Amon & Reese Co.
 class	amrs_scattergun_s3	PyroBurst Scattergun	Amon & Reese Co.
 class	anvl_arrow	Anvil Arrow	Anvil Aerospace
 class	anvl_arrow_pu_ai_civ	Anvil Arrow	Anvil Aerospace
@@ -1131,6 +1132,7 @@ class	armr_orig_600i	Hull Armor	Origin Jumpworks
 class	armr_orig_85x	Hull Armor	Origin Jumpworks
 class	armr_orig_890j	Hull Armor	Origin Jumpworks
 class	armr_orig_m50	Hull Armor	Origin Jumpworks
+class	armr_orig_m60	Hull Armor	Origin Jumpworks
 class	armr_orig_m80	Hull Armor	Origin Jumpworks
 class	armr_orig_template	Hull Armor	Origin Jumpworks
 class	armr_orig_x1	Hull Armor	Origin Jumpworks
@@ -1540,7 +1542,6 @@ class	controller_flight_anvl_terrapin_medic	Flight Blade
 class	controller_flight_anvl_valkyrie	Flight Blade	Anvil Aerospace
 class	controller_flight_argo_mole	Flight Blade	Argo Astronautics
 class	controller_flight_argo_moth	Flight Blade	Argo Astronautics
-class	controller_flight_argo_mpuv	MPUV-1C Standard Flight Blade	Argo Astronautics
 class	controller_flight_argo_mpuv_1t	MPUV Standard Flight Blade	Argo Astronautics
 class	controller_flight_argo_mpuv_1t_flight_blade_hnd	MPUV PHB Flight Blade	Broad & Rabiee
 class	controller_flight_argo_mpuv_1t_flight_blade_spd	MPUV TSB Flight Blade	Broad & Rabiee
@@ -1659,6 +1660,7 @@ class	controller_flight_orig_600i	Flight Blade
 class	controller_flight_orig_85x	Flight Blade	
 class	controller_flight_orig_890j	Flight Blade	
 class	controller_flight_orig_m50	Flight Blade	
+class	controller_flight_orig_m60	Flight Blade	
 class	controller_flight_orig_m80	Flight Blade	
 class	controller_flight_orig_x1	Flight Blade	Origin Jumpworks
 class	controller_flight_orig_x1_velocity	Flight Blade	Origin Jumpworks
@@ -1865,6 +1867,7 @@ class	controller_shield_orig_600i	SHIELDS
 class	controller_shield_orig_85x	SHIELDS	
 class	controller_shield_orig_890jump	SHIELDS	
 class	controller_shield_orig_m50	SHIELDS	
+class	controller_shield_orig_m60	SHIELDS	
 class	controller_shield_orig_m80	SHIELDS	
 class	controller_shield_orig_x1	SHIELDS	Origin Jumpworks
 class	controller_shield_probe	SHIELDS	
@@ -2993,6 +2996,7 @@ class	htnk_orig_600i	Internal Tank
 class	htnk_orig_85x	Internal Tank	
 class	htnk_orig_890j	Internal Tank	
 class	htnk_orig_m50	Internal Tank	
+class	htnk_orig_m60	Internal Tank	
 class	htnk_orig_m80	Internal Tank	
 class	htnk_orig_x1	Internal Tank	Origin Jumpworks
 class	htnk_rsi_apollo	Internal Tank	
@@ -4067,6 +4071,11 @@ class	orig_m50_pu_ai_ninetails	Origin M50 Interceptor	Origin Jumpworks
 class	orig_m50_pu_ai_nt	Origin M50 Interceptor	Origin Jumpworks
 class	orig_m50_seat_pilot	TRGT. STATUS	Origin Jumpworks
 class	orig_m50_seataccess	Access	Origin Jumpworks
+class	orig_m60	Origin M60	Origin Jumpworks
+class	orig_m60_cml_chaff	Origin Jumpworks Noise Launcher	Origin Jumpworks
+class	orig_m60_cml_flare	Origin Jumpworks Noise Launcher	Origin Jumpworks
+class	orig_m60_seat_pilot	TRGT. STATUS	Origin Jumpworks
+class	orig_m60_seataccess	Access	Origin Jumpworks
 class	orig_m80	Origin M80	Origin Jumpworks
 class	orig_m80_cml_chaff	Joker Defcon - Noise Launcher	Joker Engineering
 class	orig_m80_cml_flare	Aegis Gladius - Decoy Launcher	Aegis Dynamics
@@ -4608,6 +4617,10 @@ class	paint_m50_iae2950_grey_blue	M50 Stormbringer Livery
 class	paint_m50_iae2950_grey_white	M50 Polar Livery	
 class	paint_m50_pirateweek_red_black_skull	M50 Skullcrusher Livery	
 class	paint_m50_racing_blue_yellow_yellow	M50 Murray Cup Livery	
+class	paint_m60_black_gold_gold	M60 Agent Noir Livery	
+class	paint_m60_blue_blue_silver	M60 Blueshift Livery	
+class	paint_m60_blue_white_yellow	M60 Sunblur Livery	
+class	paint_m60_green_grey_black	M60 Vireo Camo Livery	
 class	paint_m80_black_black_orange	M80 Afterglow Livery	
 class	paint_m80_black_darkgrey_lightgrey_camo	M80 Slate Camo Livery	
 class	paint_m80_black_gold_gold	M80 Runic Livery	
@@ -5482,6 +5495,7 @@ class	qtnk_orig_600i	Internal Tank
 class	qtnk_orig_85x	Internal Tank	
 class	qtnk_orig_890j	Internal Tank	
 class	qtnk_orig_m50	Internal Tank	
+class	qtnk_orig_m60	Internal Tank	
 class	qtnk_orig_m80	Internal Tank	
 class	qtnk_rsi_apollo	Internal Tank	
 class	qtnk_rsi_apollo_medivac	Internal Tank	
@@ -6282,6 +6296,8 @@ class	turret_automated_brra_ap_ground_asd	AAT-34 Turret	Aegis Dynamics
 class	turret_automated_energy_balancingsize1_pu_securitynetwork	FOS-M1 Turret	Aegis Dynamics
 class	turret_automated_energy_balancingsize3_pu_securitynetwork	FOS-M3 Turret	Aegis Dynamics
 class	turret_automated_energy_balancingsize6_pu_securitynetwork	FOS-M6 Turret	Aegis Dynamics
+class	turret_automated_energy_balancingsize8_hos	FOS-M8 Turret	Aegis Dynamics
+class	turret_automated_energy_balancingsize8_pu_securitynetwork	FOS-M8 Turret	Aegis Dynamics
 class	turret_automated_kbar_aa_ground_destructible_advocacy	PTS-4R Turret	Aegis Dynamics
 class	turret_automated_kbar_aa_ground_destructible_pu_civ_lawful	PTS-4R Turret	Aegis Dynamics
 class	turret_automated_kbar_aa_ground_destructible_pu_civ_semilawful	PTS-4R Turret	Aegis Dynamics
@@ -6305,7 +6321,7 @@ class	turret_automated_taln_aa_ground_missiles_destructible_psec_crusader	MT3-GL
 class	turret_automated_taln_aa_ground_missiles_destructible_psectoninetails_crusader	MT3-GL Turret	Aegis Dynamics
 class	turret_automated_taln_aa_ground_missiles_destructible_pyrooutposts	MT3-GL Turret	Aegis Dynamics
 class	turret_automated_taln_aa_ground_missiles_destructible_securitynetwork	MT3-GL Turret	Aegis Dynamics
-class	turret_automated_taln_aa_ground_missiles_destructible_securitynetwork_super	MT3-GL Turret	Aegis Dynamics
+class	turret_automated_taln_aa_ground_missiles_destructible_securitynetwork_super	MTX-AA Turret	Aegis Dynamics
 class	turret_automated_taln_aa_ground_missiles_destructible_uee	MT3-GL Turret	Aegis Dynamics
 class	turret_automated_taln_aa_ground_missiles_destructible_uee_citcon	MT3-GL Turret	Aegis Dynamics
 class	turret_pdc_behr_a	M2C "Swarm"	
@@ -6721,7 +6737,6 @@ loc	item_name_flbl_argo_mpuv_1t_speed	MPUV TSB Flight Blade	Broad & Rabiee
 loc	item_name_flbl_argo_mpuv_1t_standard	MPUV Standard Flight Blade	Argo Astronautics
 loc	item_name_flbl_argo_mpuv_handling	MPUV-1C PHB Flight Blade	Broad & Rabiee
 loc	item_name_flbl_argo_mpuv_speed	MPUV-1C TSB Flight Blade	Broad & Rabiee
-loc	item_name_flbl_argo_mpuv_standard	MPUV-1C Standard Flight Blade	Argo Astronautics
 loc	item_name_flbl_argo_mpuv_transport_handling	MPUV-1P PHB Flight Blade	Broad & Rabiee
 loc	item_name_flbl_argo_mpuv_transport_speed	MPUV-1P TSB Flight Blade	Broad & Rabiee
 loc	item_name_flbl_argo_mpuv_transport_standard	MPUV-1P Standard Flight Blade	Argo Astronautics
@@ -6923,14 +6938,16 @@ loc	item_name_shld_yorm_s01_jaghte	Jaghte	Yorm
 loc	item_name_shld_yorm_s02_bamoty	Bamoty	Yorm
 loc	item_name_shld_yorm_s02_haltur	Haltur	Yorm
 loc	item_name_shld_yorm_s02_trenta	Trenta	Yorm
-loc	item_name_targ_controller	TRGT. STATUS	Musashi Industrial & Starflight Concern
+loc	item_name_targ_controller	TRGT. STATUS	Origin Jumpworks
 loc	item_name_target_controller	TARGET SELECTOR	
 loc	item_name_tractor_beam	Tractor Beam	Roberts Space Industries
 loc	item_name_turret_automated_energy_balancingsize1_pu_securitynetwork	FOS-M1 Turret	Aegis Dynamics
 loc	item_name_turret_automated_energy_balancingsize3_pu_securitynetwork	FOS-M3 Turret	Aegis Dynamics
 loc	item_name_turret_automated_energy_balancingsize6_pu_securitynetwork	FOS-M6 Turret	Aegis Dynamics
+loc	item_name_turret_automated_energy_balancingsize8_pu_securitynetwork	FOS-M8 Turret	Aegis Dynamics
 loc	item_name_turret_automated_kbar_aa_ground_destructible_pu_secruitynetwork	PTS-4R Turret	Aegis Dynamics
 loc	item_name_turret_automated_taln_aa_ground_missiles_destructible_securitynetwork	MT3-GL Turret	Aegis Dynamics
+loc	item_name_turret_automated_taln_aa_ground_missiles_destructible_securitynetwork_super	MTX-AA Turret	Aegis Dynamics
 loc	item_name_turret_manned	Manned Turret	Argo Astronautics
 loc	item_name_turret_remote	Remote Turret	Argo Astronautics
 loc	item_name_turret_unmanned_behr_s10_ground_destructible_secruitynetwork	AOD-LX Turret	Aegis Dynamics
@@ -8515,6 +8532,10 @@ loc	item_namepaint_hyun_black_black_black	Hyun Hyaotan Livery
 loc	item_namepaint_hyun_blue_gold	Hyun Chui'a Livery	
 loc	item_namepaint_hyun_pink_purple_black	Hyun Suii Livery	
 loc	item_namepaint_hyun_white_grey_gold	Hyun Ch.iing Livery	
+loc	item_namepaint_m60_black_gold_gold	M60 Agent Noir Livery	
+loc	item_namepaint_m60_blue_blue_silver	M60 Blueshift Livery	
+loc	item_namepaint_m60_blue_white_yellow	M60 Sunblur Livery	
+loc	item_namepaint_m60_green_grey_black	M60 Vireo Camo Livery	
 loc	item_namepaint_sabre_khaki_grey_khaki	Sabre "Derivation" Livery	
 loc	item_namepaint_wolf_yellow_white_chrome	Wolf "Liberty" Livery	
 loc	item_namepaladin_paint_black_black_black	Paladin Shadowfall Livery	
@@ -9498,6 +9519,7 @@ loc	vehicle_nameorig_85x	Origin 85X Limited	Origin Jumpworks
 loc	vehicle_nameorig_890jump	Origin 890 Jump	Origin Jumpworks
 loc	vehicle_nameorig_890jump_hijacked	Origin 890 Jump	Origin Jumpworks
 loc	vehicle_nameorig_m50	Origin M50 Interceptor	Origin Jumpworks
+loc	vehicle_nameorig_m60	Origin M60	Origin Jumpworks
 loc	vehicle_nameorig_m80	Origin M80	Origin Jumpworks
 loc	vehicle_nameorig_m80_collector_stealth	Origin M80 Wikelo Sneak Special	Origin Jumpworks
 loc	vehicle_nameorig_x1	Origin X1	Origin Jumpworks
@@ -10357,7 +10379,7 @@ role	misc_prospector_pu_ai_nt	Industrial	Light Mining
 role	misc_prospector_pu_ai_nt_nonlethal	Industrial	Light Mining
 role	misc_prospector_unmanned_ninetails	Industrial	Light Mining
 role	misc_prospector_unmanned_salvage	Industrial	Light Mining
-role	misc_raptor	Ground	
+role	misc_raptor	Ground	Cleaning
 role	misc_raptor_cargo	Ground	Light Freight
 role	misc_razor	Competition	Racing
 role	misc_razor_ex	Combat	Stealth Fighter
@@ -10499,6 +10521,7 @@ role	orig_m50_pu_ai_civ	Competition	Racing
 role	orig_m50_pu_ai_crim	Competition	Racing
 role	orig_m50_pu_ai_ninetails	Competition	Racing
 role	orig_m50_pu_ai_nt	Competition	Racing
+role	orig_m60	Combat	Interceptor
 role	orig_m80	Combat	Heavy Fighter
 role	orig_m80_collector_stealth	Combat	Heavy Fighter
 role	orig_m80_pu_ai_civ	Combat	Heavy Fighter
