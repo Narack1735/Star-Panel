@@ -1,18 +1,18 @@
 {
   "app": {
-    "version": "1.1.1",
-    "notes": "Fixes the map on Windows, which never showed. The map is now built into the program and the OpenDeck plugin installs with a button (Options > Deck), so the Windows download no longer holds the files we think Defender mistook for a virus."
+    "version": "1.1.2",
+    "notes": "The harvestable map now opens inside Star-Panel's window on Windows. If something goes wrong, Star-Panel says so and keeps a log instead of closing without a word. Game data from the 5.0 RC1 PTU: the moved Nyx bounty blueprint, and contracts CIG withdrew."
   },
   "data2": {
-    "pack": 4,
+    "pack": 5,
     "format": 2,
-    "game": "PTU 5.0.205.6879",
-    "size": 444249
+    "game": "PTU 5.0.205.24958",
+    "size": 439983
   },
   "data": {
-    "pack": 4,
+    "pack": 5,
     "format": 1,
-    "game": "PTU 5.0.205.6879",
-    "size": 4840829
+    "game": "PTU 5.0.205.24958",
+    "size": 4836908
   }
 }
