@@ -55,6 +55,17 @@ impl ShipImages {
         ShipImages { ids, slots: HashMap::new(), own: HashMap::new(), tx, rx }
     }
 
+    /// The picture's file for a ship class, as it's stored (for the web dashboard): (bytes, type).
+    /// None until the window has fetched it.
+    pub fn file(&self, class: &str) -> Option<(Vec<u8>, &'static str)> {
+        let class = class.trim().to_lowercase();
+        if let Some(png) = built_in(&class) {
+            return Some((png.to_vec(), "image/png"));
+        }
+        let id = *self.ids.get(&class)?;
+        std::fs::read(cache_dir().join(format!("{id}-{VIEW}-{SIZE}.webp"))).ok().map(|b| (b, "image/webp"))
+    }
+
     /// Picture for a ship class such as "ANVL_Arrow", once it's loaded.
     pub fn get(&mut self, ctx: &egui::Context, class: &str) -> Option<TextureHandle> {
         while let Ok((id, img)) = self.rx.try_recv() {

@@ -83,6 +83,9 @@ pub struct Live {
     events: VecDeque<(u64, String)>,
     /// every event ever received, so readers can tell which ones are new
     events_total: u64,
+    /// the tracked contract's details: the game sends them once per revision ("keep the last
+    /// details received", CIG's SDK), and frames after that carry only the revision
+    contract: Option<Value>,
 }
 
 impl Live {
@@ -115,6 +118,7 @@ impl Live {
         if let Some(a) = &f.actor {
             let mut j = json!(a);
             name_seat(&mut j);
+            keep_contract(&mut j, &mut self.contract);
             put("actor", j);
         }
         if let Some(v) = &f.vehicle {
@@ -294,6 +298,24 @@ fn request(passphrase: Option<&str>) -> tonic::Request<TelemetryStreamRequest> {
         r.metadata_mut().insert("authorization", v);
     }
     r
+}
+
+/// The tracked contract's details stay between the frames that carry only its revision; no
+/// tracked contract (the field gone) forgets them.
+fn keep_contract(actor: &mut Value, kept: &mut Option<Value>) {
+    let Some(tc) = actor.pointer_mut("/state/tracked_contract") else { return };
+    if tc.is_null() {
+        *kept = None;
+        return;
+    }
+    match tc.get("details").filter(|d| !d.is_null()) {
+        Some(d) => *kept = Some(d.clone()),
+        None => {
+            if let Some(d) = kept {
+                tc["details"] = d.clone();
+            }
+        }
+    }
 }
 
 /// What `status` starts with when the game wants a passphrase, or another one.
@@ -658,6 +680,37 @@ mod address_tests {
             assert_eq!(address(t), None, "{t}");
         }
         assert_eq!(address("127.0.0.1:2943").as_deref(), Some("127.0.0.1:2943"), "this PC on another port");
+    }
+}
+
+#[cfg(test)]
+mod contract_tests {
+    use super::keep_contract;
+    use serde_json::json;
+
+    #[test]
+    fn details_stay_between_revisions() {
+        let mut kept = None;
+        let frame = |d: serde_json::Value, rev: u32| json!({ "state": { "tracked_contract": { "revision": rev, "details": d } } });
+        // the first frame of revision 1 brings the details; the next ones only the revision
+        let mut f = frame(json!({ "title": "Deliver ore" }), 1);
+        keep_contract(&mut f, &mut kept);
+        let mut f = frame(json!(null), 1);
+        keep_contract(&mut f, &mut kept);
+        assert_eq!(f.pointer("/state/tracked_contract/details/title").and_then(|t| t.as_str()), Some("Deliver ore"));
+        // a new revision with its details replaces them
+        let mut f = frame(json!({ "title": "Deliver ore", "objectives_completed": 1 }), 2);
+        keep_contract(&mut f, &mut kept);
+        let mut f = frame(json!(null), 2);
+        keep_contract(&mut f, &mut kept);
+        assert_eq!(f.pointer("/state/tracked_contract/details/objectives_completed"), Some(&json!(1)));
+        // nothing tracked any more: forgotten
+        let mut f = json!({ "state": { "tracked_contract": null } });
+        keep_contract(&mut f, &mut kept);
+        assert!(kept.is_none());
+        let mut f = frame(json!(null), 3);
+        keep_contract(&mut f, &mut kept);
+        assert!(f.pointer("/state/tracked_contract/details").unwrap().is_null());
     }
 }
 

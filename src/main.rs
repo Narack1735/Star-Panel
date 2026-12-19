@@ -26,6 +26,7 @@ mod mfd;
 mod keyface;
 #[cfg(windows)]
 mod launcher;
+mod layout;
 mod names;
 mod opendeck;
 mod ships;
@@ -54,6 +55,7 @@ mod update;
 mod mic_win;
 mod voice;
 mod voice_get;
+mod web;
 #[cfg(windows)]
 mod win;
 

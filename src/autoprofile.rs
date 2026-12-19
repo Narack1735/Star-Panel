@@ -48,6 +48,7 @@ pub const STATES: &[(&str, &str)] = &[
     ("scm", "Master mode SCM (5.0)"),
     ("nav", "Master mode NAV (5.0)"),
     ("missile", "Missile mode (5.0)"),
+    ("guns", "Guns mode (5.0)"),
     ("mining", "Mining mode (5.0)"),
     ("salvage", "Salvage mode (5.0)"),
     ("scanning", "Scanning mode (5.0)"),
@@ -92,7 +93,9 @@ fn sec<'a>(live: &'a Value, k: &str) -> Option<&'a Value> {
 pub fn situation_with(live: &Value, ins: &crate::smart::Insights) -> Situation {
     let mut s = situation(live);
     if s.known {
-        for (on, tag) in [(ins.combat, "combat"), (ins.quantum, "quantum"), (ins.landing, "landing"), (ins.landed, "landed"), (ins.takeoff, "takeoff"), (ins.powered_off, "powered_off")] {
+        // in a turret, a fight is what the turret is for: its page stays, whatever the rules' order
+        let combat = ins.combat && !s.tags.contains("turret");
+        for (on, tag) in [(combat, "combat"), (ins.quantum, "quantum"), (ins.landing, "landing"), (ins.landed, "landed"), (ins.takeoff, "takeoff"), (ins.powered_off, "powered_off")] {
             if on {
                 s.tags.insert(tag);
             }
@@ -149,8 +152,10 @@ pub fn situation(live: &Value) -> Situation {
         Some(6) => {
             s.tags.insert("scanning");
         }
+        // the game's COMBAT operator mode is guns mode: on for all ordinary flying in SCM, so it
+        // isn't "In combat" (that comes from the signs of a fight, smart.rs: warnings, hits, firing)
         Some(3) => {
-            s.tags.insert("combat");
+            s.tags.insert("guns");
         }
         Some(8) => {
             s.tags.insert("quantum");
@@ -960,7 +965,13 @@ mod three_decks {
 
         /// Hold a situation for a while, ticking ten times a second like the plugin.
         fn hold(&mut self, live: Value, ms: u64) {
+            self.hold_as(live, &[], ms);
+        }
+
+        /// As `hold`, with states the insights add (combat signs, quantum ...).
+        fn hold_as(&mut self, live: Value, also: &[&'static str], ms: u64) {
             self.sit = situation(&live);
+            self.sit.tags.extend(also.iter().copied());
             for _ in 0..ms / 100 {
                 self.now += Duration::from_millis(100);
                 self.auto.tick_at(&self.sit, self.now);
@@ -999,8 +1010,46 @@ mod three_decks {
     fn pilot(class: &str) -> Value {
         live(json!({ "locomotion": 3, "crew_role": 1 }), Some(class))
     }
-    fn combat(class: &str) -> Value {
+    fn guns(class: &str) -> Value {
         live(json!({ "locomotion": 3, "crew_role": 1, "operator_mode": 3 }), Some(class))
+    }
+
+    /// As the PTU sent it (2026-12-18): the Perseus's manned top turret, guns operator mode, no
+    /// warning lit. A turret, not combat.
+    #[test]
+    fn perseus_turret_at_rest_is_a_turret() {
+        let v = json!({ "sections": {
+            "actor": { "stale": false, "data": { "state": { "locomotion": 3, "crew_role": 2, "operator_mode": 3,
+                "seat_name_raw": "RSI_Perseus_MannedTurret_Top_902137363414", "seat_name": "RSI Perseus MannedTurret Top" } } },
+            "vehicle": { "stale": false, "data": { "state": { "name": "RSI Perseus", "health": 1.0, "shields": { "faces": [1.0, 1.0, 1.0, 1.0], "level": 1.0 },
+                "annunciators": { "cool": 2, "hit": 1, "misl": 1, "prox": 1, "pwr": 1, "qdrv": 2, "radr": 1, "shld": 4, "thr": 1, "wpn": 4 } } } },
+            "turret": { "stale": false, "data": { "light_amplification": false } } } });
+        let mut ins = crate::smart::Insights::default();
+        ins.update(&v);
+        let s = situation_with(&v, &ins);
+        assert!(s.tags.contains("turret") && s.tags.contains("gunner"), "{:?}", s.tags);
+        assert!(!s.tags.contains("combat"), "{:?}", s.tags);
+    }
+
+    /// Guns mode alone isn't combat; a warning light, a hit or firing is.
+    #[test]
+    fn combat_is_signs_of_a_fight_not_guns_mode() {
+        let mut v = guns("ANVL_Arrow");
+        v["sections"]["vehicle"]["data"]["state"]["annunciators"] = json!({ "misl": 1, "radr": 1, "hit": 1 });
+        let mut ins = crate::smart::Insights::default();
+        ins.update(&v);
+        let s = situation_with(&v, &ins);
+        assert!(s.tags.contains("guns") && s.tags.contains("pilot"));
+        assert!(!s.tags.contains("combat"), "flying in SCM with guns selected");
+        v["sections"]["vehicle"]["data"]["state"]["annunciators"]["misl"] = json!(6);
+        ins.update(&v);
+        assert!(situation_with(&v, &ins).tags.contains("combat"), "incoming missile");
+        // the same fight from a turret: the turret's page stays
+        let mut t = turret();
+        t["sections"]["vehicle"]["data"]["state"]["annunciators"] = json!({ "misl": 6 });
+        ins.update(&t);
+        let s = situation_with(&t, &ins);
+        assert!(ins.combat && s.tags.contains("turret") && !s.tags.contains("combat"));
     }
     fn turret() -> Value {
         live(json!({ "locomotion": 3, "crew_role": 2, "seat_name_raw": "RSI_Perseus_MannedTurret_Top_1" }), Some("RSI_Perseus"))
@@ -1016,9 +1065,11 @@ mod three_decks {
         s.expect("on foot: the little deck has no rule for it", "SP On foot", "On Foot", "Default");
         s.hold(pilot("ANVL_Arrow"), 1500);
         s.expect("pilot seat", "SP Flight", "Systems", "Ship");
-        s.hold(combat("ANVL_Arrow"), 1500);
+        s.hold(guns("ANVL_Arrow"), 1500);
+        s.expect("guns mode is ordinary flying, not combat", "SP Flight", "Systems", "Ship");
+        s.hold_as(guns("ANVL_Arrow"), &["combat"], 1500);
         s.expect("combat", "SP Combat", "Combat", "Ship");
-        s.hold(pilot("ANVL_Arrow"), 1500);
+        s.hold(guns("ANVL_Arrow"), 1500);
         s.expect("combat over", "SP Flight", "Systems", "Ship");
         s.hold(pilot("MISC_Prospector"), 1500);
         s.expect("mining ship: only the XL has a mining page", "SP Mining", "Systems", "Ship");
@@ -1039,7 +1090,7 @@ mod three_decks {
             r.sort_by_key(|x| x.state != "combat");
             let sit = Situation::default();
             s.auto.set_rules(r, &sit);
-            s.hold(combat("ANVL_Arrow"), 1500);
+            s.hold_as(guns("ANVL_Arrow"), &["combat"], 1500);
             s.expect("combat", "SP Combat", "Combat", "Ship");
             s.hold(pilot("MISC_Prospector"), 1500);
             s.expect("mining", "SP Mining", "Systems", "Ship");

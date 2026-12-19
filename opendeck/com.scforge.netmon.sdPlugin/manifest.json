@@ -1,7 +1,7 @@
 {
   "Name": "Star-Panel",
   "Author": "SCFORGE",
-  "Version": "1.2.0",
+  "Version": "1.3.0",
   "Description": "Star-Panel for Star Citizen: drawn status keys (vitals, environment, fuel, warning lights, threat, quantum, contract, location, wallet) and ship and on-foot function keys that press your own game bindings, with automatic page switching, and dials with a live touch strip on the Stream Deck + and + XL. Reads the game's local telemetry; never presses anything for you.",
   "SDKVersion": 2,
   "Icon": "icons/plugin",

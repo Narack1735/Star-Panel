@@ -101,7 +101,7 @@ impl Patch {
             (Some(export), Some(patch)) => export < patch,
             _ => false,
         };
-        let mut msg = format!("Star Citizen updated: {old} → {new}. Ship names and Auto-profile ship types may be missing new ships. ");
+        let mut msg = format!("Star Citizen updated from {old} to {new}. Ship names and Auto-profile ship types may be missing new ships. ");
         if export_old {
             msg.push_str("Your game-data export is older than the patch: re-export records and global.ini, then rebuild names. ");
         }

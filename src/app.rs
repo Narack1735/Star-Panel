@@ -222,6 +222,39 @@ struct Cockpit {
     map: crate::map_view::MapView,
     /// the Voice view, and voice control itself
     voice: voice_ui::VoiceUi,
+    /// your arrangement of the panels, and the interface scale
+    layouts: crate::layout::Layouts,
+    /// Arrange mode
+    arrange: Arrange,
+    /// Star-Panel on a phone or tablet, and its settings window
+    web: crate::web::Web,
+    web_open: bool,
+    /// the ship whose picture the web page has
+    web_ship: String,
+}
+
+/// Arrange mode: moving panels between columns, hiding them, columns 1 or 2 wide.
+#[derive(Default)]
+struct Arrange {
+    on: bool,
+    /// the situation being arranged
+    situation: &'static str,
+    /// the panel being dragged
+    dragging: Option<String>,
+    /// this frame's panels and columns, for where a drop lands
+    panels: Vec<(usize, usize, Rect)>,
+    columns: Vec<Rect>,
+    shelf: Option<Rect>,
+}
+
+/// What a panel needs to draw itself.
+struct PanelCtx<'a> {
+    live: &'a Value,
+    data: &'a Data<'a>,
+    ride: Option<crate::names::Ride>,
+    ship_tex: Option<&'a egui::TextureHandle>,
+    situation: &'static str,
+    full_y: f32,
 }
 
 /// Debug aid: with SC_NETMON_SCREENSHOT=<file.png> set, save one picture of the window
@@ -233,7 +266,9 @@ pub(crate) fn debug_screenshot(ctx: &egui::Context) {
     // SC_NETMON_SCREENSHOT_HEIGHT=<px>: make the window taller for the shot (to see below the fold)
     if let Some(h) = std::env::var("SC_NETMON_SCREENSHOT_HEIGHT").ok().and_then(|v| v.parse::<f32>().ok()) {
         if t < 1.0 {
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(1280.0, h)));
+            // SC_NETMON_SCREENSHOT_WIDTH=<px>: and wider (to see a big monitor's layout)
+            let w = std::env::var("SC_NETMON_SCREENSHOT_WIDTH").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(1280.0);
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(w, h)));
         }
     }
     let asked = egui::Id::new("shot-asked");
@@ -281,6 +316,23 @@ fn quantum_lines(before: Option<i64>, now: Option<i64>, was_quantum: bool, quant
         Some(_) => vec![],
         None if quantum && !was_quantum => vec!["quantum_engaged"],
         None => vec![],
+    }
+}
+
+#[cfg(test)]
+mod per_row_tests {
+    use super::per_row;
+
+    #[test]
+    fn rows_follow_the_room() {
+        // a 1-wide column: 3 x 3 for power and operator mode, the warning lights on two rows
+        assert_eq!(per_row(296.0, 46.0, &[9, 3]), 3);
+        assert_eq!(per_row(296.0, 38.0, &[11, 6]), 6);
+        // today's 2-wide centre in a 1280 window: one row each, as before
+        assert_eq!(per_row(510.0, 46.0, &[9, 3]), 9);
+        assert_eq!(per_row(510.0, 38.0, &[11, 6]), 11);
+        // too narrow for any: the last choice
+        assert_eq!(per_row(100.0, 46.0, &[9, 3]), 3);
     }
 }
 
@@ -465,6 +517,15 @@ pub fn run(m: Monitor, interval: u64, overlay: bool) -> eframe::Result<()> {
                 overlay_toggle: false,
                 overlay_applied: None,
                 refinery: refinery_ui::RefineryUi::load(),
+                layouts: {
+                    let l = crate::layout::Layouts::load();
+                    cc.egui_ctx.set_zoom_factor(l.scale());
+                    l
+                },
+                arrange: Arrange { situation: "ship", on: std::env::var_os("SC_NETMON_ARRANGE").is_some(), ..Default::default() }, // (pictures)
+                web: crate::web::Web::new(),
+                web_open: std::env::var_os("SC_NETMON_WEB").is_some(), // (pictures)
+                web_ship: String::new(),
                 blueprints: blueprints_ui::BlueprintsUi::new(),
                 wikelo: wikelo_ui::WikeloUi::load(),
                 // SC_NETMON_VIEW=map: open on the map (pictures, and the Windows check on GitHub)
@@ -537,6 +598,12 @@ impl Cockpit {
         // to check layouts without flying
         let live = if let Some(mode) = std::env::var_os("SC_NETMON_DEMO") {
             let mut v = crate::telemetry::sample_50(true);
+            // the warning lights as a Perseus sent them (PTU 5.0, 2026-12-18), with SHLD amber
+            if v.pointer("/sections/vehicle/data/state/annunciators").is_none_or(Value::is_null) {
+                if let Some(st) = v.pointer_mut("/sections/vehicle/data/state") {
+                    st["annunciators"] = serde_json::json!({ "pwr": 1, "wpn": 4, "thr": 1, "shld": 4, "cool": 2, "qdrv": 2, "radr": 1, "prox": 1, "hit": 1, "misl": 1 });
+                }
+            }
             // SC_NETMON_DEMO=spool: drive selected and spooling up (aligning, not travelling yet)
             if mode == "spool" {
                 let st = &mut v["sections"]["vehicle"]["data"]["state"];
@@ -641,6 +708,18 @@ impl Cockpit {
         self.insights.update(&live);
         self.session.update(&live, &self.insights);
         self.session.awards(&self.snap);
+        // the phone and tablet page: what the window knows, ~5 times a second while it's on
+        if self.web.due() {
+            let class = data.vehicle.map(|v| s(v, "/class_name").to_string()).unwrap_or_default();
+            if class != self.web_ship {
+                self.web.set_ship(if class.is_empty() { None } else { self.ship_images.file(&class) });
+                if class.is_empty() || self.ship_images.file(&class).is_some() {
+                    self.web_ship = class; // (else asked again until the window has fetched it)
+                }
+            }
+            let snap = self.web_snapshot(&live, &data);
+            self.web.publish(snap);
+        }
         // a session just ended (you logged off): show its summary once
         if let Some(text) = self.session.summary.clone() {
             let mut open = true;
@@ -822,13 +901,18 @@ impl Cockpit {
             return;
         }
         self.deck_dialog(ctx);
+        self.web_dialog(ctx);
         self.voice_dialog(ctx);
         self.update_dialog(ctx);
 
         let top = egui::TopBottomPanel::top("top")
             .frame(Frame::new().fill(BG).inner_margin(Margin { left: 18, right: 18, top: 14, bottom: 6 }))
             .show(ctx, |ui| {
-                self.top_bar(ui, &live, &data);
+                if self.arrange.on {
+                    self.arrange_bar(ui);
+                } else {
+                    self.top_bar(ui, &live, &data);
+                }
                 // hazard stripe while the threat level is Alert or Danger
                 if self.insights.threat != crate::smart::Level::Calm {
                     ui.add_space(4.0);
@@ -843,6 +927,21 @@ impl Cockpit {
 
         self.top_height = top.response.rect.height();
         let has_cards = data.actor.is_some() || data.vehicle.is_some();
+        // the interface scale: Arrange mode's buttons and Ctrl+= / Ctrl+- both change it; kept
+        let zoom = ctx.zoom_factor();
+        if (zoom - self.layouts.scale()).abs() > 0.001 {
+            self.layouts.scale = Some(zoom.clamp(crate::layout::SCALES.0, crate::layout::SCALES.1));
+            self.layouts.save();
+        }
+        if self.arrange.on {
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.arrange.on = false;
+                self.arrange.dragging = None;
+            }
+            egui::TopBottomPanel::bottom("arrange-shelf")
+                .frame(Frame::new().fill(Color32::from_rgb(10, 16, 22)).inner_margin(Margin::symmetric(18, 10)))
+                .show(ctx, |ui| self.arrange_shelf(ui));
+        }
         egui::CentralPanel::default().frame(Frame::new().fill(BG).inner_margin(Margin::symmetric(18, 10))).show(ctx, |ui| {
             if self.voice.open {
                 let full = ui.available_size();
@@ -873,113 +972,29 @@ impl Cockpit {
                 return;
             }
             let full = ui.available_size();
-            let gap = 8.0; // between the centre column and each side column
             // in a turret the centre column is the turret view, even if the ship itself sends nothing
             let gunner = in_turret(data.actor, data.turret);
-            if let (Some(r), Some(a), false) = (ride, data.actor, gunner) {
-                // character | vehicle picture and surroundings | what to mine, performance
-                let side = 330.0;
-                let mid = (full.x - 2.0 * side - 2.0 * gap).max(320.0);
-                ui.horizontal_top(|ui| {
-                    ui.spacing_mut().item_spacing.x = gap;
-                    column(ui, "left", side, full.y, |ui| self.character_column(ui, data.actor, false));
-                    column(ui, "mid", mid, full.y, |ui| {
-                        operator_lights(ui, a);
-                        ride_view(ui, r, ship_tex.as_ref());
-                        if let Some(w) = data.weapons {
-                            card(ui, |ui| weapons(ui, w));
-                        }
-                        card(ui, |ui| on_foot_card(ui, a)); // environment
-                    });
-                    column(ui, "right", side, full.y, |ui| {
-                        location_card(ui, a); // here instead of on the left, to balance the columns
-                        self.refinery.jobs_card(ui);
-                        resources_or_refinery(ui, &live);
-                        perf_card(ui, &live, &self.insights, &self.session);
-                    });
-                });
-                return;
-            }
-            if data.vehicle.is_some() || gunner {
-                let veh = data.vehicle.unwrap_or(&Value::Null);
-                // three columns: character | ship | flight
-                let left = 330.0; // side columns share one width
-                let right = 330.0;
-                let mid = (full.x - left - right - 2.0 * gap).max(320.0);
-                ui.horizontal_top(|ui| {
-                    ui.spacing_mut().item_spacing.x = gap;
-                    column(ui, "left", left, full.y, |ui| self.character_column(ui, data.actor, true));
-                    column(ui, "mid", mid, full.y, |ui| {
-                        // 5.0: operator mode as a row of lights above the ship view
-                        if let Some(a) = data.actor {
-                            operator_lights(ui, a);
-                        }
-                        if gunner {
-                            let seat = data.actor.map(|a| s(a, "/state/seat_name_raw")).unwrap_or("");
-                            turret_column(ui, veh, data.weapons, data.turret, seat, self.turret_pic.as_ref(), &self.insights);
-                            return;
-                        }
-                        ship_column(ui, veh, ship_tex.as_ref(), &self.insights);
-                        // fuel: one slim strip right under the warning lights
-                        fuel_strip(ui, veh, &self.insights);
-                        // environment sits under the warning lights in a ship
-                        if let Some(a) = data.actor {
-                            card(ui, |ui| on_foot_card(ui, a));
-                        }
-                    });
-                    column(ui, "right", right, full.y, |ui| {
-                        self.refinery.jobs_card(ui); // running refinery jobs, while there are any
-                        // mining / salvage ships: what's here, from the harvestables report
-                        resources_or_refinery(ui, &live);
-                        // (in a turret the weapons and light amp are in the centre)
-                        if gunner && data.vehicle.is_some() {
-                            self.flight_column(ui, veh, None, None);
-                        } else if !gunner {
-                            self.flight_column(ui, veh, data.weapons, data.turret);
-                        }
-                        perf_card(ui, &live, &self.insights, &self.session);
-                    });
-                });
+            let situation = if ride.is_some() && data.actor.is_some() && !gunner {
+                "ride"
+            } else if gunner {
+                "turret"
+            } else if data.vehicle.is_some() {
+                "ship"
             } else {
-                // on foot: session, location, environment | body (with all vitals) | contract, resources, performance
-                let left = 330.0;
-                let right = 330.0;
-                let mid = (full.x - left - right - 2.0 * gap).max(320.0);
-                ui.horizontal_top(|ui| {
-                    ui.spacing_mut().item_spacing.x = gap;
-                    column(ui, "left", left, full.y, |ui| {
-                        if let Some(a) = data.actor {
-                            // (oxygen, body temp, food and water are on the Body panel's glass)
-                            session_card(ui, a, &self.session);
-                            location_card(ui, a);
-                            card(ui, |ui| on_foot_card(ui, a)); // environment
-                            // (the Quantum panel only shows in a vehicle; trip figures are in the session summary)
-                            if let Some(w) = data.weapons {
-                                card(ui, |ui| weapons(ui, w));
-                            }
-                        }
-                    });
-                    column(ui, "mid", mid, full.y, |ui| {
-                        if let Some(a) = data.actor {
-                            // With auto-size on, the picture has a fixed height and the window fits around
-                            // it (sizing it from the window made the two chase each other: the window
-                            // shrank to the panel, the panel shrank with the window...). With auto-size
-                            // off, the picture fills the window you chose.
-                            let fig = if self.autosize.on { 560.0 } else { (full.y - 158.0).clamp(200.0, 600.0) };
-                            body_card(ui, a, fig, self.character.as_ref(), &self.insights); // steel plate: bezel + strip
-                        }
-                    });
-                    column(ui, "right", right, full.y, |ui| {
-                        self.refinery.jobs_card(ui); // running refinery jobs, while there are any
-                        if let Some(a) = data.actor {
-                            contract_card(ui, a);
-                            resources_or_refinery(ui, &live);
-                            perf_card(ui, &live, &self.insights, &self.session);
-                        }
-                    });
-                });
+                "foot"
+            };
+            // Arrange mode shows the situation being arranged; otherwise the one you're in
+            if !self.arrange.on {
+                self.arrange.situation = situation; // Arrange starts on the situation you're in
             }
+            let shown = if self.arrange.on { self.arrange.situation } else { situation };
+            let arrangement = self.layouts.get(shown);
+            let ctx_ = PanelCtx { live: &live, data: &data, ride, ship_tex: ship_tex.as_ref(), situation: shown, full_y: full.y };
+            self.draw_columns(ui, &arrangement, full, &ctx_);
         });
+        if self.arrange.on {
+            self.arrange_drop(ctx);
+        }
 
         // fit the window's height to the panels (top bar + central margins + tallest column)
         // the Blueprints (and missions) and Refinery views size the window too, game running or not
@@ -1007,7 +1022,7 @@ impl Cockpit {
     }
 }
 
-fn column(ui: &mut Ui, id: &str, w: f32, h: f32, body: impl FnOnce(&mut Ui)) {
+fn column(ui: &mut Ui, id: &str, w: f32, h: f32, body: impl FnOnce(&mut Ui)) -> Rect {
     ui.allocate_ui_with_layout(Vec2::new(w, h), Layout::top_down(Align::Min), |ui| {
         ui.set_width(w);
         // a scroll bar (column taller than the window) floats over the panels instead of taking
@@ -1025,7 +1040,9 @@ fn column(ui: &mut Ui, id: &str, w: f32, h: f32, body: impl FnOnce(&mut Ui)) {
             let cur = d.get_temp::<f32>(tallest).unwrap_or(0.0);
             d.insert_temp(tallest, cur.max(hgt));
         });
-    });
+    })
+    .response
+    .rect
 }
 
 /// Auto-size: the window's height follows the tallest column (width stays yours).
@@ -1275,6 +1292,13 @@ fn kv_grid(ui: &mut Ui, cols: usize, items: &[(&str, RichText)]) {
 }
 
 /// Equal-width cells, `cols` per row.
+/// How many chips per row fit: the first of `choices` (most first) that leaves each at least
+/// `min` wide, in the width there is (8 between them, as `grid` lays them).
+fn per_row(width: f32, min: f32, choices: &[usize]) -> usize {
+    let fits = |n: usize| (width - 8.0 * (n as f32 - 1.0)) / n as f32 >= min;
+    choices.iter().copied().find(|n| fits(*n)).unwrap_or(*choices.last().unwrap_or(&1))
+}
+
 fn grid<T>(ui: &mut Ui, cols: usize, items: &[T], mut cell: impl FnMut(&mut Ui, &T)) {
     // Each cell gets an exact rect, so columns line up from row to row and the first
     // column sits flush with the card's left edge.
@@ -1302,6 +1326,11 @@ impl Cockpit {
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
+                // your character's name (5.0 sends it), like a call sign over the ship
+                let who = d.actor.map(|a| s(a, "/state/player_name")).unwrap_or("");
+                if !who.is_empty() {
+                    ui.label(RichText::new(who.to_uppercase()).size(11.0).strong().color(BLUE_TXT)).on_hover_text("Your character");
+                }
                 match d.vehicle {
                     Some(v) => {
                         let title = if s(v, "/name").is_empty() { "Vehicle" } else { s(v, "/name") };
@@ -1444,6 +1473,14 @@ impl Cockpit {
                 self.voice.open = !self.voice.open;
                     self.map.open = false;
                 (self.refinery.open, self.blueprints.open, self.wikelo.open) = (false, false, false);
+            }
+            if row(ui, "Arrange panels", &format!("{:.0}%", ui.ctx().zoom_factor() * 100.0), "Move the panels between columns, hide them, add columns, and scale the window") {
+                self.arrange.on = true;
+                (self.refinery.open, self.blueprints.open, self.wikelo.open, self.voice.open, self.map.open) = (false, false, false, false, false);
+            }
+            let web = if self.web.running() { "on" } else { "off" };
+            if row(ui, "Phone and tablet", web, "Star-Panel in a phone's or tablet's browser, on your home network") {
+                self.web_open = !self.web_open;
             }
             if row(ui, "Deck", crate::deckstyle::name(&crate::deckstyle::current()), "OpenDeck keys: style, and ready-made pages") {
                 self.deck.open = !self.deck.open;
@@ -1786,22 +1823,7 @@ Nothing is ever done by itself: only what you press or say. Needs Game Telemetry
 
     // ------------------------------------------------------------ columns
 
-    /// In a ship: body (small), vitals, location, contract, wallet.
-    fn character_column(&self, ui: &mut Ui, actor: Option<&Value>, location: bool) {
-        let Some(a) = actor else {
-            card(ui, |ui| ui.label(RichText::new("No character data").color(DIM)));
-            return;
-        };
-        // vitals gauges either side of the figure need a little more height than the picture alone
-        body_card(ui, a, 230.0, self.character.as_ref(), &self.insights);
-        if location {
-            location_card(ui, a);
-        }
-        contract_card(ui, a);
-        session_card(ui, a, &self.session);
-    }
-
-    fn flight_column(&self, ui: &mut Ui, v: &Value, weapons_data: Option<&Value>, turret: Option<&Value>) {
+    fn flight_card(&self, ui: &mut Ui, v: &Value) {
         let ins = |k: &str| format!("/flight/instruments/{k}");
         card(ui, |ui| {
             header(ui, "Flight", |ui| {
@@ -1862,8 +1884,12 @@ Nothing is ever done by itself: only what you press or say. Needs Game Telemetry
             let more: Vec<(&str, RichText)> = more.iter().map(|(k, val, col)| (*k, big(val.clone(), 15.0, *col))).collect();
             kv_grid(ui, 4, &more);
         });
-        quantum_panel(ui, Some(v), &self.session, &self.insights);
+    }
+}
 
+/// The flight assists the ship has, and light amplification (the turret's too, in a ship that has one).
+fn assists_card(ui: &mut Ui, v: &Value, turret: Option<&Value>) {
+    {
         let enabled: Vec<(&str, bool)> = ASSIST
             .iter()
             .filter(|(_, key)| b(v, &format!("/flight/settings/{key}/enabled")))
@@ -1877,11 +1903,6 @@ Nothing is ever done by itself: only what you press or say. Needs Game Telemetry
         card(ui, |ui| {
             grid(ui, 2, &enabled, |ui, (lbl, on)| toggle(ui, lbl, *on));
         });
-
-        // (fuel moved to a slim strip under the warning lights: fuel_strip)
-        if let Some(w) = weapons_data {
-            card(ui, |ui| weapons(ui, w));
-        }
     }
 }
 
@@ -2092,7 +2113,7 @@ fn session_card(ui: &mut Ui, a: &Value, sess: &crate::session::Session) {
             });
         });
         if !sess.trail().is_empty() {
-            ui.add(Label::new(RichText::new(format!("Route: {}", sess.trail().join(" → "))).size(11.5).color(DIM)).truncate());
+            ui.add(Label::new(RichText::new(format!("Route: {}", sess.trail().join(" › "))).size(11.5).color(DIM)).truncate());
         }
         let recent: Vec<&(u64, String)> = sess.timeline.iter().rev().take(4).collect();
         if !recent.is_empty() {
@@ -2150,33 +2171,59 @@ fn resources_card(ui: &mut Ui, live: &Value) {
     use crate::resources as res;
     let Some((cat, title)) = res::category(live) else { return };
     let table = res::get();
-    let here = res::current_place(live);
+    let found = res::current_place(live);
+    // the game says where you are (5.0): that's shown, and another place can be looked at until you
+    // move (the game's place changes); without it, the place picked by hand, saved
+    let game_here = found.as_ref().filter(|(_, g)| *g).map(|(p, _)| p.clone());
+    let look_id = egui::Id::new("res-look");
+    let look: Option<(String, String)> = ui.data(|d| d.get_temp(look_id)).filter(|(_, at): &(String, String)| game_here.as_deref() == Some(at.as_str()));
+    let here = match (&look, &found) {
+        (Some((other, _)), _) => Some((other.clone(), false)),
+        (None, f) => f.clone(),
+    };
     card(ui, |ui| {
         header(ui, title, |ui| {
             if ui.small_button("Map").on_hover_text("Open the harvestable map here").clicked() {
                 res::open_map(here.as_ref().map(|(p, _)| p.as_str()));
             }
         });
-        let from_game = here.as_ref().map(|(_, g)| *g).unwrap_or(false);
-        if from_game {
-            ui.label(big(res::place_name(&here.as_ref().unwrap().0), 15.0, TEXT));
-        } else {
-            let current = here.as_ref().map(|(p, _)| res::place_name(p)).unwrap_or_else(|| "Pick your location".into());
-            egui::ComboBox::from_id_salt("res-place").selected_text(current).width(ui.available_width() - 8.0).height(420.0).show_ui(ui, |ui| {
-                let mut last = (String::new(), "");
-                for (sys, group, id, label) in table.picker() {
-                    if sys != last.0 {
-                        ui.label(RichText::new(sys.to_uppercase()).size(11.0).strong().color(DIM));
-                    }
-                    if (sys != last.0 || group != last.1) && !label.starts_with(group) {
-                        ui.label(RichText::new(group).size(10.5).color(FAINT));
-                    }
-                    last = (sys.clone(), group);
-                    if ui.selectable_label(here.as_ref().map(|(p, _)| *p == id).unwrap_or(false), &label).clicked() {
-                        res::set_picked(&id);
-                    }
+        let shown = here.as_ref().map(|(p, _)| p.clone());
+        let current = match (&shown, &game_here) {
+            (Some(p), Some(g)) if p == g => format!("{}  · here", res::place_name(p)),
+            (Some(p), _) => res::place_name(p),
+            (None, _) => "Pick your location".into(),
+        };
+        let mut pick: Option<String> = None;
+        egui::ComboBox::from_id_salt("res-place").selected_text(current).width(ui.available_width() - 8.0).height(420.0).show_ui(ui, |ui| {
+            if let Some(g) = &game_here {
+                if ui.selectable_label(shown.as_ref() == Some(g), RichText::new(format!("Where you are: {}", res::place_name(g))).strong()).clicked() {
+                    pick = Some(g.clone());
                 }
-            });
+                ui.separator();
+            }
+            let mut last = (String::new(), "");
+            for (sys, group, id, label) in table.picker() {
+                if sys != last.0 {
+                    ui.label(RichText::new(sys.to_uppercase()).size(11.0).strong().color(DIM));
+                }
+                if (sys != last.0 || group != last.1) && !label.starts_with(group) {
+                    ui.label(RichText::new(group).size(10.5).color(FAINT));
+                }
+                last = (sys.clone(), group);
+                if ui.selectable_label(shown.as_ref() == Some(&id), &label).clicked() {
+                    pick = Some(id);
+                }
+            }
+        });
+        if let Some(id) = pick {
+            match &game_here {
+                Some(g) if *g == id => ui.data_mut(|d| d.remove::<(String, String)>(look_id)),
+                Some(g) => ui.data_mut(|d| d.insert_temp(look_id, (id, g.clone()))),
+                None => res::set_picked(&id),
+            }
+        }
+        if look.is_some() {
+            ui.label(RichText::new("Not where you are: back to it when you move, or pick \"Where you are\".").size(10.5).color(FAINT));
         }
         let Some((place, _)) = here else {
             ui.label(RichText::new("The game doesn't report your location on this build: pick it above.").size(11.5).color(DIM));
@@ -2914,12 +2961,21 @@ fn perf_card(ui: &mut Ui, live: &Value, ins: &crate::smart::Insights, sess: &cra
         // server under 10 fps) holds them red with a line below (these used to be voice callouts)
         let pc = if ins.connection_poor || ping >= 150.0 { BAD } else if ping >= 80.0 { WARN } else { OK };
         let sc = if ins.server_degraded || sfps < 10.0 { BAD } else if sfps < 20.0 { WARN } else { OK };
+        // the server's slowest frame: a stutter you feel even when the average fps is fine
+        let worst = g("/server/max_frame_time_ms");
+        let wc = if worst >= 250.0 { BAD } else if worst >= 100.0 { WARN } else { TEXT };
+        // which side holds your frame back: the slower of the CPU's threads, or the GPU
+        let (cpu, gpu) = (g("/main_thread_ms").max(g("/render_thread_ms")), g("/gpu_ms"));
+        let bound = if cpu <= 0.0 || gpu <= 0.0 { "CPU / GPU" } else if gpu >= cpu { "CPU / GPU · GPU-bound" } else { "CPU / GPU · CPU-bound" };
+        let mbit = |p: &str| g(p) / 1_000_000.0;
         let items = [
             ("Ping", RichText::new(format!("{ping:.0} ms")).size(15.0).strong().color(pc)),
             ("Loss", RichText::new(format!("{loss:.1}%")).size(15.0).strong().color(if loss > 0.0 || ins.connection_poor { BAD } else { TEXT })),
             ("Server", RichText::new(format!("{sfps:.0} fps · {:.0} hitches", g("/server/hitch_count"))).size(13.0).strong().color(sc)),
+            ("Server worst frame", RichText::new(format!("{worst:.0} ms")).size(13.0).strong().color(wc)),
             ("Your FPS", RichText::new(format!("{:.0} · {:.1} ms", g("/fps"), g("/frame_time_ms"))).size(13.0).strong()),
-            ("GPU", RichText::new(format!("{:.1} ms", g("/gpu_ms"))).size(13.0).strong()),
+            (bound, RichText::new(format!("{cpu:.1} · {gpu:.1} ms")).size(13.0).strong()),
+            ("Network Mbit/s", RichText::new(format!("in {:.2} · out {:.2}", mbit("/network/bits_per_second_in"), mbit("/network/bits_per_second_out"))).size(13.0).strong()),
             ("VRAM", RichText::new(format!("{:.1} / {:.0} GB", g("/vram/used_mb") / 1024.0, g("/vram/budget_mb") / 1024.0)).size(13.0).strong()),
         ];
         grid(ui, 2, &items, |ui, (k, v)| kv(ui, k, v.clone()));
@@ -3222,7 +3278,9 @@ fn operator_lights(ui: &mut Ui, a: &Value) {
                 ui.label(RichText::new("INACTIVE").size(11.0).strong().color(FAINT));
             }
         });
-        grid(ui, MODES.len(), &MODES, |ui, (m, label, fg, bg)| {
+        // one row of 9 where they fit; in a 1-wide column 3 rows of 3
+        let n = per_row(ui.available_width(), 46.0, &[9, 3]);
+        grid(ui, n, &MODES, |ui, (m, label, fg, bg)| {
             let lit = *m == op;
             Frame::new()
                 .fill(if lit { *bg } else { INSET })
@@ -3270,7 +3328,7 @@ fn in_turret(actor: Option<&Value>, turret: Option<&Value>) -> bool {
 
 /// The centre column in a turret: turret picture with guns, light amp, threat and ship speed in the
 /// corners, then the weapons, shields and hull, and warning lights. Parts the game doesn't send are left out.
-fn turret_column(ui: &mut Ui, v: &Value, weapons: Option<&Value>, turret: Option<&Value>, seat: &str, picture: Option<&egui::TextureHandle>, ins: &crate::smart::Insights) {
+fn turret_view(ui: &mut Ui, v: &Value, weapons: Option<&Value>, turret: Option<&Value>, seat: &str, picture: Option<&egui::TextureHandle>, ins: &crate::smart::Insights) {
     use crate::smart::Level;
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 380.0), Sense::hover());
     crate::steel::panel(ui, rect);
@@ -3323,11 +3381,6 @@ fn turret_column(ui: &mut Ui, v: &Value, weapons: Option<&Value>, turret: Option
             ui.painter().rect_stroke(rect, 2.0, Stroke::new(2.0_f32, BAD), egui::StrokeKind::Outside);
         }
     }
-    if let Some(w) = weapons {
-        card(ui, |ui| turret_weapons(ui, w));
-    }
-    shields_hull(ui, v, ins);
-    warning_lights(ui, v);
 }
 
 /// The Guns box colour while the WPN light is lit: amber for caution, red for major.
@@ -3372,7 +3425,7 @@ fn turret_weapons(ui: &mut Ui, w: &Value) {
     }
 }
 
-fn ship_column(ui: &mut Ui, v: &Value, picture: Option<&egui::TextureHandle>, ins: &crate::smart::Insights) {
+fn ship_view(ui: &mut Ui, v: &Value, picture: Option<&egui::TextureHandle>, ins: &crate::smart::Insights) {
     // ship view with four status boxes in the corners
     let w = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, 380.0), Sense::hover());
@@ -3458,16 +3511,19 @@ fn ship_column(ui: &mut Ui, v: &Value, picture: Option<&egui::TextureHandle>, in
         status_box(ui, br, "Boost", word, &reserve, col, false);
     }
 
-    shields_hull(ui, v, ins);
+}
 
+/// The ship's power switches.
+fn power_card(ui: &mut Ui, v: &Value) {
     if has(v, "/power") {
         card(ui, |ui| {
             header(ui, "Power", |_| {});
             let items: Vec<(&str, bool)> = POWER.iter().map(|(l, k)| (*l, b(v, &format!("/power/{k}")))).collect();
-            grid(ui, 9, &items, |ui, (l, on)| chip(ui, l, *on));
+            // one row of 9 where they fit; in a 1-wide column 3 rows of 3
+            let n = per_row(ui.available_width(), 46.0, &[9, 3]);
+            grid(ui, n, &items, |ui, (l, on)| chip(ui, l, *on));
         });
     }
-    warning_lights(ui, v);
 }
 
 fn warning_lights(ui: &mut Ui, v: &Value) {
@@ -3476,7 +3532,25 @@ fn warning_lights(ui: &mut Ui, v: &Value) {
             header(ui, "Warning lights", |_| {});
             let flash_on = (ui.input(|inp| inp.time) * 2.0) as i64 % 2 == 0;
             let items: Vec<(&str, i64)> = ANNUNCIATORS.iter().map(|k| (*k, annunciator(v, k))).collect();
-            grid(ui, 11, &items, |ui, (k, st)| {
+            // one row where all 11 fit; else the ship's systems on one row and the threats on the next
+            let one_row = per_row(ui.available_width(), 38.0, &[11, 6]) == 11;
+            let rows: Vec<&[(&str, i64)]> = if one_row { vec![&items[..]] } else { vec![&items[..6], &items[6..]] };
+            for (r, row) in rows.into_iter().enumerate() {
+                if r > 0 {
+                    ui.add_space(8.0);
+                }
+                warning_row(ui, row, if one_row { 11 } else { 6 }, flash_on);
+            }
+        });
+    }
+}
+
+/// One row of warning lights, `cols` to the row.
+fn warning_row(ui: &mut Ui, items: &[(&str, i64)], cols: usize, flash_on: bool) {
+    {
+        {
+            grid(ui, cols, items, |ui, &(k, st): &(&str, i64)| {
+                let st = &st;
                 let lit = !matches!(st, 3 | 5) || flash_on;
                 let (fg, bg, line) = match (*st, lit) {
                     (1, _) => (OK, INSET, LINE),
@@ -3491,10 +3565,12 @@ fn warning_lights(ui: &mut Ui, v: &Value) {
                     .inner_margin(Margin::symmetric(0, 6))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        ui.vertical_centered(|ui| ui.label(RichText::new(k.to_uppercase()).monospace().size(12.0).strong().color(fg)));
+                        // 5 letters (BOOST) fit the light: smaller type in a narrow column
+                        let size = (ui.available_width() / (5.0 * 0.68)).clamp(8.5, 12.0);
+                        ui.vertical_centered(|ui| ui.label(RichText::new(k.to_uppercase()).monospace().size(size).strong().color(fg)));
                     });
             });
-        });
+        }
     }
 }
 
@@ -3949,5 +4025,531 @@ mod clicks {
             self.frame(vec![button(true)], body);
             self.frame(vec![button(false)], body);
         }
+    }
+}
+
+// ------------------------------------------------------------ panels, columns and Arrange mode
+
+/// Arrange mode's blue.
+const ARR: Color32 = Color32::from_rgb(90, 175, 235);
+
+impl Cockpit {
+    /// The columns of a situation's arrangement, side by side.
+    fn draw_columns(&mut self, ui: &mut Ui, a: &crate::layout::Arrangement, full: Vec2, cx: &PanelCtx) {
+        let gap = 8.0;
+        let (widths, over) = crate::layout::widths(&a.columns, full.x, 330.0, gap);
+        self.arrange.panels.clear();
+        self.arrange.columns.clear();
+        let draw = |me: &mut Self, ui: &mut Ui| {
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+                for (ci, (c, w)) in a.columns.iter().zip(&widths).enumerate() {
+                    let rect = column(ui, &format!("col{ci}"), *w, full.y, |ui| {
+                        if me.arrange.on {
+                            me.column_head(ui, ci, c.wide, a.columns.len());
+                            ui.add_space(6.0);
+                        }
+                        // panels 10 apart; one with nothing to show takes no room at all (each is
+                        // drawn in a child first, and only one that drew something is given room)
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        let mut drawn = false;
+                        for (pi, id) in c.panels.iter().enumerate() {
+                            let left = ui.cursor().left();
+                            let top = ui.cursor().top() + if drawn { 10.0 } else { 0.0 };
+                            let space = Rect::from_min_size(pos2(left, top), Vec2::new(ui.available_width(), f32::INFINITY));
+                            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(space).layout(Layout::top_down(Align::Min)));
+                            child.spacing_mut().item_spacing.y = 10.0;
+                            me.panel(&mut child, id, c.wide, cx);
+                            let mut r = child.min_rect();
+                            if r.height() < 4.0 {
+                                if !me.arrange.on {
+                                    continue;
+                                }
+                                r = placeholder(&mut child, id, cx.situation);
+                            }
+                            ui.allocate_rect(Rect::from_min_max(pos2(left, ui.cursor().top()), r.max), Sense::hover());
+                            drawn = true;
+                            if me.arrange.on {
+                                me.arrange.panels.push((ci, pi, r));
+                                me.panel_overlay(ui, id, r, c.wide);
+                            }
+                        }
+                        if me.arrange.on && c.panels.is_empty() {
+                            ui.add_space(4.0);
+                            ui.label(RichText::new("Drop panels here").size(12.0).color(FAINT));
+                        }
+                    });
+                    me.arrange.columns.push(rect);
+                }
+            });
+        };
+        if over {
+            // more columns than the window is wide: it scrolls sideways
+            egui::ScrollArea::horizontal().id_salt("columns-wide").show(ui, |ui| draw(self, ui));
+        } else {
+            draw(self, ui);
+        }
+    }
+
+    /// One panel, by its id. Draws nothing when the game doesn't send what it shows.
+    fn panel(&mut self, ui: &mut Ui, id: &str, wide: bool, cx: &PanelCtx) {
+        let d = cx.data;
+        let veh = d.vehicle.unwrap_or(&Value::Null);
+        match id {
+            "body" => {
+                if let Some(a) = d.actor {
+                    // big in a wide column (on foot), compact beside the ship
+                    let fig = if !wide {
+                        230.0
+                    } else if self.autosize.on {
+                        560.0
+                    } else {
+                        (cx.full_y - 158.0).clamp(200.0, 600.0)
+                    };
+                    body_card(ui, a, fig, self.character.as_ref(), &self.insights);
+                }
+            }
+            "location" => {
+                if let Some(a) = d.actor {
+                    location_card(ui, a);
+                }
+            }
+            "contract" => {
+                if let Some(a) = d.actor {
+                    contract_card(ui, a);
+                }
+            }
+            "session" => {
+                if let Some(a) = d.actor {
+                    session_card(ui, a, &self.session);
+                }
+            }
+            "operator" => {
+                if let Some(a) = d.actor {
+                    operator_lights(ui, a);
+                }
+            }
+            "ship" => {
+                if let Some(v) = d.vehicle.filter(|_| cx.situation == "ship") {
+                    ship_view(ui, v, cx.ship_tex, &self.insights);
+                }
+            }
+            "turret" => {
+                if cx.situation == "turret" {
+                    let seat = d.actor.map(|a| s(a, "/state/seat_name_raw")).unwrap_or("");
+                    turret_view(ui, veh, d.weapons, d.turret, seat, self.turret_pic.as_ref(), &self.insights);
+                }
+            }
+            "ride" => {
+                if let Some(r) = cx.ride.filter(|_| cx.situation == "ride") {
+                    ride_view(ui, r, cx.ship_tex);
+                }
+            }
+            "shields" => {
+                if d.vehicle.is_some() || cx.situation == "turret" {
+                    shields_hull(ui, veh, &self.insights);
+                }
+            }
+            "power" => {
+                if let Some(v) = d.vehicle {
+                    power_card(ui, v);
+                }
+            }
+            "warnings" => {
+                if let Some(v) = d.vehicle {
+                    warning_lights(ui, v);
+                }
+            }
+            "fuel" => {
+                if let Some(v) = d.vehicle {
+                    fuel_strip(ui, v, &self.insights);
+                }
+            }
+            "environment" => {
+                if let Some(a) = d.actor {
+                    card(ui, |ui| on_foot_card(ui, a));
+                }
+            }
+            "flight" => {
+                if let Some(v) = d.vehicle {
+                    self.flight_card(ui, v);
+                }
+            }
+            "quantum" => {
+                if let Some(v) = d.vehicle {
+                    quantum_panel(ui, Some(v), &self.session, &self.insights);
+                }
+            }
+            "assists" => {
+                if let Some(v) = d.vehicle {
+                    // the turret's light amp is on the turret view in a turret
+                    assists_card(ui, v, if cx.situation == "turret" { None } else { d.turret });
+                }
+            }
+            "weapons" => {
+                // in a turret its guns are on Turret weapons
+                if let Some(w) = d.weapons.filter(|_| cx.situation != "turret") {
+                    card(ui, |ui| weapons(ui, w));
+                }
+            }
+            "turret_weapons" => {
+                if let Some(w) = d.weapons.filter(|_| cx.situation == "turret") {
+                    card(ui, |ui| turret_weapons(ui, w));
+                }
+            }
+            "jobs" => self.refinery.jobs_card(ui),
+            "resources" => resources_or_refinery(ui, cx.live),
+            "perf" => perf_card(ui, cx.live, &self.insights, &self.session),
+            _ => {}
+        }
+    }
+
+    /// In Arrange mode, above a column: 1 or 2 wide, and taking the column away.
+    fn column_head(&mut self, ui: &mut Ui, ci: usize, wide: bool, count: usize) {
+        let sit = self.arrange.situation;
+        let mut a = self.layouts.get(sit);
+        let mut changed = false;
+        Frame::new().fill(Color32::from_rgb(12, 26, 38)).stroke(Stroke::new(1.0_f32, ARR)).corner_radius(CornerRadius::same(6)).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("COLUMN {}", ci + 1)).size(11.5).strong().color(ARR));
+                for (label, w) in [("1 wide", false), ("2 wide", true)] {
+                    if ui.selectable_label(wide == w, RichText::new(label).size(12.0)).clicked() && wide != w {
+                        a.columns[ci].wide = w;
+                        changed = true;
+                    }
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if count > 1 && ui.small_button("Remove").on_hover_text("Take this column away: its panels go to the column on its left").clicked() {
+                        a.remove_column(ci);
+                        changed = true;
+                    }
+                });
+            });
+        });
+        if changed {
+            self.layouts.set(sit, a);
+        }
+    }
+
+    /// In Arrange mode, over a panel: its outline, name and the grip it's dragged by.
+    fn panel_overlay(&mut self, ui: &mut Ui, id: &str, r: Rect, wide: bool) {
+        let p = ui.painter().clone();
+        let lifted = self.arrange.dragging.as_deref() == Some(id);
+        p.rect_filled(r, 6.0, Color32::from_rgba_unmultiplied(0, 0, 0, if lifted { 170 } else { 70 }));
+        p.rect_stroke(r, 6.0, Stroke::new(if lifted { 2.5_f32 } else { 1.5_f32 }, ARR), egui::StrokeKind::Inside);
+        let name = format!("{}{}", crate::layout::panel_name(id), if wide { "  ·  2 wide" } else { "" });
+        let text = p.layout_no_wrap(name, FontId::proportional(13.0), Color32::from_rgb(200, 230, 250));
+        let tag = Rect::from_min_size(pos2(r.left() + 8.0, r.bottom() - 30.0), text.size() + Vec2::new(14.0, 8.0));
+        p.rect_filled(tag, 5.0, Color32::from_rgba_unmultiplied(10, 30, 45, 235));
+        p.galley(tag.min + Vec2::new(7.0, 4.0), text, Color32::WHITE);
+        // the grip, top right: six dots
+        let g = Rect::from_min_size(pos2(r.right() - 40.0, r.top() + 8.0), Vec2::new(30.0, 24.0));
+        let resp = ui.interact(g, egui::Id::new(("grip", id)), Sense::drag()).on_hover_cursor(egui::CursorIcon::Grab).on_hover_text("Drag to move. Drop on Hidden to take it off.");
+        p.rect_filled(g, 6.0, if resp.hovered() || lifted { ARR } else { Color32::from_rgb(30, 110, 170) });
+        for i in 0..3 {
+            for j in 0..2 {
+                p.circle_filled(pos2(g.left() + 11.0 + j as f32 * 8.0, g.top() + 7.0 + i as f32 * 5.0), 1.8, Color32::WHITE);
+            }
+        }
+        if resp.drag_started() {
+            self.arrange.dragging = Some(id.to_string());
+        }
+    }
+
+    /// Where a dragged panel would land: a column and a position, or Hidden.
+    fn drop_spot(&self, at: Pos2) -> Option<crate::layout::Spot> {
+        use crate::layout::Spot;
+        if self.arrange.shelf.is_some_and(|r| r.contains(at)) {
+            return Some(Spot::Hidden);
+        }
+        let ci = self.arrange.columns.iter().position(|r| at.x >= r.left() - 4.0 && at.x <= r.right() + 4.0)?;
+        let before = self.arrange.panels.iter().filter(|(c, _, r)| *c == ci && r.center().y < at.y).count();
+        Some(Spot::In(ci, before))
+    }
+
+    /// While dragging: the line where it lands and its name under the pointer; on release, the move.
+    fn arrange_drop(&mut self, ctx: &egui::Context) {
+        let Some(id) = self.arrange.dragging.clone() else { return };
+        let at = ctx.pointer_interact_pos();
+        let spot = at.and_then(|p| self.drop_spot(p));
+        let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("arrange-drag")));
+        if let Some(crate::layout::Spot::In(ci, pos)) = spot {
+            let col = self.arrange.columns[ci];
+            let mine: Vec<Rect> = self.arrange.panels.iter().filter(|(c, _, _)| *c == ci).map(|(_, _, r)| *r).collect();
+            let y = match (pos, mine.get(pos)) {
+                (0, Some(r)) => r.top() - 5.0,
+                (_, Some(r)) => r.top() - 5.0,
+                (_, None) => mine.last().map(|r| r.bottom() + 5.0).unwrap_or(col.top() + 40.0),
+            };
+            p.rect_filled(Rect::from_min_max(pos2(col.left(), y - 3.0), pos2(col.right(), y + 3.0)), 3.0, Color32::from_rgb(60, 200, 255));
+        }
+        if let Some(a) = at {
+            let text = p.layout_no_wrap(crate::layout::panel_name(&id).to_string(), FontId::proportional(14.0), Color32::WHITE);
+            let r = Rect::from_min_size(a + Vec2::new(14.0, 10.0), text.size() + Vec2::new(20.0, 12.0));
+            p.rect_filled(r, 6.0, Color32::from_rgb(20, 60, 90));
+            p.rect_stroke(r, 6.0, Stroke::new(1.5_f32, ARR), egui::StrokeKind::Inside);
+            p.galley(r.min + Vec2::new(10.0, 6.0), text, Color32::WHITE);
+        }
+        if ctx.input(|i| i.pointer.primary_released()) {
+            if let Some(to) = spot {
+                let sit = self.arrange.situation;
+                let mut a = self.layouts.get(sit);
+                a.move_panel(&id, to);
+                self.layouts.set(sit, a);
+            }
+            self.arrange.dragging = None;
+        }
+        ctx.request_repaint();
+    }
+
+    /// Arrange mode's bar, in place of the top bar.
+    fn arrange_bar(&mut self, ui: &mut Ui) {
+        let sit = self.arrange.situation;
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("ARRANGE").size(20.0).color(ARR));
+            ui.add_space(14.0);
+            let name = |s: &str| crate::layout::SITUATIONS.iter().find(|(k, _)| *k == s).map(|(_, n)| *n).unwrap_or("");
+            egui::ComboBox::from_id_salt("arrange-situation").selected_text(format!("Layout for: {}", name(sit))).show_ui(ui, |ui| {
+                for (k, n) in crate::layout::SITUATIONS {
+                    ui.selectable_value(&mut self.arrange.situation, k, *n);
+                }
+            });
+            ui.add_space(8.0);
+            let a = self.layouts.get(sit);
+            if ui.add_enabled(a.columns.len() < crate::layout::MAX_COLUMNS, egui::Button::new("Add column")).clicked() {
+                let mut a = a.clone();
+                a.add_column();
+                self.layouts.set(sit, a);
+            }
+            ui.label(RichText::new(format!("{} columns", a.columns.len())).size(12.5).color(DIM));
+            ui.add_space(8.0);
+            let z = ui.ctx().zoom_factor();
+            ui.label(RichText::new("Scale").size(12.5).color(DIM));
+            if ui.small_button("−").clicked() {
+                ui.ctx().set_zoom_factor(((z - 0.05) * 20.0).round() / 20.0);
+            }
+            ui.label(RichText::new(format!("{:.0}%", z * 100.0)).size(13.0).strong());
+            if ui.small_button("+").clicked() {
+                ui.ctx().set_zoom_factor((((z + 0.05) * 20.0).round() / 20.0).min(crate::layout::SCALES.1));
+            }
+            ui.add_space(8.0);
+            if ui.button("Reset to default").on_hover_text("Today's arrangement for this situation").clicked() {
+                self.layouts.set(sit, crate::layout::default_for(sit));
+            }
+            ui.label(RichText::new("Drag a panel by its grip. Drop it on Hidden to take it off.").size(12.0).color(FAINT));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if pill(ui, "Done", BLUE_TXT, BLUE_LINE).interact(Sense::click()).clicked() {
+                    self.arrange.on = false;
+                    self.arrange.dragging = None;
+                }
+            });
+        });
+        ui.add_space(4.0);
+    }
+
+    /// Arrange mode's shelf of hidden panels, along the bottom: drag them back, or drop panels on it.
+    fn arrange_shelf(&mut self, ui: &mut Ui) {
+        let a = self.layouts.get(self.arrange.situation);
+        let r = ui
+            .horizontal(|ui| {
+                ui.set_min_height(34.0);
+                ui.label(RichText::new("HIDDEN").size(12.5).strong().color(DIM));
+                if a.hidden.is_empty() {
+                    ui.label(RichText::new("Drop a panel here to take it off").size(12.0).color(FAINT));
+                }
+                for id in &a.hidden {
+                    let chip = pill(ui, crate::layout::panel_name(id), TEXT, ARR);
+                    let resp = ui.interact(chip.rect, egui::Id::new(("hidden", id)), Sense::drag()).on_hover_cursor(egui::CursorIcon::Grab).on_hover_text("Drag into a column to show it");
+                    if resp.drag_started() {
+                        self.arrange.dragging = Some(id.clone());
+                    }
+                }
+            })
+            .response
+            .rect;
+        self.arrange.shelf = Some(ui.max_rect().union(r));
+    }
+}
+
+/// In Arrange mode, a panel that has nothing to show here (no contract, not a mining ship...):
+/// a short box with its name, so it can still be moved.
+fn placeholder(ui: &mut Ui, id: &str, situation: &str) -> Rect {
+    let why = match (id, situation) {
+        ("ship", s) if s != "ship" => "Shows in a ship",
+        ("turret" | "turret_weapons", s) if s != "turret" => "Shows in a turret",
+        ("ride", s) if s != "ride" => "Shows in a ground vehicle or suit",
+        _ => "Nothing to show right now",
+    };
+    ui.scope(|ui| {
+        card(ui, |ui| {
+            ui.set_min_height(58.0); // room under the text for Arrange mode's name tag
+            ui.label(RichText::new(why).size(11.5).color(FAINT));
+        })
+    })
+    .response
+    .rect
+}
+
+
+// ------------------------------------------------------------ Star-Panel on a phone or tablet
+
+impl Cockpit {
+    /// What the web page shows: the window's live data and what it makes of it.
+    fn web_snapshot(&self, live: &Value, data: &Data) -> Value {
+        use serde_json::json;
+        let connected = b(live, "/connected");
+        let (title, sub) = match (data.vehicle, data.actor) {
+            (Some(v), _) => {
+                let mfr = s(v, "/manufacturer");
+                let ty = name(VTYPE, i(v, "/type"));
+                (if s(v, "/name").is_empty() { "Vehicle".to_string() } else { s(v, "/name").to_string() }, if mfr.is_empty() { ty.to_string() } else { format!("{mfr} · {ty}") })
+            }
+            (None, Some(a)) => {
+                let places: Vec<&str> = arr(a, "/state/location/hierarchy").iter().map(|p| s(p, "/display_name")).filter(|n| !n.is_empty()).collect();
+                (name(LOCOMOTION, i(a, "/state/locomotion")).to_string(), places.iter().rev().take(2).copied().collect::<Vec<_>>().join(" · "))
+            }
+            _ => ("Star-Panel".into(), String::new()),
+        };
+        let threat = match self.insights.threat {
+            crate::smart::Level::Calm => "calm",
+            crate::smart::Level::Amber => "alert",
+            crate::smart::Level::Red => "danger",
+        };
+        let status = if self.insights.landed {
+            ["Landed", "ok"]
+        } else if self.insights.space {
+            ["Space", "violet"]
+        } else {
+            ["Airborne", "bluet"]
+        };
+        let mining = crate::resources::category(live).and_then(|(cat, title)| {
+            let (place, here) = crate::resources::current_place(live)?;
+            let rows: Vec<Value> = crate::resources::get().rows_for(&place, cat).iter().take(14).map(|r| json!([r.item, r.value])).collect();
+            Some(json!({ "title": title, "place": crate::resources::place_name(&place), "here": here, "rows": rows }))
+        });
+        let settings = self.web.settings();
+        let buttons: Vec<Value> = settings
+            .buttons
+            .iter()
+            .filter_map(|id| crate::web::button(id))
+            .map(|&(id, label, _, press)| {
+                let (state, lit) = crate::web::button_state(id, live);
+                let press = match press {
+                    crate::web::Press::Tap => "tap",
+                    crate::web::Press::Hold(_) => "hold",
+                    crate::web::Press::Confirm => "confirm",
+                };
+                json!({ "id": id, "label": label, "state": state, "lit": lit, "press": press })
+            })
+            .collect();
+        let faces = data.vehicle.map(|v| arr(v, "/shields/faces").len()).unwrap_or(0);
+        let class = data.vehicle.map(|v| s(v, "/class_name")).unwrap_or("");
+        json!({
+            // cards whenever the window has them (as the window decides)
+            "connected": data.actor.is_some() || data.vehicle.is_some(),
+            "telemetry": connected,
+            "game_running": has(&self.snap, "/pid"),
+            "who": data.actor.map(|a| s(a, "/state/player_name")).unwrap_or(""),
+            "title": title,
+            "sub": sub,
+            "threat": { "level": threat, "reason": self.insights.threat_reason },
+            "status": status,
+            "ship_class": class,
+            "ship_pic": !class.is_empty() && self.web_ship == class,
+            "vehicle": data.vehicle,
+            "actor": data.actor,
+            "perf": crate::smart::perf_block(live),
+            "session": { "elapsed": self.session.elapsed(), "earned": self.session.earned(), "per_hour": self.session.per_hour(), "wallet": self.session.wallet },
+            "mining": mining,
+            "buttons": buttons,
+            "actions_on": crate::actions::shared().known().on(),
+            "shield_names": crate::shields::map(faces),
+        })
+    }
+
+    /// Options > Phone and tablet.
+    fn web_dialog(&mut self, ctx: &egui::Context) {
+        if !self.web_open {
+            return;
+        }
+        let mut open = true;
+        let mut st = self.web.settings();
+        let before = st.clone();
+        egui::Window::new("Phone and tablet").open(&mut open).collapsible(false).resizable(false).default_width(460.0).anchor(Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
+            ui.checkbox(&mut st.on, RichText::new("Open Star-Panel on phones and tablets on my home network").size(13.5));
+            ui.label(RichText::new("Off until you turn it on. Only devices you pair with the code below can see anything.").size(11.5).color(DIM));
+            if let Some(e) = self.web.error() {
+                ui.label(RichText::new(e).size(12.0).color(BAD));
+            }
+            if st.on && self.web.running() {
+                ui.add_space(8.0);
+                ui.separator();
+                ui.label(RichText::new("On the phone or tablet, open:").size(12.0).color(DIM));
+                let addr = crate::web::Web::address().unwrap_or_else(|| format!("http://<this PC's address>:{}", crate::web::PORT));
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&addr).size(18.0).strong().color(BLUE_TXT));
+                    if ui.small_button("Copy").clicked() {
+                        ui.ctx().copy_text(addr.clone());
+                    }
+                });
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("and enter the code").size(12.0).color(DIM));
+                    ui.label(RichText::new(self.web.code()).size(26.0).strong().monospace().color(TEXT));
+                    if ui.small_button("New code").on_hover_text("Each code pairs one device").clicked() {
+                        self.web.new_code();
+                    }
+                });
+                ui.label(RichText::new("Then on the device: Add to Home Screen, and it opens full-screen like an app. The phone and the PC must be on the same network.").size(11.0).color(FAINT));
+                #[cfg(windows)]
+                ui.label(RichText::new("Windows may ask whether Star-Panel may use the network: allow it on private networks.").size(11.0).color(WARN));
+            }
+            ui.add_space(8.0);
+            ui.separator();
+            ui.label(RichText::new("Paired devices").size(12.5).color(DIM));
+            if st.devices.is_empty() {
+                ui.label(RichText::new("None yet").size(12.0).color(FAINT));
+            }
+            let mut drop = None;
+            for (k, d) in st.devices.iter().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&d.name).size(13.0));
+                    let seen = if d.seen > 0 { crate::session::clock(d.seen) } else { String::new() };
+                    ui.label(RichText::new(format!("added {} · last seen {seen}", crate::session::clock(d.added))).size(11.0).color(FAINT));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.small_button("Remove").on_hover_text("It must pair again with a new code").clicked() {
+                            drop = Some(k);
+                        }
+                    });
+                });
+            }
+            if let Some(k) = drop {
+                st.devices.remove(k);
+            }
+            ui.add_space(8.0);
+            ui.separator();
+            ui.label(RichText::new("Buttons on the Controls tab (5.0, game actions on)").size(12.5).color(DIM));
+            egui::Grid::new("web-buttons").num_columns(3).spacing(Vec2::new(14.0, 4.0)).show(ui, |ui| {
+                for (k, (id, label, _, press)) in crate::web::BUTTONS.iter().enumerate() {
+                    let mut on = st.buttons.iter().any(|b| b == id);
+                    let text = if *press == crate::web::Press::Confirm { format!("{label} (hold)") } else { label.to_string() };
+                    if ui.checkbox(&mut on, text).changed() {
+                        if on {
+                            st.buttons.push(id.to_string());
+                        } else {
+                            st.buttons.retain(|b| b != id);
+                        }
+                    }
+                    if k % 3 == 2 {
+                        ui.end_row();
+                    }
+                }
+            });
+        });
+        if st != before {
+            self.web.set_settings(st);
+        }
+        self.web_open = open;
     }
 }

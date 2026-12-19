@@ -48,6 +48,19 @@ environment.
 |:---:|:---:|
 | ![Ship view](docs/images/window-ship.png) | ![On foot view](docs/images/window-on-foot.png) |
 
+**On a phone or tablet:** Options > **Phone and tablet**, tick the box, open the address it shows in
+the device's browser on your home network, and enter its 4-digit code once. You get the same cards
+(tabs on a phone, a grid on a tablet), live, and a Controls tab of buttons that ask the game to do an
+action (5.0, with [game actions](#game-actions-50) on). Add the page to the home screen to open it
+full-screen. It's off until you turn it on, only paired devices see anything, and nothing leaves your
+network; the connection isn't encrypted, so use it on a home network you trust.
+
+**Arrange the panels for your screen:** Options > **Arrange panels**. Drag panels between columns by
+their grip, add columns, make a column 1 or 2 wide, and drop panels you don't want on **Hidden**.
+Each situation (in a ship, in a turret, in a ground vehicle, on foot) keeps its own arrangement.
+**Scale** (also Ctrl+= and Ctrl+−) makes everything bigger for 1440p and 4K screens. Five columns
+fit a 1080p screen without scrolling. **Reset to default** brings back the standard arrangement.
+
 - **Body**: health and heart rate, with **oxygen, body temperature, food and water** as gauges
   either side of your character.
 - **Threat level** (Calm / Alert / Danger) from warning lights, shields, hull and health. A tone
@@ -469,7 +482,9 @@ How it behaves:
 - Use Star-Panel's **Profile switch** key rather than other plugins' profile keys, because
   OpenDeck lets only one plugin switch pages at a time.
 - **In combat** turns on with RADR / MISL / HIT warnings, shields or hull dropping, or your own
-  guns firing, and stays on for 60 s after the last sign.
+  guns firing, and stays on for 60 s after the last sign. The game's own "combat" operator mode
+  isn't a sign: 5.0 is in it for all ordinary flying with guns selected. It's the **Guns mode (5.0)**
+  state, for a page of its own.
 - Press the Auto profile key to pause or resume switching.
 - After you pick the same page by hand three times in the same situation, the key shows
   **rule idea**: one click in its settings adds that rule.

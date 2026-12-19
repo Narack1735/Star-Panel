@@ -1183,6 +1183,8 @@ fn func_look(which: &str, show: Show, st: &State) -> (Look, Option<i64>) {
         Show::OnOff(p) if !has(v, p) => Look::Dim,
         Show::OnOff(p) => on_off(b(v, p)),
         Show::Assist(k) if !b(v, &format!("/flight/settings/{k}/enabled")) => Look::Dim,
+        // G-safe switched off by boost while it lasts: amber
+        Show::Assist("ifcs_g_safe") if b(v, "/flight/settings/ifcs_g_safe_disabled_by_boost") => Look::Amber,
         Show::Assist(k) => match b(v, &format!("/flight/settings/{k}/active")) {
             false if k == "ifcs_coupled" => Look::Amber, // decoupled is the state to notice
             on => on_off(on),
@@ -1580,9 +1582,19 @@ fn info_face(action: &str, which: &str, gauge: bool, st: &State) -> Face {
                 "hit" => "HIT",
                 "misl" => "MISSILE",
                 "boost" => "BOOST",
+                "shaker" => "STICK SHAKER",
                 k => k,
             };
-            let state = st.section("vehicle").map(|v| annunciator(&v["state"], key)).unwrap_or(0);
+            // the stick shaker (5.0 force feedback: G limit, stall) lights like a major warning
+            let state = if key == "shaker" {
+                match st.section("force_feedback").map(|ff| f(ff, "/stick_shaker")) {
+                    Some(x) if x > 0.0 => 5,
+                    Some(_) => 1,
+                    None => 0,
+                }
+            } else {
+                st.section("vehicle").map(|v| annunciator(&v["state"], key)).unwrap_or(0)
+            };
             let on = !matches!(state, 3 | 5) || st.flash_on;
             let (lit, quiet) = match state {
                 1 => (None, GOOD),
@@ -1989,6 +2001,33 @@ mod keys50_tests {
             let show = |s: &State| format!("{:?}", info_face(action, "", false, s));
             assert_ne!(show(&st), show(&st0), "{action} key ignores the 5.0 data");
         }
+    }
+}
+
+#[cfg(test)]
+mod telemetry_5_0_keys {
+    use super::*;
+
+    fn state_of(live: &Value, f: impl FnOnce(&State) -> bool) -> bool {
+        let snap = Value::Null;
+        let ins = crate::smart::Insights::default();
+        let sess = crate::session::Session::new(false);
+        let st = State { live, snap: &snap, flash_on: true, ins: &ins, sess: &sess };
+        f(&st)
+    }
+
+    #[test]
+    fn stick_shaker_and_g_safe_off_by_boost() {
+        let live = |shake: f64, boost_off: bool| json!({ "sections": {
+            "vehicle": { "stale": false, "data": { "state": { "flight": { "settings": {
+                "ifcs_g_safe": { "enabled": true, "active": true }, "ifcs_g_safe_disabled_by_boost": boost_off } } } } },
+            "force_feedback": { "stale": false, "data": { "stick_shaker": shake, "gunfire": 0.0 } } } });
+        let lit = |l: &Value| state_of(l, |st| matches!(info_face("warning", "shaker", false, st), Face::Tile { lit: Some(_), .. }));
+        assert!(!lit(&live(0.0, false)), "quiet stick");
+        assert!(lit(&live(0.6, false)), "shaking");
+        let gsafe = |l: &Value| state_of(l, |st| matches!(func_look("gsafe", Show::Assist("ifcs_g_safe"), st).0, Look::Amber));
+        assert!(!gsafe(&live(0.0, false)));
+        assert!(gsafe(&live(0.0, true)), "boost switched G-safe off");
     }
 }
 

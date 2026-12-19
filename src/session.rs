@@ -556,13 +556,13 @@ impl Session {
             let cs = a.pointer("/state/crime_stat").and_then(Value::as_i64).unwrap_or(0);
             if let Some(prev) = self.crime.filter(|p| *p != cs) {
                 if cs > prev {
-                    self.notice("crime_stat_increased", format!("Crime stat {prev} → {cs}"));
+                    self.notice("crime_stat_increased", format!("Crime stat {prev} to {cs}"));
                     self.law = Some(("crime_up", Instant::now()));
                 } else if cs == 0 {
-                    self.notice("crime_stat_cleared", format!("Crime stat cleared ({prev} → 0)"));
+                    self.notice("crime_stat_cleared", format!("Crime stat cleared (was {prev})"));
                     self.law = Some(("crime_clear", Instant::now()));
                 } else {
-                    self.log(format!("Crime stat {prev} → {cs}"));
+                    self.log(format!("Crime stat {prev} to {cs}"));
                     self.law = Some(("crime_down", Instant::now()));
                 }
             }
@@ -789,7 +789,7 @@ impl Session {
             r.push_str(&format!("Contract: {title}{} (+{} aUEC)\n", if *n > 1 { format!(" x{n}") } else { String::new() }, thousands(*sum)));
         }
         if !self.trail.is_empty() {
-            r.push_str(&format!("Route: {}\n", self.trail.join(" → ")));
+            r.push_str(&format!("Route: {}\n", self.trail.join(" › ")));
         }
         if let Some(f) = self.server_fps() {
             r.push_str(&format!("Server: {} · average {:.0} fps\n", self.shard.as_deref().unwrap_or("unknown shard"), f));

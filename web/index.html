@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json">
+<title>Star-Panel</title>
+<style>
+  :root {
+    --bg: #070b11; --inset: #0e151e; --line: #1e2b3b; --line2: #2a3a4e;
+    --text: #d8e1ec; --dim: #7d8ca0; --faint: #56657a; --blue: #3aa8e8; --bluetxt: #7fd0ff;
+    --ok: #3ddc97; --warn: #f5b942; --bad: #ff5d6c; --violet: #b18cff;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Ubuntu, "Segoe UI", Roboto, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  button { font: inherit; color: inherit; }
+
+  header { position: sticky; top: 0; z-index: 5; background: rgba(7, 11, 17, .96); border-bottom: 1px solid var(--line); padding: 10px 16px 8px; display: flex; align-items: center; gap: 10px; }
+  .who { flex: 1; min-width: 0; }
+  .who small { display: block; color: var(--bluetxt); font-size: 11px; font-weight: 700; letter-spacing: .06em; min-height: 13px; }
+  .who b { display: block; font-size: 20px; font-weight: 400; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who span { color: var(--dim); font-size: 12px; }
+  .pill { border: 1px solid var(--line2); border-radius: 99px; padding: 4px 11px; font-size: 12px; font-weight: 700; color: var(--dim); white-space: nowrap; }
+  .pill.ok { color: var(--ok); border-color: #1f6a4c; } .pill.warn { color: var(--warn); border-color: #6a5020; } .pill.bad { color: var(--bad); border-color: #7a1f2a; }
+  .pill.live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); margin-right: 6px; vertical-align: 1px; }
+  .pill.live.on::before { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+
+  main { padding: 12px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); align-items: start; }
+  .card { background: url(carbon.png) center / 220px, #1b222b; border-radius: 10px; padding: 7px; box-shadow: inset 0 1px 0 #5a6470, inset 0 -1px 0 #0a0d10, 0 2px 8px #0008; }
+  .card > .in { background: linear-gradient(#0d1219, #0a0f15); border: 1px solid #000; border-radius: 6px; padding: 12px 14px 14px; box-shadow: inset 0 0 0 1px #ffffff0d; }
+  .card.wide { grid-column: span 2; }
+  .tag { display: inline-block; border: 1px solid #cfd6de; color: #e8edf2; font: 700 11px/1 "Ubuntu Mono", monospace; letter-spacing: .06em; padding: 4px 6px; margin-bottom: 10px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .kv small { display: block; color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+  .kv b { font-weight: 400; font-size: 17px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; } .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .big { font-size: 40px; font-weight: 300; }
+  .bar { height: 5px; border-radius: 3px; background: #1a2533; margin-top: 4px; overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 3px; }
+  /* as the window: one row where there's room, else 3 across (warning lights: systems, then threats) */
+  .card > .in { container-type: inline-size; }
+  .chips { display: grid; gap: 6px; grid-template-columns: repeat(3, 1fr); }
+  .chips.lights { grid-template-columns: repeat(6, 1fr); }
+  @container (min-width: 520px) { .chips { grid-template-columns: repeat(9, 1fr); } .chips.lights { grid-template-columns: repeat(11, 1fr); } }
+  .chip { border: 1px solid var(--line2); border-radius: 5px; padding: 6px 2px; font: 11px "Ubuntu Mono", monospace; letter-spacing: .03em; color: var(--faint); text-align: center; white-space: nowrap; overflow: hidden; }
+  .chip.on { color: var(--bluetxt); border-color: var(--blue); background: #0f2a3d; }
+  .chip.g { color: var(--ok); } .chip.a { color: var(--warn); border-color: #6a5020; } .chip.r { color: #fff; background: #7a1f2a; border-color: var(--bad); }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); } .dim { color: var(--dim); } .faint { color: var(--faint); } .violet { color: var(--violet); } .bluet { color: var(--bluetxt); }
+  .none { color: var(--faint); font-size: 13px; }
+
+  .ship { position: relative; height: 230px; background: radial-gradient(ellipse at 50% 55%, #1a2533 0, #0a0f15 70%); border-radius: 6px; overflow: hidden; }
+  .ship img { position: absolute; inset: 22px 10px 10px; width: calc(100% - 20px); height: calc(100% - 32px); object-fit: contain; }
+  .ship .box { position: absolute; background: #0a0f15cc; border: 1px solid var(--line2); border-radius: 6px; padding: 6px 10px; }
+  .ship .box small { display: block; color: var(--dim); font-size: 10px; text-transform: uppercase; } .ship .box b { font-weight: 400; font-size: 18px; }
+  .shield { display: flex; gap: 16px; align-items: center; } .ring { width: 104px; height: 104px; flex: none; }
+  .body { display: grid; grid-template-columns: 1fr 90px 1fr; gap: 8px; align-items: end; }
+  .body img { width: 90px; height: 150px; object-fit: contain; filter: drop-shadow(0 0 6px #3aa8e844); }
+  .vit { display: flex; gap: 10px; justify-content: center; height: 150px; align-items: flex-end; }
+  .vit div { width: 14px; height: 100%; background: #1a2533; border-radius: 3px; position: relative; }
+  .vit div i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 3px; }
+
+  .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .act { border: 1px solid var(--line2); background: linear-gradient(#152030, #0e1620); border-radius: 9px; padding: 10px 6px; text-align: center; font-weight: 600; font-size: 13px; min-height: 72px; display: flex; flex-direction: column; justify-content: center; gap: 4px; position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .act small { font-weight: 400; font-size: 11px; color: var(--dim); }
+  .act.on { border-color: var(--blue); } .act.on small { color: var(--bluetxt); }
+  .act.risky { border-color: #6a5020; } .act.risky small { color: var(--warn); }
+  .act:disabled { opacity: .45; }
+  .act.done { background: #1d4a6a; border-color: var(--bluetxt); } .act.fail { border-color: var(--bad); } .act.fail small { color: var(--bad); }
+  .act .fill { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--warn); width: 0; }
+  .note { color: var(--faint); font-size: 11.5px; margin-top: 10px; line-height: 1.4; }
+
+  nav { display: none; }
+  @media (max-width: 700px) {
+    main { grid-template-columns: 1fr; padding: 10px 10px 90px; }
+    .card.wide { grid-column: auto; }
+    .card[data-tab]:not(.show) { display: none; }
+    nav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: rgba(9, 14, 20, .97); border-top: 1px solid var(--line); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+    nav a { flex: 1; text-align: center; color: var(--dim); text-decoration: none; font-size: 11px; padding: 6px 0 2px; border-radius: 8px; }
+    nav a svg { display: block; margin: 0 auto 3px; width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    nav a.on { color: var(--bluetxt); background: #0f2a3d; }
+    .who b { font-size: 17px; }
+    header .wide-only { display: none; }
+  }
+
+  .pair { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+  .pair h1 { font-weight: 300; font-size: 28px; margin: 18px 0 6px; letter-spacing: .04em; }
+  .pair p { color: var(--dim); max-width: 380px; line-height: 1.5; }
+  .pair input { width: 220px; height: 72px; margin: 24px 0 16px; border: 1px solid var(--line2); border-radius: 10px; background: var(--inset); color: var(--text); font-size: 38px; letter-spacing: .5em; text-align: center; padding-left: .5em; }
+  .pair input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px #3aa8e833; }
+  .btn { background: var(--blue); color: #04121e; border: 0; border-radius: 10px; padding: 13px 30px; font-weight: 700; font-size: 15px; }
+  .logo { width: 64px; height: 64px; border-radius: 16px; background: url(carbon.png) center / 120px; box-shadow: inset 0 0 0 2px #5a6470; display: flex; align-items: center; justify-content: center; color: var(--bluetxt); font-weight: 700; font-size: 26px; }
+  #pairmsg { color: var(--bad); min-height: 20px; }
+  .wait { padding: 60px 20px; text-align: center; color: var(--dim); grid-column: 1 / -1; }
+  .wait b { display: block; color: var(--text); font-weight: 300; font-size: 24px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<section id="pair" class="pair" hidden>
+  <div class="logo">SP</div>
+  <h1>STAR-PANEL</h1>
+  <p>Enter the code shown in Star-Panel on your PC<br><span class="dim">(Options &gt; Phone and tablet)</span></p>
+  <input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" aria-label="Code">
+  <button class="btn" id="pairbtn">Connect</button>
+  <p id="pairmsg"></p>
+  <p style="font-size:12px;margin-top:20px">Only on your home network. This device is remembered: you won't be asked again.</p>
+</section>
+
+<div id="dash" hidden>
+  <header>
+    <div class="who"><small id="who"></small><b id="title">STAR-PANEL</b><span id="sub"></span></div>
+    <span class="pill" id="threat" hidden></span>
+    <span class="pill live wide-only" id="live">Connecting</span>
+  </header>
+  <main id="cards"></main>
+  <nav>
+    <a href="#ship" data-tab="ship"><svg viewBox="0 0 24 24"><path d="M3 14l9-9 9 9-4 1-5-4-5 4z"/></svg>Ship</a>
+    <a href="#controls" data-tab="controls"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Controls</a>
+    <a href="#me" data-tab="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></svg>Me</a>
+    <a href="#info" data-tab="info"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Info</a>
+  </nav>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const at = (o, p) => p.split("/").filter(Boolean).reduce((x, k) => (x == null ? undefined : x[k]), o);
+const frac = x => (x == null ? null : x > 1.5 ? Math.min(1, x / 100) : Math.max(0, Math.min(1, x)));
+const pct = x => (x == null ? "—" : Math.round(frac(x) * 100) + "%");
+const num = (x, d = 0) => (x == null || !isFinite(x) ? "—" : Number(x).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d }));
+const dist = m => (m == null || m > 1e30 ? "—" : m >= 1e9 ? num(m / 1e9, 2) + " Gm" : m >= 1e6 ? num(m / 1e6, 1) + " Mm" : m >= 1e3 ? num(m / 1e3, 1) + " km" : num(m) + " m");
+const dur = s => (s == null ? "—" : s >= 3600 ? Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m" : s >= 60 ? Math.floor(s / 60) + "m " + Math.round(s % 60) + "s" : Math.round(s) + " s");
+const level = x => (x >= 0.5 ? "var(--ok)" : x >= 0.2 ? "var(--warn)" : "var(--bad)");
+const bar = (x, col) => `<div class="bar"><i style="width:${Math.round((frac(x) ?? 0) * 100)}%;background:${col}"></i></div>`;
+const card = (tab, inner, wide) => `<section class="card${wide ? " wide" : ""}" data-tab="${tab}"><div class="in">${inner}</div></section>`;
+const tag = (t, right = "") => `<div class="row"><span class="tag">${t}</span>${right}</div>`;
+
+let S = null, tab = (location.hash || "#ship").slice(1), pressing = null, results = {};
+
+// ------------------------------------------------------------ the cards
+function shipCard(v) {
+  const g = at(v, "flight/state/gear"), doors = at(v, "doors/open_state");
+  const gear = { 1: ["Up", "ok"], 2: ["Down…", "warn"], 3: ["Down", "bad"], 4: ["Up…", "warn"] }[g];
+  const st = S.status || ["", ""];
+  const box = (style, k, val, cls) => val ? `<div class="box" style="${style}"><small>${k}</small><b class="${cls || ""}">${esc(val)}</b></div>` : "";
+  const pic = S.ship_pic ? `<img src="/ship?c=${encodeURIComponent(S.ship_class || "")}" alt="">` : "";
+  return card("ship", `<div class="ship">${pic}
+    ${box("left:10px;top:10px", "Gear", gear && gear[0], gear && gear[1])}
+    ${box(`left:${gear ? 84 : 10}px;top:10px`, "Status", st[0], st[1])}
+    ${box("right:10px;top:10px", "Lights", v.lights_enabled == null ? "" : v.lights_enabled ? "On" : "Off", v.lights_enabled ? "bluet" : "dim")}
+    ${box("left:10px;bottom:10px", "Doors", { 1: "Open", 2: "Closed" }[doors], doors === 1 ? "warn" : "")}
+  </div>`, true);
+}
+
+function ring(faces, names, levelNow) {
+  // faces round the ring, nose up, as the window's face map names them (one face: one ring)
+  const n = faces.length, R = 42, c = 50;
+  const mid = { front: -90, right: 0, back: 90, left: 180 };
+  let parts = [];
+  if (n <= 1) parts = [[-90, 180, faces[0] ?? levelNow]];
+  else faces.forEach((f, k) => { const m = mid[names[k]]; if (m != null) parts.push([m, n === 2 ? 86 : 41, f]); });
+  const arc = (m, h, f) => {
+    const a0 = (m - h) * Math.PI / 180, a1 = (m + h) * Math.PI / 180, big = h * 2 > 180 ? 1 : 0;
+    const p = a => [c + R * Math.cos(a), c + R * Math.sin(a)];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1 - (h >= 180 ? 0.001 : 0));
+    return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${R} 0 ${big} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${f == null ? "#1a2533" : frac(f) >= 0.5 ? "var(--blue)" : level(frac(f))}"/>`;
+  };
+  return `<svg class="ring" viewBox="0 0 100 100"><g fill="none" stroke-width="9">${parts.map(([m, h, f]) => arc(m, h, f)).join("")}</g>
+    <text x="50" y="57" text-anchor="middle" fill="#d8e1ec" font-size="20">${pct(levelNow)}</text></svg>`;
+}
+
+function shieldsCard(v) {
+  const sh = v.shields; if (!sh && v.health == null) return "";
+  return card("ship", tag("SHIELDS AND HULL") + `<div class="shield">${sh ? ring(sh.faces || [], S.shield_names || [], sh.level) : ""}
+    <div style="flex:1">
+      ${sh ? `<div class="kv"><small>Shield level</small><b>${pct(sh.level)}</b></div>${bar(sh.level, "var(--blue)")}` : ""}
+      ${v.health != null ? `<div class="kv" style="margin-top:10px"><small>Hull</small><b>${pct(v.health)}</b></div>${bar(v.health, level(frac(v.health)))}` : ""}
+    </div></div>`);
+}
+
+function flightCard(v) {
+  const i = p => at(v, "flight/instruments/" + p);
+  const alt = i("altitude"), radar = i("radar_altitude"), vs = i("vertical_speed_indicator") || 0;
+  const mm = { 1: "NAV", 2: "SCM", 3: "STEALTH" }[at(v, "master_mode/mode")];
+  const h2 = i("hydrogen_fuel"), qt = i("quantum_fuel");
+  return card("ship", tag("FLIGHT", mm ? `<span class="pill">${mm}</span>` : "") + `
+    <div class="row" style="justify-content:flex-start;gap:8px"><span class="big">${num(i("speed"))}</span><span class="dim">M/S</span></div>
+    <div class="grid4" style="margin-top:8px">
+      <div class="kv"><small>Hdg</small><b>${num((i("heading") || 0) % 360)}°</b></div>
+      <div class="kv"><small>Alt</small><b>${dist(alt)}</b></div>
+      <div class="kv"><small>Radar</small><b>${dist(radar)}</b></div>
+      <div class="kv"><small>Climb</small><b class="${vs > 0.5 ? "ok" : vs < -0.5 ? "warn" : ""}">${vs > 0.5 ? "+" : ""}${num(vs)}</b></div>
+    </div>
+    <div class="row" style="margin-top:12px;align-items:stretch">
+      <div style="flex:1"><div class="kv"><small>Hydrogen</small><b>${pct(h2)}</b></div>${bar(h2, h2 != null && frac(h2) < 0.2 ? "var(--bad)" : "var(--blue)")}</div>
+      <div style="flex:1"><div class="kv"><small>Quantum fuel</small><b>${pct(qt)}</b></div>${bar(qt, qt != null && frac(qt) < 0.2 ? "var(--bad)" : "var(--violet)")}</div>
+    </div>`);
+}
+
+function quantumCard(v) {
+  const q = v.quantum_travel; if (!q || !(q.state > 1)) return "";
+  const [word, cls] = { 2: ["READY", "ok"], 3: ["ALIGNING", "warn"], 4: ["TRAVELING", "violet"], 5: ["COOLDOWN", "bluet"] }[q.state] || ["", "dim"];
+  return card("ship", tag("QUANTUM", `<span class="${cls}" style="font-size:12px;font-weight:700">${word}</span>`) + `
+    <div style="font-size:20px">${esc(at(q, "destination/display_name") || "No destination")}</div>
+    ${q.state === 4 && q.remaining_distance_m != null ? "" : bar(q.spool_ratio, "var(--violet)")}
+    <div class="grid2" style="margin-top:10px"><div class="kv"><small>ETA</small><b>${q.eta_seconds == null ? "—" : dur(q.eta_seconds)}</b></div>
+      <div class="kv"><small>Remaining</small><b>${dist(q.remaining_distance_m)}</b></div></div>`);
+}
+
+const MODES = [[2, "FLIGHT"], [3, "COMBAT"], [4, "TURRET"], [5, "MISSILE"], [6, "SCAN"], [7, "MINING"], [8, "QUANTUM"], [9, "REFUEL"], [11, "SALVAGE"]];
+const POWER = [["PLANT", "powerplants"], ["ENGINE", "engines"], ["WEAPON", "weapons"], ["SHIELD", "shield_generators"], ["EMITTER", "shield_emitters"], ["COOLER", "coolers"], ["SENSOR", "sensors"], ["LIFE", "life_support"], ["GRAVITY", "gravity_generators"]];
+const LIGHTS = ["pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl", "boost"];
+
+function systemsCard(v, a) {
+  const op = at(a, "state/operator_mode");
+  let h = "";
+  if (op != null) h += tag("OPERATOR MODE") + `<div class="chips">${MODES.map(([m, l]) => `<span class="chip${m === op ? " on" : ""}">${l}</span>`).join("")}</div>`;
+  if (v.power) h += `<div style="margin-top:14px">${tag("POWER")}</div><div class="chips">${POWER.map(([l, k]) => `<span class="chip${v.power[k] ? " on" : ""}">${l}</span>`).join("")}</div>`;
+  if (v.annunciators) {
+    const blink = Date.now() % 1000 < 500;
+    h += `<div style="margin-top:14px">${tag("WARNING LIGHTS")}</div><div class="chips lights">${LIGHTS.map(k => {
+      const st = v.annunciators[k] ?? (k === "boost" ? at(v, "flight/instruments/boost/annunciator") : null);
+      const lit = !(st === 3 || st === 5) || blink;
+      const cls = st === 1 ? "g" : (st === 3 || st === 4) && lit ? "a" : (st === 5 || st === 6) && lit ? "r" : "";
+      return `<span class="chip ${cls}">${k.toUpperCase()}</span>`;
+    }).join("")}</div>`;
+  }
+  return h ? card("ship", h) : "";
+}
+
+function bodyCard(a) {
+  const vit = a.vitals || {};
+  const g = k => { const x = vit[k]; return x && x.max ? x.current / x.max : null; };
+  const health = g("health"), oxy = g("oxygen"), food = g("hunger"), water = g("thirst");
+  const t = at(vit, "body_temperature/current");
+  const col = x => (x == null ? "#1a2533" : level(x));
+  const vbar = (x, c) => `<div><i style="height:${Math.round((x ?? 0) * 100)}%;background:${c}"></i></div>`;
+  const ok = (health ?? 1) >= 0.5 && (oxy ?? 1) >= 0.2;
+  return card("me", tag("BODY", `<span class="${ok ? "ok" : "bad"}" style="font-size:11px;font-weight:700">${ok ? "HEALTHY" : "HURT"}</span>`) + `
+    <div class="body">
+      <div class="vit">${vbar(oxy, "var(--blue)")}${vbar(t == null ? null : Math.max(0, Math.min(1, (t - 30) / 12)), "var(--blue)")}</div>
+      <img src="character.png" alt="">
+      <div class="vit">${vbar(food, col(food))}${vbar(water, col(water))}</div>
+    </div>
+    <div class="grid4" style="margin-top:6px;text-align:center;font-size:11px">
+      <span class="dim">O2 ${oxy == null ? "—" : Math.round(oxy * 100) + "%"}</span><span class="dim">${t == null ? "—" : num(t, 1) + "°"}</span>
+      <span class="${food != null && food < 0.2 ? "warn" : "dim"}">Food ${food == null ? "—" : Math.round(food * 100) + "%"}</span>
+      <span class="${water != null && water < 0.2 ? "warn" : "dim"}">Water ${water == null ? "—" : Math.round(water * 100) + "%"}</span></div>
+    <div class="grid2" style="margin-top:12px"><div class="kv"><small>Health</small><b>${health == null ? "—" : Math.round(health * 100)}</b>${bar(health, col(health))}</div>
+      <div class="kv"><small>Heart</small><b>${vit.heart_rate ? num(vit.heart_rate) : "—"}</b></div></div>`);
+}
+
+function locationCard(a) {
+  const loc = at(a, "state/location"); if (!loc) return "";
+  const places = (loc.hierarchy || []).map(p => p.display_name).filter(Boolean);
+  const here = places[places.length - 1] || "Unknown", above = places.slice(0, -1).join(" › ");
+  const cs = at(a, "state/crime_stat") || 0;
+  return card("me", tag("LOCATION", loc.armistice_zone ? `<span class="pill ok">Armistice</span>` : "") + `
+    <div style="font-size:19px">${esc(here)}</div><div class="dim" style="font-size:12px">${esc(above)}</div>
+    <div class="grid2" style="margin-top:10px"><div class="kv"><small>Jurisdiction</small><b style="font-size:14px">${esc(at(loc, "jurisdiction/display_name") || "—")}</b></div>
+      <div class="kv"><small>Crime stat</small><b class="${cs > 0 ? "bad" : "ok"}">${cs > 0 ? cs : "None"}</b></div></div>`);
+}
+
+function contractCard(a) {
+  const c = at(a, "state/tracked_contract/details"); if (!c) return "";
+  const done = c.objectives_completed || 0, total = c.objectives_total || 0;
+  const left = c.ends_at_unix_ms ? (c.ends_at_unix_ms - Date.now()) / 1000 : null;
+  return card("me", tag("CONTRACT", total ? `<span class="dim">${done}/${total}</span>` : "") + `
+    <div style="font-size:17px">${esc(c.title || "Untitled contract")}</div><div class="dim" style="font-size:12px">${esc(c.giver_name || "")}</div>
+    ${at(c, "current_objective/text") ? `<div style="margin-top:8px;color:var(--bluetxt);font-size:13px">› ${esc(at(c, "current_objective/text"))}</div>` : ""}
+    ${total ? bar(done / total, "var(--blue)") : ""}${left != null && left > 0 ? `<div class="dim" style="font-size:11px;margin-top:4px">${dur(left)} left</div>` : ""}`);
+}
+
+function sessionCard() {
+  const s = S.session; if (!s) return "";
+  return card("info", tag("SESSION", `<span class="dim">${dur(s.elapsed)}</span>`) + `
+    <div class="row"><span class="dim">Earned</span><b style="font-weight:400;font-size:18px">${num(s.earned)} aUEC</b></div>
+    <div class="row"><span class="dim">Per hour</span><span>${s.per_hour == null ? "—" : num(s.per_hour)}</span></div>
+    <div class="row" style="margin-top:6px"><span class="dim">Wallet</span><span>${s.wallet == null ? "—" : num(s.wallet) + " aUEC"}</span></div>`);
+}
+
+function miningCard() {
+  const m = S.mining; if (!m) return "";
+  return card("info", tag(esc(m.title.toUpperCase()), `<span class="dim" style="font-size:12px">${esc(m.place)}${m.here ? " · here" : ""}</span>`) +
+    (m.rows.length ? m.rows.map(([k, val]) => `<div class="row"><span>${esc(k)}</span><span class="dim">${esc(val)}</span></div>`).join("") : `<div class="none">The map lists none here.</div>`));
+}
+
+function perfCard() {
+  const d = S.perf; if (!d) return "";
+  const ping = at(d, "network/ping_ms"), loss = at(d, "network/packet_loss_percent"), sf = at(d, "server/fps");
+  return card("info", tag("SERVER AND PERFORMANCE", `<span class="dim" style="font-size:11px">${esc(d.shard_name || "")}</span>`) + `
+    <div class="grid2">
+      <div class="kv"><small>Ping</small><b class="${ping >= 150 ? "bad" : ping >= 80 ? "warn" : "ok"}">${num(ping)} ms</b></div>
+      <div class="kv"><small>Loss</small><b class="${loss > 0 ? "bad" : ""}">${num(loss, 1)}%</b></div>
+      <div class="kv"><small>Server</small><b class="${sf < 10 ? "bad" : sf < 20 ? "warn" : "ok"}">${num(sf)} fps</b></div>
+      <div class="kv"><small>Your FPS</small><b>${num(d.fps)}</b></div>
+    </div>`);
+}
+
+function controlsCard() {
+  const bs = S.buttons || [];
+  if (!bs.length) return card("controls", tag("GAME ACTIONS") + `<div class="none">No buttons chosen. Pick them in Star-Panel on your PC: Options &gt; Phone and tablet.</div>`);
+  const on = S.actions_on;
+  return card("controls", tag("GAME ACTIONS", `<span class="${on ? "ok" : "warn"}" style="font-size:12px">${on ? "On" : "Off"}</span>`) + `
+    <div class="acts">${bs.map(b => {
+      const r = results[b.id], risky = b.press === "confirm";
+      const cls = ["act", b.lit ? "on" : "", risky ? "risky" : "", r ? (r.ok ? "done" : "fail") : ""].join(" ");
+      const sub = r ? r.said : b.state;
+      return `<button class="${cls}" data-b="${b.id}" data-press="${b.press}" ${on ? "" : "disabled"}>${esc(b.label)}<small>${esc(sub || (risky ? "Hold 1 s" : ""))}</small><span class="fill"></span></button>`;
+    }).join("")}</div>
+    <div class="note">${on ? "The game does each action itself: the game window needn't be in front." : "Turn on game actions in Star-Panel (Telemetry check) and in the game (Options &gt; FOIP: Game Telemetry Actions)."}</div>`);
+}
+
+function render() {
+  if (!S) return;
+  const a = S.actor, v = S.vehicle;
+  $("who").textContent = (S.who || "").toUpperCase();
+  $("title").textContent = (S.title || "Star-Panel").toUpperCase();
+  $("sub").textContent = S.sub || "";
+  const t = S.threat || {}; const th = $("threat");
+  th.hidden = !S.connected; th.className = "pill " + ({ calm: "ok", alert: "warn", danger: "bad" }[t.level] || "");
+  th.textContent = { calm: "Calm", alert: "Alert", danger: "Danger" }[t.level] || "";
+  let h = "";
+  if (!S.connected) h = `<div class="wait"><b>${S.game_running ? "Waiting for the game's telemetry" : "Star Citizen isn't running"}</b>Star-Panel on your PC is connected; the cards come when the game sends them.</div>`;
+  else {
+    if (v) h += shipCard(v) + shieldsCard(v) + flightCard(v) + quantumCard(v);
+    h += systemsCard(v || {}, a || {});
+    h += controlsCard();
+    if (a) h += bodyCard(a) + locationCard(a) + contractCard(a);
+    h += sessionCard() + miningCard() + perfCard();
+  }
+  if (pressing) return; // don't redraw under a finger holding a button
+  $("cards").innerHTML = h;
+  showTab();
+}
+
+function showTab() {
+  document.querySelectorAll(".card[data-tab]").forEach(c => c.classList.toggle("show", c.dataset.tab === tab));
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === tab));
+}
+addEventListener("hashchange", () => { tab = (location.hash || "#ship").slice(1); showTab(); });
+
+// ------------------------------------------------------------ buttons: tap, or hold for the risky ones
+async function send(id) {
+  try {
+    const r = await fetch("/api/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ button: id }) });
+    const j = await r.json();
+    results[id] = { ok: !!j.ok, said: j.said || (j.ok ? "Done" : "Not done") };
+  } catch { results[id] = { ok: false, said: "No connection" }; }
+  if (navigator.vibrate) navigator.vibrate(results[id].ok ? 30 : [40, 60, 40]);
+  setTimeout(() => { delete results[id]; render(); }, 1800);
+  render();
+}
+$("cards").addEventListener("pointerdown", e => {
+  const b = e.target.closest("button.act"); if (!b || b.disabled) return;
+  if (b.dataset.press !== "confirm") { send(b.dataset.b); return; }
+  const fill = b.querySelector(".fill"), start = performance.now();
+  pressing = { id: b.dataset.b, timer: null };
+  const step = () => {
+    const t = (performance.now() - start) / 1000; fill.style.width = Math.min(100, t * 100) + "%";
+    if (t >= 1) { const id = pressing.id; pressing = null; fill.style.width = "0"; send(id); return; }
+    pressing.timer = requestAnimationFrame(step);
+  };
+  pressing.timer = requestAnimationFrame(step);
+});
+const release = () => { if (!pressing) return; cancelAnimationFrame(pressing.timer); pressing = null; render(); };
+["pointerup", "pointercancel", "pointerleave"].forEach(ev => $("cards").addEventListener(ev, release, true));
+
+// ------------------------------------------------------------ pairing and the live stream
+async function start() {
+  const me = await fetch("/api/me").then(r => r.json()).catch(() => ({ paired: false }));
+  $("pair").hidden = me.paired; $("dash").hidden = !me.paired;
+  if (!me.paired) { $("code").focus(); return; }
+  const es = new EventSource("/api/live");
+  es.onmessage = e => { S = JSON.parse(e.data); $("live").classList.add("on"); $("live").textContent = "Live"; render(); };
+  es.onerror = () => { $("live").classList.remove("on"); $("live").textContent = "Reconnecting"; };
+}
+async function pair() {
+  const code = $("code").value.trim();
+  const r = await fetch("/api/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) }).catch(() => null);
+  if (r && r.ok) { start(); return; }
+  $("pairmsg").textContent = r ? (await r.json()).error : "Can't reach Star-Panel";
+  $("code").select();
+}
+$("pairbtn").addEventListener("click", pair);
+$("code").addEventListener("input", e => { if (e.target.value.length === 4) pair(); });
+setInterval(() => { if (S && !pressing && S.vehicle && S.vehicle.annunciators) render(); }, 500); // blinking lights
+start();
+</script>
+</body>
+</html>

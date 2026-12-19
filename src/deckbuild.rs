@@ -755,10 +755,10 @@ fn rules(names: &[(&str, String)]) -> Vec<Value> {
             r.push(json!({ "state": state, "ship": "", "career": "", "role": role, "profile": p }));
         }
     };
-    // missile mode is chosen on purpose, so it wins over combat (5.0 operator mode)
+    // missile mode and a turret are chosen on purpose, so they win over combat
     add("missile", "", "missiles");
-    add("combat", "", "combat");
     add("turret", "", "turret");
+    add("combat", "", "combat");
     add("ground_vehicle", "", "ground");
     add("on_foot", "", "onfoot");
     add("powered_off", "", "startup");
@@ -868,6 +868,15 @@ mod tests {
         assert_eq!(k[3]["settings"]["look"], "hud", "other settings are kept");
         assert_eq!(k[4]["settings"]["which"], "gear", "keys on current actions are left alone");
         assert_eq!(k[6]["children"][0]["action"]["uuid"], format!("{PREFIX}status"));
+    }
+
+    /// Chosen on purpose, missile mode and a turret come before "In combat".
+    #[test]
+    fn turret_and_missiles_before_combat() {
+        let names: Vec<(&str, String)> = ["missiles", "combat", "turret", "flight"].iter().map(|p| (*p, format!("SP {p}"))).collect();
+        let order: Vec<String> = rules(&names).iter().map(|r| r["state"].as_str().unwrap().to_string()).collect();
+        let at = |s: &str| order.iter().position(|x| x == s).unwrap();
+        assert!(at("missile") < at("combat") && at("turret") < at("combat"), "{order:?}");
     }
 
     #[test]
