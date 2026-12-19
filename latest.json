@@ -1,7 +1,7 @@
 {
   "app": {
-    "version": "1.2.0",
-    "notes": "Game actions on 5.0: deck keys and voice can have the game do its own actions, with no key bound and no window focus. 16 new deck keys (quantum, operator modes, scan, turrets), 35 new voice commands (Linux), quantum callouts, and bubble shields on the dials."
+    "version": "1.3.0",
+    "notes": "Arrange the window's panels and scale them for any screen, Star-Panel on your phone or tablet, tracked contracts show again, the Combat page only in a real fight, your character's name, and more on the performance card."
   },
   "data2": {
     "pack": 6,
