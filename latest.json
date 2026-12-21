@@ -1,18 +1,18 @@
 {
   "app": {
-    "version": "1.3.0",
-    "notes": "Arrange the window's panels and scale them for any screen, Star-Panel on your phone or tablet, tracked contracts show again, the Combat page only in a real fight, your character's name, and more on the performance card."
+    "version": "1.4.0",
+    "notes": "Pictures of every craftable item and every Wikelo reward (click to enlarge), with each item's size, grade, class, description and stats on its card, the right maker on 1,250 more blueprints, and paint variants in their own paint."
   },
   "data2": {
-    "pack": 6,
+    "pack": 7,
     "format": 2,
     "game": "PTU 5.0.205.26720",
-    "size": 440011
+    "size": 508586
   },
   "data": {
-    "pack": 6,
+    "pack": 7,
     "format": 1,
     "game": "PTU 5.0.205.26720",
-    "size": 4836938
+    "size": 4905458
   }
 }
