@@ -25,6 +25,7 @@ enum Pick {
 
 pub struct BlueprintsUi {
     pub open: bool,
+    pictures: crate::pictures::Pictures,
     store: Arc<Mutex<Store>>,
     pick: Pick,
     tab: Tab,
@@ -67,6 +68,11 @@ impl Row<'_> {
     fn name(&self) -> &str {
         self.bp.map(|b| b.name.as_str()).or(self.owned.as_ref().map(|o| o.name.as_str())).unwrap_or("")
     }
+
+    /// As it's shown: without an ammo item's "(15 cap)".
+    fn shown(&self) -> &str {
+        bp::shown_name(self.name())
+    }
 }
 
 fn craft_time(s: u32) -> String {
@@ -96,6 +102,7 @@ impl BlueprintsUi {
     fn with(store: Arc<Mutex<Store>>) -> Self {
         let home = std::env::var_os("HOME").or(std::env::var_os("USERPROFILE")).map(std::path::PathBuf::from).unwrap_or_default();
         BlueprintsUi {
+            pictures: Default::default(),
             open: std::env::var("SC_NETMON_VIEW").map(|v| v.starts_with("blueprints")).unwrap_or(false),
             store,
             pick: Pick::All,
@@ -470,8 +477,8 @@ impl BlueprintsUi {
                     }
                     let p = ui.painter();
                     let name_w = w * 0.48 - (x - rect.left());
-                    let g = p.layout(r.name().to_string(), FontId::proportional(13.0), if dim { DIM } else { TEXT }, name_w - 6.0);
-                    let g = if g.rows.len() > 1 { p.layout_no_wrap(format!("{}…", r.name().chars().take(30).collect::<String>()), FontId::proportional(13.0), if dim { DIM } else { TEXT }) } else { g };
+                    let g = p.layout(r.shown().to_string(), FontId::proportional(13.0), if dim { DIM } else { TEXT }, name_w - 6.0);
+                    let g = if g.rows.len() > 1 { p.layout_no_wrap(format!("{}…", r.shown().chars().take(30).collect::<String>()), FontId::proportional(13.0), if dim { DIM } else { TEXT }) } else { g };
                     p.galley(pos2(x, rect.center().y - g.size().y / 2.0), g, TEXT);
                     let maker = r.bp.map(|b| b.maker.as_str()).unwrap_or("");
                     p.text(pos2(rect.left() + w * 0.48, rect.center().y), Align2::LEFT_CENTER, maker.chars().take(22).collect::<String>(), FontId::proportional(11.5), FAINT);
@@ -542,12 +549,82 @@ impl BlueprintsUi {
         };
         card(ui, |ui| {
             header(ui, "Blueprint", |_| {});
-            ui.add(Label::new(big(r.name(), 18.0, TEXT)).wrap());
-            if let Some(b) = r.bp {
-                if !b.maker.is_empty() {
-                    ui.label(RichText::new(&b.maker).size(12.5).color(DIM));
+            // the item's picture beside its name, then what it is (size, grade, class, type) and the
+            // game's description of it, where the data has them
+            let info = r.bp.and_then(|b| bp::item_info(&b.item));
+            // an armour piece shows its whole set (one picture for the series)
+            let key = r.bp.map(|b| info.and_then(|i| i.picture.clone()).unwrap_or_else(|| b.item.clone()));
+            let pic = key.and_then(|k| self.pictures.get(ui.ctx(), crate::pictures::CRAFT, &k));
+            let head = |ui: &mut Ui| {
+                ui.add(Label::new(big(r.shown(), 18.0, TEXT)).wrap());
+                if let Some(b) = r.bp.filter(|b| !b.maker.is_empty()) {
+                    ui.add(Label::new(RichText::new(&b.maker).size(12.5).color(DIM)).wrap());
                 }
-                ui.label(RichText::new(format!("{} · {}", b.group, bp::type_label(&b.kind))).size(12.0).color(DIM));
+            };
+            match &pic {
+                Some(t) => {
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = 12.0;
+                        crate::pictures::show(ui, t, 140.0, r.shown());
+                        ui.vertical(|ui| head(ui));
+                    });
+                }
+                None => head(ui),
+            }
+            if let Some(b) = r.bp {
+                match info {
+                    Some(i) => {
+                        ui.add_space(4.0);
+                        // rows of tags, each measured first: a tag that doesn't fit starts the next row
+                        // (a wrapping layout can't tell a framed tag's width before placing it, and the
+                        // card grew past the window)
+                        let w = ui.available_width();
+                        let mut rows: Vec<Vec<String>> = vec![Vec::new()];
+                        let mut x = 0.0;
+                        for t in i.tags() {
+                            let tw = ui.painter().layout_no_wrap(t.clone(), FontId::monospace(11.0), ITEM_TAG).size().x + 12.0 + 2.0;
+                            if x > 0.0 && x + tw > w {
+                                rows.push(Vec::new());
+                                x = 0.0;
+                            }
+                            x += tw + 5.0;
+                            rows.last_mut().unwrap().push(t);
+                        }
+                        for row in rows {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing = Vec2::new(5.0, 5.0);
+                                for t in &row {
+                                    tag(ui, t, ITEM_TAG);
+                                }
+                            });
+                        }
+                        if let Some(text) = &i.text {
+                            ui.add_space(2.0);
+                            ui.add(Label::new(RichText::new(text).size(12.0).color(DIM)).wrap());
+                        }
+                        // its stats, as the game's description gives them
+                        // (as the recipe: the label, then its value, which wraps)
+                        if !i.stats.is_empty() {
+                            ui.add_space(4.0);
+                            let font = FontId::proportional(12.0);
+                            let w = ui.available_width();
+                            let longest = i.stats.iter().map(|(k, _)| ui.painter().layout_no_wrap(k.clone(), font.clone(), DIM).size().x).fold(0.0_f32, f32::max);
+                            let col = (longest + 14.0).clamp(w * 0.38, w * 0.6);
+                            for (k, v) in &i.stats {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 0.0;
+                                    let g = ui.painter().layout(k.clone(), font.clone(), DIM, col - 10.0);
+                                    let (r, _) = ui.allocate_exact_size(Vec2::new(col, g.size().y.max(18.0)), Sense::hover());
+                                    ui.painter().galley(pos2(r.left(), r.center().y - g.size().y / 2.0), g, DIM);
+                                    ui.add(Label::new(RichText::new(v).size(12.5).color(TEXT)).wrap());
+                                });
+                            }
+                        }
+                    }
+                    None => {
+                        ui.label(RichText::new(format!("{} · {}", b.group, bp::type_label(&b.kind))).size(12.0).color(DIM));
+                    }
+                }
                 if !b.receivable {
                     ui.label(RichText::new("Not in any reward pool today").size(11.5).color(FAINT));
                 }
@@ -716,6 +793,9 @@ fn left_cell(ui: &mut Ui, w: f32, text: RichText) -> egui::Response {
     .inner
 }
 
+/// The colour of an item's size, grade, class and type tags.
+const ITEM_TAG: Color32 = Color32::from_rgb(0xbe, 0xcd, 0xdc);
+
 /// A small outlined tag (system, contractor, legal, chain, type), like the window's pills.
 fn tag(ui: &mut Ui, text: &str, fg: Color32) {
     Frame::new()
@@ -724,7 +804,8 @@ fn tag(ui: &mut Ui, text: &str, fg: Color32) {
         .corner_radius(CornerRadius::same(3))
         .inner_margin(Margin::symmetric(6, 2))
         .show(ui, |ui| {
-            ui.label(RichText::new(text).size(11.0).monospace().color(fg));
+            // one line: a tag that doesn't fit goes to the next row whole
+            ui.add(Label::new(RichText::new(text).size(11.0).monospace().color(fg)).extend());
         });
 }
 
@@ -736,7 +817,7 @@ impl BlueprintsUi {
                     self.missions_of = None;
                 }
             });
-            ui.label(RichText::new(format!("Missions that can reward {}", b.name)).size(14.0).strong().color(TEXT));
+            ui.label(RichText::new(format!("Missions that can reward {}", bp::shown_name(&b.name))).size(14.0).strong().color(TEXT));
             ui.label(RichText::new("From the game data (PTU). Variants of a mission (party, timed, cargo type) share one card.").size(11.0).color(FAINT));
             ui.add_space(4.0);
             let w = ui.available_width();
@@ -1201,7 +1282,7 @@ impl BlueprintsUi {
                     self.craft_of = None;
                 }
             });
-            ui.add(Label::new(big(&b.name, 18.0, TEXT)).wrap());
+            ui.add(Label::new(big(bp::shown_name(&b.name), 18.0, TEXT)).wrap());
             let maker = if b.maker.is_empty() { String::new() } else { format!("{} · ", b.maker) };
             ui.label(RichText::new(format!("{maker}{}", bp::type_label(&b.kind))).size(12.0).color(DIM));
             ui.add_space(6.0);
@@ -1524,6 +1605,63 @@ impl BlueprintsUi {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn active_ship_components_and_weapons_say_what_they_are() {
+        // every ship component you can get the blueprint of has its size, grade, class, type and text
+        let comps: Vec<&Bp> = bp::catalog().iter().filter(|b| b.group == "Ship components" && b.receivable).collect();
+        assert!(comps.len() >= 150, "{}", comps.len());
+        for b in &comps {
+            let i = bp::item_info(&b.item).unwrap_or_else(|| panic!("no details for {}", b.item));
+            assert_eq!(i.tags().len(), 4, "{}: {i:?}", b.item);
+            assert!(i.text.as_ref().is_some_and(|t| !t.contains("Size:") && !t.contains("\\n")), "{}: {i:?}", b.item);
+        }
+        let i = bp::item_info("POWR_AEGS_S02_Bolide_SCItem").unwrap();
+        assert_eq!(i.tags(), ["Size 2", "Grade B", "Military", "Power plant"]);
+        // mining, salvage and utility: their stats; a mining laser's "Size: S0" is its size
+        let h = bp::item_info("Mining_Laser_THCN_Helix_S0").unwrap();
+        assert_eq!((h.size, h.grade.as_deref(), h.stats.first().map(|s| s.0.as_str())), (Some(0), Some("B"), Some("Optimal Range")));
+        assert!(!h.stats.iter().any(|s| s.0 == "Size"), "{h:?}");
+        assert_eq!(bp::item_info("Mining_Modules_Active_Clearcut").unwrap().tags(), ["Mining module"]);
+        // FPS weapons and gear: a gun's class and size; an attachment's "Type"; a knife's length isn't a size
+        assert_eq!(bp::item_info("gmni_sniper_ballistic_01").map(|i| i.tags()), Some(vec!["Size 3".to_string(), "Ballistic".into(), "Sniper rifle".into()]));
+        let fps: Vec<&Bp> = bp::catalog().iter().filter(|b| b.group == "FPS weapons and gear" && b.receivable).collect();
+        assert!(fps.len() >= 150, "{}", fps.len());
+        for b in &fps {
+            let i = bp::item_info(&b.item).unwrap_or_else(|| panic!("no details for {}", b.item));
+            assert!(i.kind.is_some() && i.text.is_some(), "{}: {i:?}", b.item);
+        }
+        // the maker the game shows, where the catalog's is wrong or missing
+        assert_eq!(bp::catalog().iter().find(|b| b.item == "Mining_Laser_GRIN_Arbor_S1").map(|b| b.maker.as_str()), Some("Greycat Industrial"));
+        // every active armour piece has its series' picture
+        for b in bp::catalog().iter().filter(|b| b.group == "Armour" && b.receivable) {
+            let p = bp::item_info(&b.item).and_then(|i| i.picture.clone()).unwrap_or_else(|| panic!("no picture key for {}", b.item));
+            assert!(crate::pictures::CRAFT.iter().any(|(k, _)| k.eq_ignore_ascii_case(&p)), "{}: no picture {p}", b.item);
+        }
+        // armour: its type and slot, and its series' picture
+        let i = bp::item_info("cds_legacy_armor_heavy_arms_01_01_01").unwrap();
+        assert_eq!(i.tags(), ["Heavy armor", "Arms"]);
+        assert_eq!(i.picture.as_deref(), Some("cds_legacy_armor_heavy_01_01_01"));
+        assert!(i.stats.iter().any(|s| s.0 == "Damage Reduction"), "{i:?}");
+        // ammo: "(15 cap)" isn't shown (the capacity is a stat), but stays in the catalog for the logs
+        assert_eq!(bp::shown_name("A03 Sniper Rifle Magazine (15 cap)"), "A03 Sniper Rifle Magazine");
+        assert_eq!(bp::shown_name("Mag (Grade AA)"), "Mag (Grade AA)");
+        assert!(bp::catalog().iter().any(|b| b.name == "A03 Sniper Rifle Magazine (15 cap)" && b.maker == "Gemini"));
+        // ship weapons: size and type (the files give them no grade or class), and their text
+        let guns: Vec<&Bp> = bp::catalog().iter().filter(|b| b.group == "Ship weapons" && b.receivable).collect();
+        assert!(guns.len() >= 80, "{}", guns.len());
+        for b in &guns {
+            let i = bp::item_info(&b.item).unwrap_or_else(|| panic!("no details for {}", b.item));
+            assert!(i.size.is_some() && i.kind.is_some() && i.grade.is_none() && i.text.is_some(), "{}: {i:?}", b.item);
+        }
+        // and every built-in picture is of a blueprint's item, and decodes
+        // (an armour set's picture is named for its series, which its pieces point to)
+        for (class, bytes) in crate::pictures::CRAFT {
+            let used = bp::catalog().iter().any(|b| b.item.eq_ignore_ascii_case(class) || bp::item_info(&b.item).and_then(|i| i.picture.as_deref()).is_some_and(|p| p.eq_ignore_ascii_case(class)));
+            assert!(used, "a picture for no blueprint: {class}");
+            image::load_from_memory_with_format(bytes, image::ImageFormat::WebP).unwrap_or_else(|e| panic!("{class}: {e}"));
+        }
+    }
 
     #[test]
     fn subtract_and_undo_by_clicking() {

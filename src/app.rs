@@ -4015,6 +4015,16 @@ mod clicks {
             self.frame(vec![], body).into_iter().map(|t| t.0).collect()
         }
 
+        /// Clicks this point (a picture: no text to find it by).
+        pub fn click_at(&self, pos: Pos2, body: &mut dyn FnMut(&mut Ui)) {
+            self.frame(vec![], body);
+            self.frame(vec![], body);
+            let button = |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+            self.frame(vec![egui::Event::PointerMoved(pos)], body);
+            self.frame(vec![button(true)], body);
+            self.frame(vec![button(false)], body);
+        }
+
         /// Clicks the first text that starts like this.
         pub fn click(&self, text: &str, body: &mut dyn FnMut(&mut Ui)) {
             self.frame(vec![], body);

@@ -174,8 +174,14 @@ Every crafting blueprint you've been rewarded, kept for good. The **Blueprints**
 - Browse by group and type with owned / total counts, or search everything at once.
 - **Missing** shows what you don't have yet. Mark one with **I own this**, or tick several and
   **Add selected**, with an optional month and year.
-- Each blueprint shows **what it takes to craft**, slot by slot (mineral and SCU, or item and
-  count), and the craft time.
+- Each blueprint's card shows **a picture of the item**, rendered from the game's own models
+  (armour as the whole set, front and back; paint variants in their own paint). Click it to see
+  it full size.
+- Under the name: the item's **size, grade, class and type** (and an armour piece's slot), the
+  game's **description**, and the **stats** it lists (damage reduction, flow rates, laser power,
+  magazine size, rate of fire …), with the maker as the game names it.
+- And **what it takes to craft**, slot by slot (mineral and SCU, or item and count), and the
+  craft time.
 - **Receivable only** (the default) limits the lists to blueprints the game actually rewards.
 - **Export / import** your list as JSON, to move it to another PC or keep a backup.
 
@@ -237,6 +243,8 @@ opens it.
 
 - Pick from 76 trades: ships and vehicles, armor, weapons, favors and parts. Each shows what its
   contract is called in game, what you get, and what Wikelo wants.
+- A **picture of the reward** (armour front and back; click it to see it full size) beside what
+  **Wikelo says** about the trade, in his own words from the game.
 - Every tracked trade keeps **its own count**, so the same item is never counted for two trades.
 - **Use** moves a material from your Storage to that trade; stop tracking and it goes back.
 - **All trades** lists everything you still have to find.
@@ -558,6 +566,10 @@ cargo test --release
 | `tools/build_map.py` | Put the map's data (`data/map-data.json`) into the map page (`map/`), which is built into the program |
 | `tools/gen_blueprints.py` | Regenerate the blueprint catalog from a game-data export |
 | `tools/gen_missions.py` | Regenerate the missions that reward blueprints (briefs, rewards, enemies, unlocks) |
+| `tools/gen_items.py` | Regenerate what each craftable item is (size, grade, class, type, description, stats) |
+| `tools/gen_wikelo.py` | Regenerate Wikelo's trades and what he says about each |
+| `tools/extract_craft_items.py`, `tools/extract_wikelo_rewards.py` | Export craftable items and Wikelo's rewards from the game with [StarBreaker](https://github.com/diogotr7/StarBreaker) 0.4.0 or newer |
+| `tools/render_wikelo_rewards.py` | Render the exports' pictures with Blender and StarBreaker's add-on (`--app` puts them in `data/`) |
 | `tools/check_telemetry_schema.py` | Compare a new game build's telemetry schema with Star-Panel's |
 
 ---
@@ -581,6 +593,8 @@ everything the program sends or downloads is in the
   Sans; details in `data/fonts`.
 - **Ship pictures:** renders by Star-Destroyer at [scorg.tools](https://scorg.tools), used with
   permission.
+- **Item and reward pictures:** rendered from the game's models, exported with
+  [StarBreaker](https://github.com/diogotr7/StarBreaker) and its Blender add-on.
 - **Prices:** [UEX Corp](https://uexcorp.space), community-reported averages, fetched at most
   once an hour.
 - **Refinery data and engine:** research and development by
@@ -603,8 +617,8 @@ it must also be under GPL-3.0 with its source available. It comes with no warran
 The licence covers Star-Panel's own code and files. These keep their own terms:
 
 - Star Citizen names, game data and trademarks belong to Cloud Imperium Games. So do the planet
-  textures and station models on the map and the turret and ATLS pictures, which are made from
-  game files.
+  textures and station models on the map, the turret and ATLS pictures, and the item and Wikelo
+  reward pictures, which are made from game files.
 - Ship pictures by Star-Destroyer (scorg.tools) are used with permission and aren't covered by
   the GPL.
 - The "Alba" voice is CC BY 4.0 (see [Credits](#credits)).

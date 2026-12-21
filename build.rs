@@ -11,6 +11,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .compile_fds(fds)?;
     windows_resources()?;
     packed_data()?;
+    pictures()?;
     Ok(())
 }
 
@@ -22,13 +23,37 @@ fn packed_data() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&out)?;
     // the harvestable map's page (tools/build_map.py puts it there)
     let mut files = vec![("map/harvestable_map.html".to_string(), "harvestable_map.html")];
-    files.extend(["names.tsv", "map-data.json", "scorg_ships.tsv", "crafting.json", "sc-refinery-prices.json", "sc-refinery-data.json", "vtol.tsv", "blueprints.tsv", "missions.json", "map-refineries.js", "rides.tsv", "wikelo.json"].map(|n| (format!("data/{n}"), n)));
+    files.extend(["names.tsv", "map-data.json", "scorg_ships.tsv", "crafting.json", "sc-refinery-prices.json", "sc-refinery-data.json", "vtol.tsv", "blueprints.tsv", "missions.json", "map-refineries.js", "rides.tsv", "wikelo.json", "items.json"].map(|n| (format!("data/{n}"), n)));
     for (from, name) in files {
         println!("cargo:rerun-if-changed={from}");
         let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
         gz.write_all(&std::fs::read(&from)?)?;
         std::fs::write(out.join(format!("{name}.gz")), gz.finish()?)?;
     }
+    Ok(())
+}
+
+/// The pictures built into the program (src/pictures.rs), from tools/render_wikelo_rewards.py --app:
+/// data/wikelo/<trade id>.webp (Wikelo's trades) and data/craft/<item class>.webp (crafted items),
+/// as tables in OUT_DIR/pictures.rs.
+fn pictures() -> Result<(), Box<dyn std::error::Error>> {
+    let mut rs = String::new();
+    for (table, folder) in [("WIKELO", "data/wikelo"), ("CRAFT", "data/craft")] {
+        println!("cargo:rerun-if-changed={folder}");
+        let dir = std::fs::canonicalize(folder)?;
+        let mut names: Vec<String> = std::fs::read_dir(&dir)?
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter(|n| n.ends_with(".webp"))
+            .collect();
+        names.sort();
+        rs += &format!("pub static {table}: &[(&str, &[u8])] = &[\n");
+        for n in &names {
+            let path = dir.join(n).display().to_string().replace('\\', "/");
+            rs += &format!("    ({:?}, include_bytes!({:?})),\n", n.trim_end_matches(".webp"), path);
+        }
+        rs += "];\n";
+    }
+    std::fs::write(std::path::PathBuf::from(std::env::var("OUT_DIR")?).join("pictures.rs"), rs)?;
     Ok(())
 }
 

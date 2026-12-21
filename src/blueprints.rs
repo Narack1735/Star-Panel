@@ -22,6 +22,7 @@ pub struct Bp {
     pub id: String,
     pub group: String,
     pub kind: String, // folder path, e.g. vehiclegear/mininglaser
+    pub item: String, // the item's entity class, e.g. COOL_JSPN_S02_WinterStarEX_SCItem
     pub name: String,
     pub maker: String,
     pub receivable: bool,
@@ -29,6 +30,63 @@ pub struct Bp {
     pub pools: Vec<String>,
     pub seconds: u32,
     pub recipe: String, // "Frame=Iron 0.36 SCU;Emitter=Sadaryx x7"
+}
+
+/// What a crafted item is (data/items.json, from tools/gen_items.py): only some groups have it yet.
+#[derive(Deserialize, Default, Debug)]
+pub struct ItemInfo {
+    #[serde(rename = "type")]
+    pub kind: Option<String>, // "Power plant"
+    pub size: Option<u32>,
+    pub grade: Option<String>, // "B"
+    pub class: Option<String>, // "Military"
+    pub text: Option<String>,  // the game's description, without its "Size: 2" lines
+    /// the other "Label: value" lines it starts with: a mining laser's power, a fuel nozzle's flow
+    #[serde(default)]
+    pub stats: Vec<(String, String)>,
+    pub slot: Option<String>,    // armour: "Arms", "Core", "Helmet"...
+    pub picture: Option<String>, // armour: its series' picture (cds_armor_heavy_01_01_01), shared by its pieces
+}
+
+impl ItemInfo {
+    /// "Size 2", "Grade B", "Military", "Power plant": what it has of them.
+    pub fn tags(&self) -> Vec<String> {
+        let mut t = Vec::new();
+        if let Some(s) = self.size {
+            t.push(format!("Size {s}"));
+        }
+        if let Some(g) = &self.grade {
+            t.push(format!("Grade {g}"));
+        }
+        t.extend(self.class.clone());
+        t.extend(self.kind.clone());
+        t.extend(self.slot.clone());
+        t
+    }
+}
+
+#[derive(Deserialize)]
+struct Items {
+    items: HashMap<String, ItemInfo>,
+}
+
+/// The details of the item an entity class names, if there are any.
+pub fn item_info(class: &str) -> Option<&'static ItemInfo> {
+    static I: OnceLock<HashMap<String, ItemInfo>> = OnceLock::new();
+    I.get_or_init(|| {
+        let t = crate::datapack::text("items.json", crate::built_in!("items.json"));
+        serde_json::from_str::<Items>(t).map(|i| i.items).unwrap_or_default()
+    })
+    .get(&class.to_lowercase())
+}
+
+/// A blueprint's name as the panel shows it: an ammo item's "(15 cap)" left off (its card lists the
+/// capacity). The catalog keeps the game's name, which the logs' "Received Blueprint" lines match.
+pub fn shown_name(name: &str) -> &str {
+    match name.rfind(" (") {
+        Some(i) if name.ends_with(" cap)") && name[i + 2..name.len() - 5].chars().all(|c| c.is_ascii_digit()) && i + 2 < name.len() - 5 => &name[..i],
+        _ => name,
+    }
 }
 
 /// The groups in display order.
@@ -68,6 +126,7 @@ fn parse_catalog(t: &str) -> Vec<Bp> {
                 id: c[0].into(),
                 group: c[2].into(),
                 kind: c[3].into(),
+                item: c[4].into(),
                 name,
                 maker: c[6].into(),
                 receivable: !c[7].is_empty(),

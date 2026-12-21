@@ -10,7 +10,8 @@ the template's) or else written out in its contract template. Contracts marked n
 workInProgress are left out. A trade being in the files doesn't prove it's offered right now.
 
 Output: {"schema": 1, "trades": [{id (contract GUID), group, name (what you get), title (as the
-contract is called in game), needs: [[item, amount, "scu" | "pcs"]...], gives: [[item, amount]...]}]}
+contract is called in game), says (Wikelo's own words for it, the contract's description), needs:
+[[item, amount, "scu" | "pcs"]...], gives: [[item, amount]...]}]}
 """
 import json, os, re, sys
 
@@ -108,8 +109,14 @@ for m in re.finditer(r'<Contract id=.*?</Contract>', gen, re.S):
     got += [(g, int(n)) for g, n in re.findall(r'<ContractResult_Item entityClass="([^"]+)" amount="(\d+)"', s)]
     gives = [[item_name(g), n] for g, n in got]
     title = param('Title') or head['debugName']
+    # the contract's description, as plain text: no emphasis tags, no mission placeholders
+    says = param('Description') or ''
+    says = re.sub(r'</?EM\d>', '', says.replace('\\n', '\n'))
+    says = re.sub(r'~mission\([^)]*\)', '', says)
+    says = re.sub(r' *\n *', '\n', re.sub(r'[ \t]+', ' ', says))
+    says = re.sub(r'\n{3,}', '\n\n', says).strip()
     group, name = described(gives, [ents.get(g, '').replace('\\', '/') for g, _ in got], head['debugName'], title)
-    trades.append({'id': head['id'], 'group': group, 'name': name, 'title': title, 'needs': needs, 'gives': gives})
+    trades.append({'id': head['id'], 'group': group, 'name': name, 'title': title, 'says': says, 'needs': needs, 'gives': gives})
 
 trades.sort(key=lambda t: (GROUPS.index(t['group']), t['name'].lower(), t['title']))
 for t in trades:

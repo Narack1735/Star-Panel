@@ -5,8 +5,12 @@ use super::*;
 use crate::storage as st;
 use crate::wikelo::{self as wk, Book, Need, Trade};
 
+const QUOTE: Color32 = Color32::from_rgb(0xde, 0xd0, 0xb4);
+const QUOTE_BAR: Color32 = Color32::from_rgb(0xc8, 0xa0, 0x5a);
+
 pub struct WikeloUi {
     pub open: bool,
+    pictures: crate::pictures::Pictures,
     book: Book,
     picked: Option<u32>,          // None: all trades
     edit: Option<(String, String)>, // the item whose count is being typed
@@ -58,7 +62,7 @@ fn item_name(ui: &Ui, r: Rect, item: &str, c: Color32) {
 
 impl WikeloUi {
     pub fn load() -> Self {
-        let mut s = WikeloUi { open: false, book: Book::open(), picked: None, edit: None, note: None };
+        let mut s = WikeloUi { open: false, pictures: Default::default(), book: Book::open(), picked: None, edit: None, note: None };
         // SC_NETMON_VIEW=wikelo (with SC_NETMON_DEMO, which saves nothing): a few trades half done;
         // wikelo:all for the list of everything missing
         let view = std::env::var("SC_NETMON_VIEW").unwrap_or_default();
@@ -198,7 +202,9 @@ impl WikeloUi {
         let mut result = None;
         if let Some(d) = data {
             ui.add(Label::new(RichText::new(format!("In game: {}", d.title)).size(12.0).color(DIM)).wrap());
+            self.reward(ui, d);
             if d.gives.len() > 1 {
+                ui.add_space(6.0);
                 let what: Vec<String> = d.gives.iter().map(|(n, c)| if *c > 1 { format!("{c} × {n}") } else { n.clone() }).collect();
                 ui.add(Label::new(RichText::new(format!("You get: {}", what.join(", "))).size(12.0).color(DIM)).wrap());
             }
@@ -295,6 +301,37 @@ impl WikeloUi {
         }
     }
 
+    /// What you get, as a picture, beside what Wikelo says about it. Either can be missing: the
+    /// other then has the width.
+    fn reward(&mut self, ui: &mut Ui, d: &Trade) {
+        let pic = self.pictures.get(ui.ctx(), crate::pictures::WIKELO, &d.id);
+        let says = d.says.trim();
+        if pic.is_none() && says.is_empty() {
+            return;
+        }
+        ui.add_space(10.0);
+        let w = ui.available_width();
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 16.0;
+            if let Some(t) = &pic {
+                crate::pictures::show(ui, t, (w * 0.46).min(300.0), &d.name);
+            }
+            if !says.is_empty() {
+                let qw = ui.available_width();
+                ui.allocate_ui_with_layout(Vec2::new(qw, 0.0), Layout::top_down(Align::Min), |ui| {
+                    ui.set_width(qw);
+                    let f = egui::Frame::new().inner_margin(Margin { left: 14, right: 0, top: 2, bottom: 4 }).show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 4.0;
+                        ui.label(RichText::new("WIKELO SAYS").size(10.5).color(DIM));
+                        ui.add(Label::new(RichText::new(says).size(13.0).color(QUOTE)).wrap());
+                    });
+                    let r = f.response.rect;
+                    ui.painter().rect_filled(Rect::from_min_size(r.min, Vec2::new(3.0, r.height())), 0.0, QUOTE_BAR);
+                });
+            }
+        });
+    }
+
     /// − count +, or typed. The new count when it changed, or what's wrong with it.
     fn counter(&mut self, ui: &mut Ui, r: Rect, n: &Need, have: f64) -> Option<Result<f64, String>> {
         let mut out = None;
@@ -389,6 +426,48 @@ mod tests {
     }
 
     #[test]
+    fn every_picture_is_a_trade_and_decodes() {
+        assert!(crate::pictures::WIKELO.len() >= 70, "{}", crate::pictures::WIKELO.len());
+        for (id, bytes) in crate::pictures::WIKELO {
+            assert!(wk::trade(id).is_some(), "a picture for no trade: {id}");
+            let img = image::load_from_memory_with_format(bytes, image::ImageFormat::WebP).unwrap_or_else(|e| panic!("{id}: {e}"));
+            assert_eq!((img.width(), img.height()), (768, 432), "{id}");
+        }
+        // every trade that gives something has Wikelo's words, and they're plain text
+        for t in wk::trades() {
+            assert!(!t.says.trim().is_empty(), "{}", t.name);
+            assert!(!t.says.contains("<EM") && !t.says.contains("~mission") && !t.says.contains("\\n"), "{}: {}", t.name, t.says);
+        }
+    }
+
+    #[test]
+    fn the_card_shows_what_wikelo_says() {
+        let t = wk::tests::named("Mirai Guardian Wikelo War Special");
+        let mut w = WikeloUi { open: true, pictures: Default::default(), book: Book::open(), picked: None, edit: None, note: None };
+        w.picked = Some(w.book.track(t).unwrap());
+        let seen = super::super::clicks::Screen::new().read(&mut |u| w.page(u));
+        assert!(seen.iter().any(|s| s == "WIKELO SAYS") && seen.iter().any(|s| s.starts_with("This ship look like insect")), "{seen:?}");
+        assert!(w.pictures.shown(&t.id), "the Guardian's picture");
+    }
+
+    #[test]
+    fn a_picture_opens_full_size_and_closes() {
+        let screen = super::super::clicks::Screen::new();
+        let mut pics = crate::pictures::Pictures::default();
+        let t = wk::tests::named("Mirai Guardian Wikelo War Special");
+        let mut draw = |ui: &mut Ui| {
+            if let Some(tex) = pics.get(ui.ctx(), crate::pictures::WIKELO, &t.id) {
+                crate::pictures::show(ui, &tex, 200.0, "The Guardian, full size");
+            }
+        };
+        assert!(!screen.read(&mut draw).iter().any(|s| s == "The Guardian, full size"));
+        screen.click_at(pos2(60.0, 40.0), &mut draw); // on the card's picture
+        assert!(screen.read(&mut draw).iter().any(|s| s == "The Guardian, full size"), "opened");
+        screen.click_at(pos2(500.0, 1200.0), &mut draw); // on the big one, in the screen's middle
+        assert!(!screen.read(&mut draw).iter().any(|s| s == "The Guardian, full size"), "closed");
+    }
+
+    #[test]
     fn sample_codes_are_explained() {
         let tip = explained("RCMBNT-PWL-1").unwrap().1;
         assert!(tip.contains("CTLST-PWL") && tip.contains("REAGENT-01"), "{tip}");
@@ -401,7 +480,7 @@ mod tests {
     #[test]
     fn counting_and_turning_in_by_clicking() {
         let t = wk::tests::named("Aopoa Nox Wikelo Special");
-        let mut w = WikeloUi { open: true, book: Book::open(), picked: None, edit: None, note: None };
+        let mut w = WikeloUi { open: true, pictures: Default::default(), book: Book::open(), picked: None, edit: None, note: None };
         let key = w.book.track(t).unwrap();
         let other = w.book.track(t).unwrap();
         w.picked = Some(key);

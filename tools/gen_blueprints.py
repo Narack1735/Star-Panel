@@ -13,7 +13,8 @@ Output rows (tab-separated):
   type      finer type from the record's folder, e.g. mininglaser, armour/combat/heavy
   item      the item's entity class
   name      the item's in-game name (what "Received Blueprint: <name>" shows)
-  maker     manufacturer
+  maker     manufacturer, as the item's description names it (else the item's manufacturer link, else
+            the maker its class's code stands for: gmni_ is Gemini)
   sources   reward pools that grant it, "folder/pool" joined by "|" (empty: not rewarded by any pool)
   time      craft time in seconds
   recipe    what it takes, slot by slot: "Frame=Iron 0.64 SCU;Emitter=Sadaryx x13" (a slot that
@@ -42,20 +43,52 @@ HEAD = re.compile(r'<(\w+)\.([^\s>]+)')
 REF = re.compile(r'__ref="([0-9a-f-]{36})"')
 LOCN = re.compile(r'<Localization\b[^>]*?\bName="([^"]+)"')
 MFR = re.compile(r'\bManufacturer="([0-9a-f-]{36})"')
+DESC = re.compile(r'<Localization\b[^>]*?\bDescription="(@[^"]+)"')
 ENT = re.compile(r'\bentityClass="([0-9a-f-]{36})"')
 BPREF = re.compile(r'\bblueprintRecord="([0-9a-f-]{36})"')
 
-# manufacturers
-maker = {}
-for fn in os.listdir(os.path.join(records, 'scitemmanufacturer')):
-    if fn.endswith('.xml'):
-        s = open(os.path.join(records, 'scitemmanufacturer', fn), encoding='utf-8', errors='replace').read(4000)
-        r, n = REF.search(s), LOCN.search(s)
+# manufacturers, and their official names by code and name (for the names descriptions give)
+maker, official = {}, {}
+for fn in sorted(os.path.join(d, f) for d, _, fs in os.walk(os.path.join(records, 'scitemmanufacturer')) for f in fs):
+    if fn.endswith('.xml'):  # (armour and clothing makers are in subfolders)
+        s = open(fn, encoding='utf-8', errors='replace').read(4000)
+        r, n, c = REF.search(s), LOCN.search(s), re.search(r'\bCode="([^"]+)"', s)
         if r and n and text(n.group(1)):
-            maker[r.group(1)] = text(n.group(1))
+            name = re.sub(r'^PH\s+', '', text(n.group(1))).strip()  # "PH Associated Science and Development": a placeholder's mark
+            maker[r.group(1)] = name
+            official.setdefault(name.lower(), name)
+            if c and c.group(1).strip():
+                official.setdefault(c.group(1).strip().lower(), name)
+
+def same_company(said, name):
+    """Whether a description's maker names this company: its name or code in any case, its start
+    ("Wen/Cassel"), its initials ("MISC", "VOLT"), or a near spelling ("Lighting Power Ltd.")."""
+    import difflib
+    k, n = said.strip().lower(), name.lower()
+    words = [w for w in re.split(r'[\s&/-]+', name) if w[:1].isupper()]
+    said_words = [w for w in re.split(r'[\s&/-]+', said.strip()) if w[:1].isupper()]
+    return (k == n or (len(k) >= 5 and n.startswith(k)) or (len(words) > 2 and k == ''.join(w[0] for w in words).lower())
+            or (len(said_words) > 2 and n == ''.join(w[0] for w in said_words).lower())
+            or (len(k) > 5 and difflib.SequenceMatcher(None, k, n).ratio() >= 0.8))
+
+def official_name(said, common=()):
+    """A description's maker as its company's official name, else as a commoner way other
+    descriptions name it, else as it is."""
+    k = said.strip().lower()
+    if k in official:
+        return official[k]
+    for n in sorted(set(official.values())):
+        if same_company(said, n):
+            return n
+    for n in common:  # the names descriptions give, commonest first: only a commoner one
+        if n.lower() == k:
+            break
+        if same_company(said, n):
+            return n
+    return said.strip()
 
 # items: every entity class, by reference -> (class, name, maker)
-items = {}
+items, told = {}, []
 for root, _, files in os.walk(os.path.join(records, 'entities')):
     for fn in files:
         if not fn.endswith('.xml'):
@@ -70,7 +103,34 @@ for root, _, files in os.walk(os.path.join(records, 'entities')):
             if name:
                 break
         mf = MFR.search(s)
-        items[r.group(1)] = (h.group(2), name or '', maker.get(mf.group(1), '') if mf else '')
+        made = maker.get(mf.group(1), '') if mf else ''
+        # the maker the game shows: the description's "Manufacturer:" line, where there is one (the
+        # manufacturer link is often missing, a placeholder or another company)
+        d = DESC.search(s)
+        said = re.search(r'(?:^|\\n|\n)\s*Manufacturer:\s*([^\\\n]+)', text(d.group(1)) or '') if d else None
+        if said and said.group(1).strip():
+            made = said.group(1).strip()
+            told.append(made)
+        items[r.group(1)] = (h.group(2), name or '', made)
+# the makers descriptions gave, as their companies' official names (or the commonest way of naming them)
+from collections import Counter
+common = [n for n, _ in Counter(told).most_common()]
+names = {m: official_name(m, common) for m in set(told)}
+items = {k: (c, n, names.get(m, m).strip()) for k, (c, n, m) in items.items()}
+# no maker at all (magazines, much armour): the maker the class's code stands for (gmni_ -> Gemini),
+# as the other items with that code have it, else as the manufacturer with that code
+NOT_MAKERS = {'carryable', 'cool', 'powr', 'shld', 'qdrv', 'radr', 'outlaw', 'slaver'}  # what it is, not who made it
+by_code = {}
+for c, _, m in items.values():
+    if m and m != 'Unknown':
+        by_code.setdefault(c.split('_')[0].lower(), Counter())[m] += 1
+for k, (c, n, m) in list(items.items()):
+    code = c.split('_')[0].lower()
+    if not m and len(code) >= 3 and code not in NOT_MAKERS:
+        if code in by_code:
+            items[k] = (c, n, by_code[code].most_common(1)[0][0])
+        elif code in official:
+            items[k] = (c, n, official[code].strip())
 
 # resources (ores, minerals, materials) by reference -> in-game name
 resources = {}

@@ -47,7 +47,10 @@ pub struct Setup {
 
 impl Setup {
     pub fn run() -> Self {
-        let state = if crate::game_install::needs_variable() { ensure() } else { State::NotNeeded };
+        // the demo (SC_NETMON_DEMO, for pictures of the window) saves nothing: it leaves the game's
+        // Wine prefix alone too
+        let demo = std::env::var_os("SC_NETMON_DEMO").is_some();
+        let state = if !demo && crate::game_install::needs_variable() { ensure() } else { State::NotNeeded };
         Setup { state, dismissed: false, last_try: Instant::now() }
     }
 

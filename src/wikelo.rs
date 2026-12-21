@@ -16,6 +16,8 @@ pub struct Trade {
     pub group: String,
     pub name: String,  // what you get
     pub title: String, // what the contract is called in game
+    #[serde(default)]
+    pub says: String, // Wikelo's own words for it (the contract's description)
     pub needs: Vec<Need>,
     pub gives: Vec<(String, u32)>,
 }

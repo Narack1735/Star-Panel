@@ -48,6 +48,7 @@ mod deckstyle;
 mod setup;
 mod shields;
 mod patch;
+mod pictures;
 mod plugin;
 mod telemetry;
 mod update;
