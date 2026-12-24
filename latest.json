@@ -14,5 +14,11 @@
     "format": 1,
     "game": "PTU 5.0.205.26720",
     "size": 4905458
+  },
+  "sticks": {
+    "pack": 1,
+    "format": 1,
+    "count": 101,
+    "size": 11149160
   }
 }
