@@ -1,24 +1,24 @@
 {
   "app": {
-    "version": "1.4.0",
-    "notes": "Pictures of every craftable item and every Wikelo reward (click to enlarge), with each item's size, grade, class, description and stats on its card, the right maker on 1,250 more blueprints, and paint variants in their own paint."
+    "version": "1.5.0",
+    "notes": "New Keybinds page: every binding, pictures of your sticks, live input and backups. Read refinery orders off the terminal with one click, by voice (Linux) or a deck key. A Storage page, contract rewards, rock signatures, fuel range. Fixed: callout settings could wipe your voice commands."
   },
   "data2": {
-    "pack": 7,
+    "pack": 8,
     "format": 2,
-    "game": "PTU 5.0.205.26720",
-    "size": 508586
-  },
-  "data": {
-    "pack": 7,
-    "format": 1,
-    "game": "PTU 5.0.205.26720",
-    "size": 4905458
+    "game": "LIVE 5.0.205.51942",
+    "size": 551900
   },
   "sticks": {
     "pack": 1,
     "format": 1,
     "count": 101,
     "size": 11149160
+  },
+  "data": {
+    "pack": 8,
+    "format": 1,
+    "game": "LIVE 5.0.205.51942",
+    "size": 4949246
   }
 }

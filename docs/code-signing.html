@@ -39,7 +39,7 @@
 
     <h2 id="privacy">Privacy</h2>
     <p>Star-Panel has no account, no adverts and no usage tracking. It reads the game's telemetry and log files on your own PC, and your sessions, lists and settings stay there. Voice control runs on your PC: no sound is saved or sent.</p>
-    <p>On Star Citizen 5.0, with <em>Use the game's own actions</em> ticked and Game Telemetry Actions on in the game, a deck key or voice command you give asks the game on your PC (or the game PC you set) to do that action, with the game's telemetry passphrase. Nothing else is sent to the game, and nothing is ever done by itself.</p>
+    <p>With <em>Use the game's own actions</em> ticked and Game Telemetry Actions on in the game, a deck key or voice command you give asks the game on your PC (or the game PC you set) to do that action, with the game's telemetry passphrase. Nothing else is sent to the game, and nothing is ever done by itself.</p>
     <p>If you turn on <em>Phone and tablet</em>, Star-Panel serves its own page on your home network to the devices you pair with its code. Your game data goes only to those devices, on your network: nothing is sent to us or anyone else. It's off until you turn it on.</p>
     <p>It does fetch some files from the internet. Like any download, that shows the other side your IP address. Nothing else about you is sent.</p>
     <table>
@@ -49,6 +49,8 @@
         <tr><td>GitHub</td><td>New game data</td><td>When you click Data update</td></tr>
         <tr><td>scorg.tools</td><td>A picture of the ship you're in</td><td>By itself, once for each ship</td></tr>
         <tr><td>UEX Corp</td><td>Public commodity prices</td><td>While the Refinery view is open, at most once an hour. Off with Live prices</td></tr>
+        <tr><td>GitHub</td><td>Pictures of joysticks, throttles and pedals</td><td>When you click Download stick pictures</td></tr>
+        <tr><td>Amazon S3 (ocrs)</td><td>The text reader for refinery screenshots. The pictures stay on your PC</td><td>The first time you read a screenshot</td></tr>
         <tr><td>GitHub and alphacephei.com</td><td>The voice control engine and speech model</td><td>When you ask for voice control</td></tr>
       </tbody>
     </table>
@@ -57,7 +59,7 @@
     <p>This website sets no cookies and doesn't track you. Its fonts come from Google Fonts. Reviews are loaded from <a href="https://giscus.app" target="_blank" rel="noopener">giscus.app</a> and GitHub only when you press the button for them (<a href="https://github.com/giscus/giscus/blob/main/PRIVACY-POLICY.md" target="_blank" rel="noopener">giscus privacy policy</a>).</p>
 
     <h2>What it changes on your PC</h2>
-    <p>On its first start Star-Panel turns on the game's own telemetry setting (the user variable <code>GRPC_CLIENT_SERVER_ENABLED</code>). It tells you so, with an Undo button. The README says <a href="https://github.com/Narack1735/Star-Panel#install" target="_blank" rel="noopener">how to remove everything</a>.</p>
+    <p>Star-Panel keeps its files in folders of its own. It writes to one game file, your bindings (<code>actionmaps.xml</code>), and only when you restore a backup of them. Installing its OpenDeck plugin or building deck pages writes to OpenDeck's folder. The README says <a href="https://github.com/Narack1735/Star-Panel#install" target="_blank" rel="noopener">how to remove everything</a>.</p>
 
     <h2>Support and privacy contact</h2>
     <p>For help, a bug, or a question about your data, <a href="https://github.com/Narack1735/Star-Panel/issues" target="_blank" rel="noopener">open an issue on GitHub</a>.</p>
