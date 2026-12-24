@@ -489,7 +489,7 @@ To remove it on Windows, delete the unpacked folder, then (if you want nothing l
 
 - your settings in `%APPDATA%\star-panel`, and sessions, cache and downloads in `%LOCALAPPDATA%\star-panel`,
 - the OpenDeck plugin in `%APPDATA%\opendeck\plugins\com.scforge.netmon.sdPlugin`,
-- the game's telemetry setting: `reg delete HKCU\Environment /v GRPC_CLIENT_SERVER_ENABLED /f`
+- a setting from Star-Panel 1.4.0 and before, if it's there: `reg delete HKCU\Environment /v GRPC_CLIENT_SERVER_ENABLED /f`
 
 **OpenDeck plugin:** start OpenDeck once, then open **Options > Deck** in Star-Panel and click
 **Install plugin**. (On Linux, `./install.sh` does this for you.)
@@ -506,17 +506,8 @@ To remove it on Windows, delete the unpacked folder, then (if you want nothing l
   reads it from there, as CIG's own Stream Deck plugin does. To use another one, paste it into
   Star-Panel's **Telemetry check** (below); it's kept on your PC and only sent to the game.
 
-With the current game, Star-Panel changes nothing on your PC.
-
-**Before 5.0 (LIVE 4.10)** the game needs a setting on the PC, which Star-Panel makes on its first
-start and shows a banner (with Undo):
-
-- **Windows:** the user environment variable `GRPC_CLIENT_SERVER_ENABLED=true`.
-- **Linux:** the same setting in the game's Wine prefix (`user.reg`, found from the running game or
-  `~/Games/star-citizen`). It only edits the file while that prefix's Wine is closed, and keeps a
-  backup as `user.reg.star-panel.bak`.
-
-Then fully close the RSI Launcher (including its tray icon) and the game, and start them again.
+Star-Panel changes nothing on your PC for this. (Up to 1.4.0 it could set `GRPC_CLIENT_SERVER_ENABLED=true`
+for games before 5.0. The game doesn't need it any more, and it does no harm if it's still there.)
 
 Star-Panel needs **Game Telemetry Actions** only for [game actions](#game-actions-50), and **Local
 Services Access** can stay on **Local Only**.
@@ -550,8 +541,7 @@ Time there, or with a menu open, isn't counted in the session's aUEC per hour.
 
 **No telemetry?** Click the status in the top bar (**Telemetry off** or **Game not running**) for the
 **Telemetry check**: it shows each step from the setting to the game and what to do about the one that's
-missing. The usual cause is a launcher that was still in the tray. On Windows the check can also start the
-RSI Launcher with telemetry on; a shortcut to `star-panel.exe --launch` does the same every time.
+missing. The usual cause is **Game Telemetry** being off in the game's options.
 
 Restart OpenDeck after installing the plugin, and look for the
 **Star-Panel** category.

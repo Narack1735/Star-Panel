@@ -56,7 +56,6 @@ mod refinery_calc;
 mod crafting;
 mod deckbuild;
 mod deckstyle;
-mod setup;
 mod shields;
 mod patch;
 mod pictures;
@@ -1156,7 +1155,7 @@ fn main() {
     // voice control trial: what it makes of recorded speech (--wake <word>, --held = push-to-talk,
     // --heard = what it hears when any words will do, as in training)
     // the speech engine for voice control (packaging/linux/install.sh asks)
-    // for a shortcut: the RSI Launcher, always with telemetry on
+    // for a shortcut: the RSI Launcher
     #[cfg(windows)]
     if env::args().any(|a| a == "--launch") {
         if let Err(e) = launcher::start() {

@@ -1,8 +1,5 @@
-//! Starting the RSI Launcher with the game's telemetry switched on (Windows).
-//!
-//! The setting in the user's environment (setup.rs) only reaches programs started after it was made,
-//! by a program that knows it. A launcher left in the tray, or opened by something that was running
-//! before, starts the game without it. Started from here it always has it.
+//! Starting the RSI Launcher (`star-panel.exe --launch`, Windows). Until 1.4.0 this switched the game's
+//! telemetry on for it; the game has a switch of its own now, and the shortcuts people made still work.
 
 #![cfg(windows)]
 
@@ -70,18 +67,18 @@ fn installed() -> Vec<PathBuf> {
     out
 }
 
-/// Start it with telemetry on. Only of use while it isn't running: a second one just shows the first.
+/// Start it. Only of use while it isn't running: a second one just shows the first.
 pub fn start() -> Result<(), String> {
     if running() {
         return Err("the RSI Launcher is still running: right-click its icon next to the clock and choose Quit".into());
     }
     let exe = find().ok_or("couldn't find the RSI Launcher. Start it yourself, then Star-Panel knows where it is next time")?;
     let mut c = Command::new(&exe);
-    c.env(crate::setup::VAR, "true").current_dir(exe.parent().unwrap_or(Path::new("."))).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    c.current_dir(exe.parent().unwrap_or(Path::new("."))).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     match c.spawn() {
         Ok(_) => Ok(()),
-        // set to run as administrator: only the shell can ask for that (the setting then comes from the user's environment)
-        Err(e) if e.raw_os_error() == Some(740) => Command::new("cmd").args(["/C", "start", ""]).arg(&exe).env(crate::setup::VAR, "true").spawn().map(|_| ()).map_err(|e| e.to_string()),
+        // set to run as administrator: only the shell can ask for that
+        Err(e) if e.raw_os_error() == Some(740) => Command::new("cmd").args(["/C", "start", ""]).arg(&exe).spawn().map(|_| ()).map_err(|e| e.to_string()),
         Err(e) => Err(format!("couldn't start it: {e}")),
     }
 }

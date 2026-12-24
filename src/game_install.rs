@@ -22,8 +22,7 @@ impl Channel {
         Some((p.next()??, p.next()??))
     }
 
-    /// 5.0 and later turn telemetry on in the game's own options; before that the environment
-    /// variable did.
+    /// 5.0 and later turn telemetry on in the game's own options; before that there was none to turn on.
     pub fn own_switch(&self) -> bool {
         self.release().is_some_and(|r| r >= (5, 0))
     }
@@ -126,13 +125,6 @@ pub fn current() -> Option<Channel> {
 /// The passphrase the game saved, from the channel being played.
 pub fn saved_passphrase() -> Option<String> {
     current().and_then(|c| settings(&c.dir)).and_then(|s| s.passphrase)
-}
-
-/// Does any installed channel still need the GRPC_CLIENT_SERVER_ENABLED variable (before 5.0)?
-/// With nothing found, assume it does, as before.
-pub fn needs_variable() -> bool {
-    let all = channels();
-    all.is_empty() || all.iter().any(|c| !c.own_switch())
 }
 
 #[cfg(test)]

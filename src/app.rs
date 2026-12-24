@@ -193,7 +193,6 @@ struct Cockpit {
     plugin: crate::plugin::Plugin,
     session: crate::session::Session,
     demo_summary_shown: bool, // SC_NETMON_DEMO=summary
-    setup: crate::setup::Setup,
     /// when StarCitizen.exe was first seen without its telemetry port (for the restart hint)
     game_no_port_since: Option<std::time::Instant>,
     port_hint_dismissed: bool,
@@ -522,7 +521,6 @@ pub fn run(m: Monitor, interval: u64, overlay: bool) -> eframe::Result<()> {
                 plugin: crate::plugin::Plugin::default(),
                 session: crate::session::Session::new(true),
                 demo_summary_shown: false,
-                setup: crate::setup::Setup::run(), // turn on the game's telemetry if it's off
                 game_no_port_since: None,
                 port_hint_dismissed: false,
                 check_open: std::env::var_os("SC_NETMON_CHECK").is_some(), // (pictures)
@@ -859,35 +857,7 @@ impl Cockpit {
             crate::alerts::running_out();
         }
         self.callouts(&live);
-        // first-run setup banner (telemetry enabled / waiting / undo)
-        self.setup.tick();
-        if let Some((msg, can_undo)) = self.setup.banner() {
-            let (mut undo, mut dismiss) = (false, false);
-            egui::TopBottomPanel::top("setup")
-                .frame(Frame::new().fill(Color32::from_rgb(0x12, 0x2e, 0x3a)).inner_margin(Margin::symmetric(18, 8)))
-                .show(ctx, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.add(Label::new(RichText::new(&msg).size(12.5).color(BLUE_TXT)).wrap());
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui.button("OK").clicked() {
-                                dismiss = true;
-                            }
-                            if ui.button("Check").on_hover_text("Is telemetry on, and if not, where it stops").clicked() {
-                                self.check_open = true;
-                            }
-                            if can_undo && ui.button("Undo").on_hover_text("Remove the GRPC_CLIENT_SERVER_ENABLED setting again").clicked() {
-                                undo = true;
-                            }
-                        });
-                    });
-                });
-            if undo {
-                self.setup.undo();
-            } else if dismiss {
-                self.setup.dismissed = true;
-            }
-        }
-        // the game is running but its telemetry port isn't open: it was started without the setting
+        // the game is running but its telemetry port isn't open: Game Telemetry is off in its options
         let game_up = self.snap.pointer("/pid").and_then(Value::as_u64).is_some();
         let port_up = self.snap.pointer("/game_telemetry/state").and_then(Value::as_str) == Some("up");
         if game_up && !port_up {
@@ -896,13 +866,13 @@ impl Cockpit {
             self.game_no_port_since = None;
         }
         let stuck = self.game_no_port_since.map(|t| t.elapsed() > std::time::Duration::from_secs(180)).unwrap_or(false);
-        if stuck && !self.port_hint_dismissed && self.setup.banner().is_none() {
+        if stuck && !self.port_hint_dismissed {
             let mut dismiss = false;
             egui::TopBottomPanel::top("port-hint")
                 .frame(Frame::new().fill(Color32::from_rgb(0x3a, 0x2e, 0x12)).inner_margin(Margin::symmetric(18, 8)))
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
-                        ui.add(Label::new(RichText::new("Star Citizen is running but its telemetry isn't on in this session. Fully close the RSI Launcher (including its tray icon) and the game, then start them again.").size(12.5).color(WARN)).wrap());
+                        ui.add(Label::new(RichText::new("Star Citizen is running but isn't sending telemetry. Turn on Game Telemetry in the game: Options > Comms, FOIP, VR & Head Tracking, at the bottom.").size(12.5).color(WARN)).wrap());
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if ui.button("OK").clicked() {
                                 dismiss = true;
@@ -1657,7 +1627,7 @@ impl Cockpit {
                 "• Telemetry off".into(),
                 WARN,
                 WARN_LINE,
-                if crate::game_install::needs_variable() { "The game isn't serving Game Telemetry. Needs GRPC_CLIENT_SERVER_ENABLED=true and you in the verse.".into() } else { "The game isn't serving Game Telemetry. Turn it on in the game: Options > FOIP, at the bottom.".into() },
+                "The game isn't serving Game Telemetry. Turn it on in the game: Options > FOIP, at the bottom.".into(),
             )
         } else if self.snap.is_null() {
             ("• Starting…".into(), DIM, LINE2, String::new())
@@ -1700,15 +1670,6 @@ impl Cockpit {
         let running = has(&self.snap, "/pid") || demo;
         let port = if demo { "up" } else { s(&self.snap, "/game_telemetry/state") };
         let mut v = Vec::new();
-        if crate::game_install::needs_variable() {
-            // before 5.0: the environment variable turns the game's telemetry on
-            let set = crate::setup::Setup::is_set();
-            v.push(Check {
-                ok: set,
-                what: format!("{}=true is set", crate::setup::VAR),
-                help: if set == Some(true) { String::new() } else { "Star-Panel sets this when it starts. Close the game and the launcher, then restart Star-Panel.".into() },
-            });
-        }
         // 5.0 and later: the game's own switch, as its profile says
         if let Some(c) = crate::game_install::current().filter(crate::game_install::Channel::own_switch) {
             let s = crate::game_install::settings(&c.dir).unwrap_or_default();
@@ -1727,15 +1688,6 @@ impl Cockpit {
                 });
             }
         }
-        #[cfg(windows)]
-        if !running {
-            let open = crate::launcher::running();
-            v.push(Check {
-                ok: (!open).then_some(true),
-                what: if open { "RSI Launcher is already open".into() } else { "RSI Launcher is closed, ready to be started with telemetry on".into() },
-                help: if open { "If it was open before the setting was made, the game won't get it. Right-click its icon next to the clock, choose Quit, then use the button below.".into() } else { String::new() },
-            });
-        }
         v.push(Check { ok: if running { Some(true) } else { None }, what: if running { "Star Citizen is running".into() } else { "Star Citizen isn't running".into() }, help: String::new() });
         if running {
             v.push(Check {
@@ -1744,7 +1696,7 @@ impl Cockpit {
                 help: match port {
                     "up" => String::new(),
                     "other" => "The game can't use it while that program has it. Restart the PC if you don't know which one it is.".into(),
-                    _ => "On the 5.0 PTU, first turn on Game Telemetry in the game: Options > FOIP, at the bottom. It starts as you enter the verse. If you're in already, it was started without the setting: quit the game and the RSI Launcher (its icon next to the clock too), then start the launcher again, best with the button here.".into(),
+                    _ => "Turn on Game Telemetry in the game: Options > FOIP, at the bottom. It starts as you enter the verse. If it's on already, restart the game.".into(),
                 },
             });
         }
@@ -1783,8 +1735,6 @@ impl Cockpit {
         }
         let list = self.check.as_ref().map(|c| c.1.clone()).unwrap_or_default();
         let (mut open, mut copy) = (true, false);
-        #[cfg(windows)]
-        let mut start = false;
         egui::Window::new("Telemetry check").open(&mut open).collapsible(false).resizable(false).default_width(460.0).anchor(Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
             for c in &list {
                 ui.horizontal(|ui| {
@@ -1799,7 +1749,7 @@ impl Cockpit {
             }
             ui.separator();
             ui.horizontal(|ui| {
-                ui.label(RichText::new("5.0 passphrase").size(12.5).color(DIM)).on_hover_text("Star Citizen 5.0 (PTU) only. In the game: Options > FOIP, at the bottom: Game Telemetry Passphrase. LIVE 4.10 has none.");
+                ui.label(RichText::new("Passphrase").size(12.5).color(DIM)).on_hover_text("In the game: Options > FOIP, at the bottom: Game Telemetry Passphrase. It's read from there by itself; paste one only to use another.");
                 let have = telemetry::typed_passphrase().is_some();
                 let from_game = !have && telemetry::passphrase().is_some();
                 let hint = if have { "saved; paste another to replace it" } else if from_game { "read from the game: nothing to paste" } else { "paste it here" };
@@ -1858,12 +1808,6 @@ Nothing is ever done by itself: only what you press or say. Needs Game Telemetry
             }
             ui.separator();
             ui.horizontal_wrapped(|ui| {
-                #[cfg(windows)]
-                {
-                    let closed = !has(&self.snap, "/pid") && !list.iter().any(|c| c.what.ends_with("already open"));
-                    let tip = if closed { "Starts it so that the game always gets the setting" } else { "First quit the game and the RSI Launcher, its icon next to the clock too" };
-                    start = ui.add_enabled(closed, egui::Button::new("Start the RSI Launcher with telemetry on")).on_hover_text(tip).on_disabled_hover_text(tip).clicked();
-                }
                 copy = ui.button("Copy for a report").on_hover_text("These lines, with your versions. Nothing personal in them.").clicked();
             });
         });
@@ -1874,14 +1818,6 @@ Nothing is ever done by itself: only what you press or say. Needs Game Telemetry
             }
             ctx.copy_text(t);
             self.toast = Some(("Copied".into(), std::time::Instant::now()));
-        }
-        #[cfg(windows)]
-        if start {
-            let said = match crate::launcher::start() {
-                Ok(()) => "Started. Now launch the game from it.".to_string(),
-                Err(e) => e,
-            };
-            self.toast = Some((said, std::time::Instant::now()));
         }
         self.check_open = open;
     }
@@ -1915,7 +1851,7 @@ Nothing is ever done by itself: only what you press or say. Needs Game Telemetry
             } else if !has(&self.snap, "/pid") {
                 "Star Citizen isn't running.".to_string()
             } else if s(&self.snap, "/game_telemetry/state") != "up" {
-                if crate::game_install::needs_variable() { "The game isn't serving Game Telemetry on 127.0.0.1:2942. Turn it on (GRPC_CLIENT_SERVER_ENABLED=true) and enter the verse.".to_string() } else { "The game isn't serving Game Telemetry. Turn it on in the game: Options > FOIP, at the bottom.".to_string() }
+                "The game isn't serving Game Telemetry. Turn it on in the game: Options > FOIP, at the bottom.".to_string()
             } else {
                 format!("Connecting: {}", s(live, "/status"))
             };
