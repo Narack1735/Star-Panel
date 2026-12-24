@@ -18,7 +18,7 @@ import json, os, re, subprocess, sys, tempfile
 NAME, EMAIL = 'Narack1735', '186209201+Narack1735@users.noreply.github.com'
 OUT = re.compile(r'[^/]+\.png$|voice-samples/|docs/(?!images/)|.*__pycache__/')
 # what main keeps of its own (the website and what installed copies fetch)
-KEEP = re.compile(r'docs/|star-panel-data[^/]*\.bin$|latest\.json$')
+KEEP = re.compile(r'docs/|star-panel-data[^/]*\.bin$|stick-pictures\.bin$|latest\.json$')
 here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 
 index = os.path.join(tempfile.mkdtemp(), 'index')

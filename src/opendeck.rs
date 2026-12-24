@@ -422,6 +422,9 @@ struct Input {
     powered: Option<bool>,
     voice: crate::voice::Link,
     voice_state: Value,
+    /// to the window, for reading the refinery terminal
+    reader: crate::read_link::Link,
+    reader_state: Value,
     /// keys held for a set time (a screen tap that means "hold"): released at the instant given
     hold_until: HashMap<String, Instant>,
     /// the game's own actions (5.0), used in place of a key where the game offers one
@@ -477,6 +480,21 @@ fn voice_face(which: &str, v: &Value) -> Face {
         (_, "listen", true) => tile("ON", None, GOOD),
         (_, "listen", false) => tile("OFF", None, ALERT),
         _ => tile("HOLD", None, GOOD),
+    }
+}
+
+/// The Read terminal key. `v` = what the window answers, null while it isn't open.
+fn read_face(v: &Value) -> Face {
+    let tile = |word: &str, lit, quiet| Face::Tile { name: "TERMINAL".into(), word: word.into(), lit, quiet };
+    let what = v["what"].as_str().unwrap_or("").to_uppercase();
+    match v["state"].as_str() {
+        None => tile("CLOSED", None, None),
+        Some("busy") => tile("READING", NOTE, None),
+        Some("choose") => readout("TERMINAL", "CHOOSE".into(), "", "the window".into(), NOTE, NOTE),
+        Some("done") => readout("TERMINAL", what, "", "read".into(), GOOD, GOOD),
+        Some("check") => readout("TERMINAL", what, "", "check it".into(), NOTE, NOTE),
+        Some("no") => readout("TERMINAL", "NONE".into(), "", "not read".into(), ALERT, ALERT),
+        _ => tile("READ", None, GOOD),
     }
 }
 
@@ -716,7 +734,7 @@ pub fn run(m: Monitor, interval: u64) {
 
     let mut keys: HashMap<String, Key> = HashMap::new();
     let actionmaps = keys::actionmaps_near(&crate::default_log(crate::find_game().as_ref()));
-    let mut input = Input { keyboard: None, bindings: Bindings::new(actionmaps), held: HashMap::new(), taps: Default::default(), tap_down: None, tap_next: None, hold_until: HashMap::new(), powered: None, voice: Default::default(), voice_state: Value::Null, actions: crate::actions::GameActions::start(), charging: HashMap::new() };
+    let mut input = Input { keyboard: None, bindings: Bindings::new(actionmaps), held: HashMap::new(), taps: Default::default(), tap_down: None, tap_next: None, hold_until: HashMap::new(), powered: None, voice: Default::default(), voice_state: Value::Null, reader: Default::default(), reader_state: Value::Null, actions: crate::actions::GameActions::start(), charging: HashMap::new() };
     let mut dials: HashMap<String, Dial> = HashMap::new();
     let mut drawn_at = Instant::now() - Duration::from_secs(1);
     let mut auto = AutoProfile::new(a.port);
@@ -775,6 +793,7 @@ pub fn run(m: Monitor, interval: u64) {
         auto.tick(&sit);
         last_sit = autoprofile::situation_with(&live_v, &insights);
         input.voice_state = if keys.values().any(|k| k.action == "voice") { input.voice.poll() } else { Value::Null };
+        input.reader_state = if keys.values().any(|k| k.action == "read") { input.reader.poll() } else { Value::Null };
         for (ctx, key) in keys.iter_mut() {
             icons.style = crate::deckstyle::for_key(&key.look);
             if key.action == "perf" && key.drawn_at.map(|t| t.elapsed() < Duration::from_millis(250)).unwrap_or(false) {
@@ -792,6 +811,7 @@ pub fn run(m: Monitor, interval: u64) {
                 }
                 "gear" => gear_key(&mut icons, &state),
                 "voice" => icons.face(&voice_face(&key.which, &input.voice_state)),
+                "read" => icons.face(&read_face(&input.reader_state)),
                 _ => icons.face(&key_face(key, &auto, &sit, &state)),
             };
             let hash = fnv(img.as_raw());
@@ -912,6 +932,13 @@ fn handle(
                 // the press went to the game: confirm it out loud (Navigation callouts)
                 crate::alerts::reload_voice_settings();
                 crate::alerts::say(line);
+            }
+        }
+        "keyDown" if action == "read" => {
+            if input.reader_state.is_null() {
+                send(ws, json!({ "event": "showAlert", "context": ctx })); // Star-Panel's window isn't open
+            } else {
+                input.reader.read();
             }
         }
         "keyDown" if action == "voice" => {
@@ -1502,7 +1529,7 @@ fn key_face(key: &Key, auto: &AutoProfile, sit: &Situation, st: &State) -> Face 
     let which = key.which.as_str();
     match key.action.as_str() {
         "auto" => {
-            let label = autoprofile::STATES.iter().find(|(k, _)| sit.tags.contains(k)).map(|(_, l)| l.trim_end_matches(" (5.0)")).unwrap_or("");
+            let label = autoprofile::STATES.iter().find(|(k, _)| sit.tags.contains(k)).map(|(_, l)| *l).unwrap_or("");
             let (big, sub, state) = if auto.paused {
                 ("PAUSED".to_string(), "press to resume".to_string(), NOTE)
             } else if auto.idle() {
@@ -1905,6 +1932,25 @@ mod keys50_tests {
 
     use super::*;
 
+    /// The Read terminal key in each state (SC_NETMON_FACES=<file.png>: and a picture of them).
+    #[test]
+    fn the_read_key_says_how_it_goes() {
+        let states = [Value::Null, json!({ "state": "idle" }), json!({ "state": "choose" }), json!({ "state": "busy" }), json!({ "state": "done", "what": "5 ores" }), json!({ "state": "check", "what": "12 ores" }), json!({ "state": "no", "what": "not read" })];
+        let mut icons = Icons::new();
+        let faces: Vec<RgbaImage> = states.iter().map(|s| icons.face(&read_face(s))).collect();
+        for (k, a) in faces.iter().enumerate() {
+            assert!(faces[..k].iter().all(|b| b.as_raw() != a.as_raw()), "{} looks like another", states[k]);
+        }
+        if let Some(f) = std::env::var_os("SC_NETMON_FACES") {
+            let (w, h) = faces[0].dimensions();
+            let mut all = RgbaImage::new(w * faces.len() as u32, h);
+            for (k, a) in faces.iter().enumerate() {
+                image::imageops::replace(&mut all, a, (w * k as u32) as i64, 0);
+            }
+            all.save(f).unwrap();
+        }
+    }
+
     #[test]
     fn grouped_actions_resolve() {
         let r = |a: &str, w: &str| { let (x, y) = resolve(a, w); (x, y) };
@@ -2048,7 +2094,7 @@ mod hold_tests {
     }
 
     fn input(rec: &Recorder) -> Input {
-        Input { keyboard: Some(Box::new(rec.clone())), bindings: Bindings::new(None), held: HashMap::new(), taps: Default::default(), tap_down: None, tap_next: None, hold_until: HashMap::new(), powered: None, voice: Default::default(), voice_state: Value::Null, actions: crate::actions::GameActions::idle(), charging: HashMap::new() }
+        Input { keyboard: Some(Box::new(rec.clone())), bindings: Bindings::new(None), held: HashMap::new(), taps: Default::default(), tap_down: None, tap_next: None, hold_until: HashMap::new(), powered: None, voice: Default::default(), voice_state: Value::Null, reader: Default::default(), reader_state: Value::Null, actions: crate::actions::GameActions::idle(), charging: HashMap::new() }
     }
 
     /// Run the tap queue until it is empty (or a time limit), as the plugin loop does.

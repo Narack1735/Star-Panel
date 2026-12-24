@@ -181,6 +181,22 @@
       ]
     },
     {
+      "UUID": "com.scforge.netmon.read",
+      "Name": "Read refinery terminal",
+      "Tooltip": "Reads the refinery order on the terminal in front of you into Star-Panel's Refinery page, to check there. Press again after scrolling a long list. Needs Star-Panel's window open",
+      "Icon": "icons/read",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/read",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
       "UUID": "com.scforge.netmon.dial",
       "Name": "Ship dial",
       "Tooltip": "Turn to tap your own game keys (one tap per click), press for a second key; the touch strip shows what it does",

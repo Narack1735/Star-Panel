@@ -23,7 +23,7 @@ fn packed_data() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&out)?;
     // the harvestable map's page (tools/build_map.py puts it there)
     let mut files = vec![("map/harvestable_map.html".to_string(), "harvestable_map.html")];
-    files.extend(["names.tsv", "map-data.json", "scorg_ships.tsv", "crafting.json", "sc-refinery-prices.json", "sc-refinery-data.json", "vtol.tsv", "blueprints.tsv", "missions.json", "map-refineries.js", "rides.tsv", "wikelo.json", "items.json"].map(|n| (format!("data/{n}"), n)));
+    files.extend(["names.tsv", "map-data.json", "scorg_ships.tsv", "crafting.json", "sc-refinery-prices.json", "sc-refinery-data.json", "vtol.tsv", "blueprints.tsv", "missions.json", "map-refineries.js", "rides.tsv", "wikelo.json", "items.json", "materials.json", "rs.json", "contracts.json", "keybinds.json", "qt.json"].map(|n| (format!("data/{n}"), n)));
     for (from, name) in files {
         println!("cargo:rerun-if-changed={from}");
         let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
@@ -34,11 +34,12 @@ fn packed_data() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// The pictures built into the program (src/pictures.rs), from tools/render_wikelo_rewards.py --app:
-/// data/wikelo/<trade id>.webp (Wikelo's trades) and data/craft/<item class>.webp (crafted items),
+/// data/wikelo/<trade id>.webp (Wikelo's trades), data/craft/<item class>.webp (crafted items) and
+/// data/storage/<material>.webp (the Storage page's boxes),
 /// as tables in OUT_DIR/pictures.rs.
 fn pictures() -> Result<(), Box<dyn std::error::Error>> {
     let mut rs = String::new();
-    for (table, folder) in [("WIKELO", "data/wikelo"), ("CRAFT", "data/craft")] {
+    for (table, folder) in [("WIKELO", "data/wikelo"), ("CRAFT", "data/craft"), ("STORAGE", "data/storage")] {
         println!("cargo:rerun-if-changed={folder}");
         let dir = std::fs::canonicalize(folder)?;
         let mut names: Vec<String> = std::fs::read_dir(&dir)?

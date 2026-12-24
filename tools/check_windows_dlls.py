@@ -8,7 +8,7 @@ here names must be part of Windows 10 (SYSTEM) or lie beside it.
 """
 import os, re, subprocess, sys
 
-SYSTEM = set('''advapi32 bcrypt bcryptprimitives combase comctl32 comdlg32 crypt32 d3d11 dwmapi dxgi gdi32 imm32
+SYSTEM = set('''advapi32 bcrypt bcryptprimitives combase comctl32 comdlg32 crypt32 d3d11 dwmapi dxgi gdi32 hid imm32
 iphlpapi kernel32 mmdevapi msvcrt ncrypt ntdll ole32 oleaut32 opengl32 propsys psapi secur32 setupapi shcore shell32
 shlwapi uiautomationcore user32 userenv uxtheme version winmm ws2_32'''.split())
 bad = 0

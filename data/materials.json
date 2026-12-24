@@ -1,0 +1,312 @@
+{
+ "schema": 1,
+ "materials": {
+  "Agricium": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_agricium",
+   "symbol": "Metal_256_diff",
+   "picture": "agricium",
+   "text": "A rare and valuable silvery metal with a blue-green sheen. Malleable, ductile, and largely non-reactive."
+  },
+  "Aluminum": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_aluminum",
+   "symbol": "Inv_Icon_Aluminium",
+   "picture": "aluminum",
+   "text": "A chemically reactive, gray metal that is malleable, lightweight, ductile, strong, and resistant to corrosion. Capable of superconductivity."
+  },
+  "Aphorite": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_aphorite",
+   "symbol": "Inv_Icon_Aphorite",
+   "picture": "aphorite",
+   "text": "Decorative jewel crystal prized for its multi-hued tones."
+  },
+  "Aslarite": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_aslarite",
+   "symbol": "Mineral_256_diff",
+   "picture": "aslarite",
+   "text": "Aslarite is a naturally-occurring mineral that is most commonly found on asteroids. Sought for its natural thermal insulation properties, it can be processed and used in the construction of personal armor to help the wearer withstand extreme temperatures."
+  },
+  "Beradom": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_beradom",
+   "symbol": "Mineral_256_diff",
+   "picture": "beradom",
+   "text": "Formed when sap from the Beraber Fir is crystalized during forest fires, this transparent deep blue \"gemstone\" is often polished smooth and used in jewelry. While it can be manufactured by growing trees and then doing a controlled burn, the time investment for the trees to reach the proper maturity still make this a rare commodity."
+  },
+  "Beryl": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_beryl",
+   "symbol": "Inv_Icon_Beryl",
+   "picture": "beryl",
+   "text": "A mineral that creates natural hexagonal crystals. Colorless in its pure form, its impure forms include the gems emerald and aquamarine."
+  },
+  "Bexalite": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_bexalite",
+   "symbol": "Inv_Icon_Bexalite",
+   "picture": "bexalite",
+   "text": "This mineral harvested from worlds with no natural magnetic core, has found widespread use in electrical systems."
+  },
+  "Borase": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_borase",
+   "symbol": "Inv_Icon_Borase",
+   "picture": "borase",
+   "text": "This highly thermally conductive material is often formed from cosmic ray spallation and is most typically found in younger star systems."
+  },
+  "Carinite": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_carinite",
+   "symbol": "Mineral_256_diff",
+   "picture": "carinite",
+   "text": "A rare mineral because the extreme pressure needed for its formation is very uncommon, it is in high demand thanks to its use in advanced computer processors and other cutting-edge electronics."
+  },
+  "Carinite (Pure)": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_carinitepure",
+   "symbol": "Mineral_256_diff",
+   "picture": "carinitepure",
+   "text": "Typical carinite sources feature various impurities. However, under certain extremely rare conditions, carinite veins that are more than 90% pure can form. Computing hardware that demands exacting precision will usually seek out pure carinite."
+  },
+  "Copper": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_copper",
+   "symbol": "Inv_Icon_Copper",
+   "picture": "copper",
+   "text": "A soft red-orange colored metal with high conductivity. Prone to oxidation unless properly treated."
+  },
+  "Corundum": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_corundum",
+   "symbol": "Mineral_256_diff",
+   "picture": "corundum",
+   "text": "The crystalline form of aluminum oxide. Used as a gem. Varieties include ruby, sapphire, and padparadscha."
+  },
+  "Degnous Root": {
+   "kind": "Organic",
+   "box": "carryable_tbo_fl_8scu_commodity_organic_degnousroot",
+   "symbol": "Agricultural_256_diff",
+   "picture": "degnousroot",
+   "text": "Degnous root is a macroalgae that was discovered in the shallow coastlines of Prime on Terra. Once harvested, degnous can be utilized as an ingredient in medical and health products thanks to its unique blend of amino acids."
+  },
+  "Dolivine": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_dolivine",
+   "symbol": "Inv_Icon_Dolivine",
+   "picture": "dolivine",
+   "text": "A dull green gemstone that is used decoratively but also can be used for industrial purposes thanks to its resistance to weathering and high density."
+  },
+  "Elespo": {
+   "kind": "Processed goods",
+   "box": "carryable_tbo_fl_8scu_commodity_processedgoods_elespo",
+   "symbol": "Consumer_256_diff",
+   "picture": "elespo",
+   "text": "A brand name of a light sponge-like material that has exceptional electrical absorption properties."
+  },
+  "Feynmaline": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_feynmaline",
+   "symbol": "Mineral_256_diff",
+   "picture": "feynmaline",
+   "text": "The paramorphic crystalline structure of this mineral is extremely volatile. When extra energy is introduced, as is typical with modern mining, the ore will often explosively degrade into the more stably structured Janalite. This instability makes Feynamline very dangerous to acquire but also extremely valuable as an industrial anti-matter precursor if it can be properly harvested."
+  },
+  "Glacosite": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_glacosite",
+   "symbol": "Mineral_256_diff",
+   "picture": "glacosite",
+   "text": "As glaciers form, heavier mineral contents sink over time and are then crushed by the weight above as the ice deforms and flows. When the glacier recedes, Glacosite deposits are left behind. White and blue in color, the crystals form in long shiny strands that almost are cotton-like in appearance. Glacosite has found specialized commercial use since it is an extremely light and durable insulator."
+  },
+  "Gold": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_gold",
+   "symbol": "Inv_Icon_Gold",
+   "picture": "gold",
+   "text": "A commonly found ductile metal favored for its conductivity. Though it falls in and out of fashion, it is often used for decorative purposes as well."
+  },
+  "Hadanite": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_hadanite",
+   "symbol": "Inv_Icon_Hadanite",
+   "picture": "hadanite",
+   "text": "A crystal oscillator sought out for its extremely high frequency of vibration which makes it useful in various applications."
+  },
+  "Hephaestanite": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_hephaestanite",
+   "symbol": "Inv_Icon_Hephaestanite",
+   "picture": "hephaestanite",
+   "text": "Found often near volcanic outcroppings, this mineral is commonly used for a thermal insulator."
+  },
+  "Iron": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_iron",
+   "symbol": "Metal_256_diff",
+   "picture": "iron",
+   "text": "Element Fe, strong, malleable, highly susceptible to rust and found in large volume across most star systems."
+  },
+  "Janalite": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_janalite",
+   "symbol": "Mineral_256_diff",
+   "picture": "janalite",
+   "text": "This rare mineral is valued as an industrial anti-matter precursor. While more stable than other precursors like Feynmaline, it's tougher structure and energy resistance makes it much more difficult to utilize as well as collect."
+  },
+  "Laranite": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_laranite",
+   "symbol": "Inv_Icon_Laranite",
+   "picture": "laranite",
+   "text": "A somewhat radioactive, crystalline gemstone. Black with streaks of dark red, it can only be used as jewelry if shielded."
+  },
+  "Lindinium": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_lindinium",
+   "symbol": "Metal_256_diff",
+   "picture": "lindinium",
+   "text": "A versatile metal that has been successfully alloyed with numerous other elements, miners in the Nyx system have been known to go to great lengths to procure it."
+  },
+  "Ouratite": {
+   "kind": "Non-metal",
+   "box": "carryable_tbo_fl_8scu_commodity_nonmetal_ouratite",
+   "symbol": "Mineral_256_diff",
+   "picture": "ouratite",
+   "text": "Notable for its ability to withstand kinetic impacts, ouratite is a solid hydrocarbon that is found only in the Stanton system. Once refined, this rare material can be used as combat armor plating."
+  },
+  "Pouchweed": {
+   "kind": "Organic",
+   "box": "carryable_tbo_fl_8scu_commodity_organic_pitambu",
+   "symbol": "Agricultural_256_diff",
+   "picture": "pouchweed",
+   "text": "Typically found on the edges of water, Pouchweed is a slimy, knotted, aquatic weed. A highly resilient plant, it's commonly gets tangled on passing water-based fauna allowing it to be easily transported between different environments. As it filters water through its structure, it naturally collects ambient bacteria that it converts into polyphenol-rich nutrients. Scientists are exploring these unique polyphenols' potential metallurgical applications as a way to enhance refining processes."
+  },
+  "Pressurized Ice": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_pressurized_ice",
+   "symbol": "Mineral_256_diff",
+   "picture": "pressurizedice",
+   "text": "Ice that has been purified and compressed to transparent by restricting natural expansion. This allows for more efficient transport in bulk."
+  },
+  "Quantainium": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_quantanium",
+   "symbol": "Mineral_256_diff",
+   "picture": "quantainium",
+   "text": "A highly unstable mineral used in the production of quantum fuel."
+  },
+  "Quartz": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_quartz",
+   "symbol": "Inv_Icon_Quartz",
+   "picture": "quartz",
+   "text": "A chiral crystal composed of silicon and oxygen that can be found in a wide variety of forms and colors."
+  },
+  "Recycled Material Composite": {
+   "kind": "Processed goods",
+   "box": "carryable_tbo_fl_8scu_commodity_processedgoods_rmc",
+   "symbol": "Inv_Icon_Scrap",
+   "picture": "recycledmaterialcomposite",
+   "text": "Recycled Material Composite, commonly referred to as RMC, is the end result of low-tier salvaging where a myriad of alloys and polymers are mixed together during the collection process."
+  },
+  "Riccite": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_riccite",
+   "symbol": "Metal_256_diff",
+   "picture": "riccite",
+   "text": "Found on worlds with heavy seismic activity, this metal is extremely flexible and has some self-healing properties."
+  },
+  "Sadaryx": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_sadaryx",
+   "symbol": "Mineral_256_diff",
+   "picture": "sadaryx",
+   "text": "A durable crystal, sadaryx is commonly used in the production of industrial focal lenses in laser applications."
+  },
+  "Saldynium (Ore)": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_ore_saldynium",
+   "symbol": "Metal_256_diff",
+   "picture": "saldyniumore"
+  },
+  "Savrilium": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_savrilium",
+   "symbol": "Metal_256_diff",
+   "picture": "savrilium",
+   "text": "This metal, first discovered in the Nyx system, was a main economic driver for early miners of the system thanks to its unique alloyed properties."
+  },
+  "Silicon": {
+   "kind": "Non-metal",
+   "box": "carryable_tbo_fl_8scu_commodity_nonmetal_silicon",
+   "symbol": "Mineral_256_diff",
+   "picture": "silicon",
+   "text": "A strong and brittle element with good thermal conductivity. Crystalizes in a diamond form."
+  },
+  "Stileron": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_stileron",
+   "symbol": "Metal_256_diff",
+   "picture": "stileron",
+   "text": "This metal is ideally suited to the rigors of physical-based warfare. It is favored by defense manufacturers in armor construction for its ability to take a beating. However, it does not handle distortion well and is notoriously difficult to refine."
+  },
+  "Taranite": {
+   "kind": "Mineral",
+   "box": "carryable_tbo_fl_8scu_commodity_mineral_taranite",
+   "symbol": "Inv_Icon_Taranite",
+   "picture": "taranite",
+   "text": "Extremely conductive, this mineral was first discovered when a researcher noticed a breed of electrosensitive hermit crab using pieces of it to form its shell."
+  },
+  "Tin": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_tin",
+   "symbol": "Metal_256_diff",
+   "picture": "tin",
+   "text": "Tin is a pliable, soft metal, with a silvery white-blue tint. It is conductive and resistance to corrosion."
+  },
+  "Titanium": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_titanium",
+   "symbol": "Inv_Icon_Titanium",
+   "picture": "titanium",
+   "text": "This silver-colored chemical element is excellent at producing strong, lightweight alloys."
+  },
+  "Torite": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_torite",
+   "symbol": "Metal_256_diff",
+   "picture": "torite",
+   "text": "Found throughout the Nyx system, this common metal has been mined by local inhabitants for a variety of uses though it has yet to be adopted wider."
+  },
+  "Tungsten": {
+   "kind": "Metal",
+   "box": "carryable_tbo_fl_8scu_commodity_metal_tungsten",
+   "symbol": "Inv_Icon_Tungsten",
+   "picture": "tungsten",
+   "text": "Used in many different alloys, tungsten in its pure form becomes malleable while maintaining its hardness."
+  },
+  "Valakkar Fang (Apex)": {
+   "kind": "Organic",
+   "box": "carryable_tbo_fl_8scu_commodity_organic_pitambu",
+   "symbol": "Agricultural_256_diff",
+   "picture": "valakkarfangapex",
+   "text": "The valakkar continually sheds its teeth throughout its lifetime. As the animal burrows through the sand and catches prey, its teeth are frequently damaged. Once a new tooth finishes forming, it severs the connective tissue that was holding the old tooth in place, causing it to break off and fall to the ground. The fangs of the valakkar can also be extracted from the animal's mouth after its death. Collectors seek out the valakkar fangs for use in crafting various luxury items."
+  },
+  "WiDoW": {
+   "kind": "Processed goods",
+   "box": "carryable_tbo_fl_8scu_commodity_processedgoods_widow",
+   "symbol": "Inv_Icon_Widow",
+   "picture": "widow",
+   "text": "Thick, ink-black synthetic opioid commonly used as a recreational drug. WiDoW has spread like wildfire throughout the Empire thanks to the fact that it's relatively easy to produce. This also creates a wide variety of quality between batches of the drug. Designed to be injected as a liquid directly into the bloodstream, the name derived from one of the main side effects from extensive use, the drug stains the veins black, creating web-like subcutaneous patterns through the body. Illegal inside the UEE."
+  },
+  "Yormandi Eye": {
+   "kind": "Organic",
+   "box": "carryable_tbo_fl_8scu_commodity_organic_pitambu",
+   "symbol": "Agricultural_256_diff",
+   "picture": "yormandieye",
+   "text": "Able to thrive in a wide variety of environments, the yormandi has a robust immune system that responds to unknown pathogens at incredible speed. Its eyes contain antibodies that are much sought-after by medical researchers."
+  }
+ }
+}

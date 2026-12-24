@@ -73,6 +73,11 @@ pub fn map(count: usize) -> Vec<String> {
     }
 }
 
+/// Has the face map for this many faces been set by you (checked against a hit from a known side)?
+pub fn confirmed(count: usize) -> bool {
+    saved().get(count.to_string()).and_then(Value::as_array).is_some_and(|a| a.len() == count)
+}
+
 /// Change one face's name and save.
 pub fn set(count: usize, index: usize, name: &str) {
     let mut m = map(count);

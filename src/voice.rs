@@ -135,8 +135,9 @@ impl Default for Settings {
 }
 
 /// The built-in list of now: 1 = the trial's nineteen, 2 = the full one, 3 = with the game's own
-/// actions (5.0: quantum, operator modes, scanning, emotes...).
-const LIST: u32 = 3;
+/// actions (5.0: quantum, operator modes, scanning, emotes...), 4 = with Star-Panel's own (reading the
+/// refinery terminal).
+const LIST: u32 = 4;
 fn first_list() -> u32 {
     1
 }
@@ -151,7 +152,7 @@ fn file() -> PathBuf {
 
 impl Settings {
     pub fn load() -> Self {
-        let mut s: Settings = std::fs::read(file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let mut s = std::fs::read(file()).ok().and_then(|b| Self::from_file(&b)).unwrap_or_default();
         s.forget_wakes();
         // the game's own Flight Ready does nothing (LIVE 4.10, from the keyboard too, 2026-12-14): the
         // command it started with presses Ship power instead, which turns everything on
@@ -160,6 +161,16 @@ impl Settings {
         }
         s.renew();
         s
+    }
+
+    /// Until 1.4.0 the callouts' settings were written to the same file: one of those isn't ours (its "on"
+    /// would switch voice control on).
+    fn from_file(b: &[u8]) -> Option<Self> {
+        let v: Value = serde_json::from_slice(b).ok()?;
+        if v.get("categories").is_some() && v.get("commands").is_none() {
+            return None;
+        }
+        serde_json::from_value(v).ok()
     }
 
     /// Add the built-in commands that came since these were saved. Yours stay as they are, but for
@@ -515,6 +526,7 @@ fn full_list() -> Vec<Command> {
         g("Wipe visor", "wipe [the] visor / clean [the] visor", "visor_wipe"),
         g("Recenter head tracking", "recenter head tracking / center head tracking", "headtrack_recenter_device"),
         g("Recenter headset", "recenter [the] headset / center [the] headset", "hmd_recenter"),
+        g("Read the refinery terminal", "read [the] terminal / read [the] refinery / read [the] order", crate::read_link::ACTION),
     ]);
 
     // the game's own actions (5.0, list 3): most have no keyboard key, so they need Game actions on
@@ -664,6 +676,8 @@ pub enum Verdict {
     Unbound,
     /// you're on foot, or you aren't: its key does something else there
     Elsewhere(&'static str),
+    /// something Star-Panel does itself: nothing goes to the game
+    Ours,
 }
 
 /// The game's own action that sets a state (5.0), for a command that presses a switch's key unless
@@ -702,6 +716,9 @@ const SETS: &[(&str, &str, &str)] = &[
 
 /// `offers`: does the game offer this action itself now (Game Telemetry Actions)?
 pub fn judge(cmd: &Command, live: &Value, bindings: &mut Bindings, offers: &dyn Fn(&str) -> bool) -> Verdict {
+    if cmd.action == crate::read_link::ACTION {
+        return Verdict::Ours;
+    }
     let v = live.pointer("/sections/vehicle").filter(|s| s["stale"].as_bool() == Some(false)).map(|s| &s["data"]["state"]);
     let at = |p: &str| v.and_then(|v| v.pointer(p));
     // 1 on foot, 2 floating, 3 seated
@@ -1598,7 +1615,7 @@ mod tests {
         let all = Settings::default();
         assert_eq!(all.problems(|_| true), []);
         for c in &all.commands {
-            assert!(crate::keys::DEFAULTS.iter().any(|(a, _)| *a == c.action), "{}", c.action);
+            assert!(c.action == crate::read_link::ACTION || crate::keys::DEFAULTS.iter().any(|(a, _)| *a == c.action), "{}", c.action);
             assert!(c.unless.is_empty() || STATES.iter().any(|s| s.0 == c.unless), "{}", c.unless);
         }
         assert!(all.commands.iter().all(|c| !c.group.is_empty() && !c.name.is_empty()));
@@ -1610,6 +1627,13 @@ mod tests {
         assert!(!b.complete("computer request landing"), "\"clearance\" may follow");
         // saved and read back as they were
         assert_eq!(serde_json::from_slice::<Settings>(&serde_json::to_vec(&all).unwrap()).unwrap(), all);
+    }
+
+    #[test]
+    fn the_callouts_old_file_isnt_taken_for_ours() {
+        assert_eq!(Settings::from_file(br#"{"on":true,"volume":0.5,"categories":[true],"voice":"john"}"#), None);
+        assert!(Settings::from_file(br#"{"on":true}"#).is_some_and(|s| s.on));
+        assert_eq!(Settings::from_file(b"rubbish"), None);
     }
 
     /// A list saved before 5.0's game actions gets their commands, and gives up the two phrases
@@ -1628,6 +1652,10 @@ mod tests {
         old.renew();
         let find = |n: &str| old.commands.iter().find(|c| c.name == n).cloned();
         assert_eq!(old.list, LIST);
+        // (list 4) Star-Panel's own, which needs no key and no game
+        let read = find("Read the refinery terminal").unwrap();
+        assert!(read.phrases().contains(&"read the terminal".to_string()) && read.phrases().contains(&"read terminal".to_string()));
+        assert_eq!(judge(&read, &Value::Null, &mut Bindings::new(None), &|_| false), Verdict::Ours);
         assert!(find("Engage quantum").is_some_and(|c| c.confirm));
         assert_eq!(find("Quantum mode").unwrap().action, "v_set_quantum_mode");
         assert!(find("Wave").is_some());

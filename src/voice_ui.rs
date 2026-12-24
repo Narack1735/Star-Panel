@@ -266,6 +266,11 @@ impl Hands {
                             _ => ("no key bound in the game".into(), WARN, "no"),
                         }
                     }
+                    // (it says itself how it went, once it's done)
+                    Verdict::Ours => match crate::read_link::read() {
+                        Ok(()) => ("reading it".into(), OK, "ours"),
+                        Err(why) => (format!("not done: {why}"), WARN, "no"),
+                    },
                     Verdict::Already => ("already so: no key".into(), BLUE, "done"),
                     Verdict::Unsure => ("not pressed: the game doesn't say if it's on or off".into(), WARN, "no"),
                     Verdict::Elsewhere(why) => (format!("not pressed: {why}"), WARN, "no"),
@@ -771,6 +776,9 @@ impl VoiceUi {
     }
 
     fn key(&mut self, action: &str) -> Option<String> {
+        if action == crate::read_link::ACTION {
+            return Some("STAR-PANEL".into());
+        }
         if crate::actions::shared().offers(action).is_some() {
             return Some("GAME ACTION".into());
         }
@@ -981,7 +989,7 @@ impl VoiceUi {
     /// Worth training with the rest: in use, with words, and a key to press.
     fn trainable(&mut self, i: usize) -> bool {
         let c = &self.draft.commands[i];
-        !c.off && !c.say.is_empty() && (self.bindings.combo(&c.action).is_some() || crate::actions::shared().offers(&c.action).is_some())
+        !c.off && !c.say.is_empty() && (c.action == crate::read_link::ACTION || self.bindings.combo(&c.action).is_some() || crate::actions::shared().offers(&c.action).is_some())
     }
 
     fn start_training(&mut self, target: Option<usize>, all: bool) {
@@ -1178,7 +1186,7 @@ impl VoiceUi {
             typed: (usize::MAX, String::new()),
             search: String::new(),
             sure_to: None,
-            actions: crate::opendeck::actions(),
+            actions: std::iter::once((crate::read_link::ACTION, "Star-Panel: read the refinery terminal".to_string())).chain(crate::opendeck::actions()).collect(),
             models: voice::models(),
             mics: Vec::new(),
             train: Training { target: Some(0), ..Default::default() },

@@ -131,6 +131,27 @@ impl BlueprintsUi {
         }
     }
 
+    /// Owned and not hidden (the contract card's checklist).
+    pub fn owns(&self, id: &str) -> bool {
+        self.store.lock().unwrap().owns(id)
+    }
+
+    /// Open on a mission's card (the contract card's "In Blueprints"): the missions of one of
+    /// the blueprints it gives, one you don't have first.
+    pub fn show_mission(&mut self, k: usize) {
+        let Some(m) = bp::missions().get(k) else { return };
+        let pools: Vec<(String, f64)> = m.pools.iter().map(|p| (p.pool.clone(), p.chance)).collect();
+        let list = crate::contracts::pool_blueprints(&pools);
+        let Some(b) = list.iter().find(|b| !self.owns(&b.id)).or(list.first()) else { return };
+        self.open = true;
+        self.tab = Tab::All;
+        self.craft_of = None;
+        self.selected = Some(b.id.clone());
+        self.missions_of = Some(b.id.clone());
+        self.mission = Some(k);
+        self.variant = 0;
+    }
+
     /// The optional "received" date the user set: "2026-03", "2026" or "".
     fn add_date(&self) -> String {
         match (self.year.trim().parse::<u32>().ok().filter(|y| (2010..=2100).contains(y)), self.month) {
@@ -1605,6 +1626,24 @@ impl BlueprintsUi {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_contract_cards_link_opens_the_missions_of_a_blueprint_you_lack() {
+        let r = crate::contracts::rewards("Neutralize UEE Threat: Agnolo Canton", "InterSec Defense Solutions").unwrap();
+        let k = r.missions[0];
+        let pool = bp::missions()[k].pools[0].pool.clone();
+        let members = bp::pool_members(&pool);
+        // you have the first of the pool: the link opens on another one
+        let mut st = Store::default();
+        st.owned.push(Owned { id: Some(members[0].id.clone()), name: members[0].name.clone(), date: String::new(), source: "added".into() });
+        let mut ui = BlueprintsUi::with(Arc::new(Mutex::new(st)));
+        ui.show_mission(k);
+        assert!(ui.open);
+        assert_eq!(ui.mission, Some(k));
+        let id = ui.missions_of.clone().unwrap();
+        assert_ne!(id, members[0].id);
+        assert!(bp::missions_for(bp::by_id(&id).unwrap()).contains(&k), "that blueprint's missions list the contract");
+    }
 
     #[test]
     fn active_ship_components_and_weapons_say_what_they_are() {

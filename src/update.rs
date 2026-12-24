@@ -42,10 +42,20 @@ pub struct Data {
     pub size: u64,
 }
 
+/// The stick pictures on offer (stick_pack.rs).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Sticks {
+    pub pack: u32,
+    pub format: u32,
+    pub count: u32,
+    pub size: u64,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct Latest {
     app: Release,
     data: Option<Data>,
+    sticks: Option<Sticks>,
 }
 
 /// The data download: not started, running, in place (for this game build), or what went wrong.
@@ -74,7 +84,8 @@ fn parse(text: &str) -> Option<Latest> {
     let version = v.pointer("/app/version")?.as_str().filter(|x| numbers(x).is_some())?.to_string();
     let notes = v.pointer("/app/notes").and_then(Value::as_str).unwrap_or("").chars().filter(|c| !c.is_control()).take(MAX_NOTES).collect();
     let data = serde_json::from_value::<Data>(v["data2"].clone()).ok().filter(|d| d.size <= crate::datapack::MAX_SIZE && d.game.len() <= 40);
-    Some(Latest { app: Release { version, notes }, data })
+    let sticks = serde_json::from_value::<Sticks>(v["sticks"].clone()).ok().filter(|s| s.size <= crate::stick_pack::MAX_SIZE && s.format == crate::stick_pack::FORMAT);
+    Some(Latest { app: Release { version, notes }, data, sticks })
 }
 
 fn cache_file() -> PathBuf {
@@ -187,6 +198,11 @@ impl Update {
     pub fn data_available(&self) -> Option<Data> {
         let d = self.state.lock().ok()?.latest.clone()?.data?;
         data_worth_telling(&d, crate::datapack::in_use().pack, self.data_dismissed).then_some(d)
+    }
+
+    /// The stick pictures GitHub has, if this program can use them.
+    pub fn sticks(&self) -> Option<Sticks> {
+        self.state.lock().ok()?.latest.clone()?.sticks
     }
 
     pub fn job(&self) -> Job {

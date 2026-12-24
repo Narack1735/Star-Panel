@@ -21,6 +21,8 @@ use crate::{telemetry, Monitor};
 mod wikelo_ui;
 #[path = "storage_ui.rs"]
 mod storage_ui;
+#[path = "keybinds_ui.rs"]
+mod keybinds_ui;
 #[path = "refinery_ui.rs"]
 mod refinery_ui;
 #[path = "voice_ui.rs"]
@@ -219,6 +221,8 @@ struct Cockpit {
     /// the Blueprints view (and the log watcher behind it)
     blueprints: blueprints_ui::BlueprintsUi,
     wikelo: wikelo_ui::WikeloUi,
+    store: storage_ui::StorageUi, // the Storage page
+    keybinds: keybinds_ui::KeybindsUi, // the Keybinds page
     map: crate::map_view::MapView,
     /// the Voice view, and voice control itself
     voice: voice_ui::VoiceUi,
@@ -306,16 +310,12 @@ struct Was {
     connected: bool,
 }
 
-/// The quantum callouts as the drive's state changes: "Aligning for quantum" as it starts to align,
-/// "Quantum drive engaged" as it jumps. A game that doesn't say the state (LIVE 4.10): "engaged"
-/// when the speed says it's quantum travel.
-fn quantum_lines(before: Option<i64>, now: Option<i64>, was_quantum: bool, quantum: bool) -> Vec<&'static str> {
+/// The quantum callouts as the drive's state changes: "Aligning for quantum" as it starts to align.
+/// Nothing as it jumps: the ship itself announces quantum travel.
+fn quantum_lines(before: Option<i64>, now: Option<i64>, _was_quantum: bool, _quantum: bool) -> Vec<&'static str> {
     match now {
         Some(3) if before != Some(3) => vec!["quantum_aligning"],
-        Some(4) if before != Some(4) => vec!["quantum_engaged"],
-        Some(_) => vec![],
-        None if quantum && !was_quantum => vec!["quantum_engaged"],
-        None => vec![],
+        _ => vec![],
     }
 }
 
@@ -337,11 +337,35 @@ mod per_row_tests {
 }
 
 #[cfg(test)]
+mod on_time_tests {
+    use super::*;
+
+    fn jump(state: i64, dest: &str, eta: f64) -> Value {
+        serde_json::json!({ "quantum_travel": { "state": state, "destination": { "display_name": dest }, "eta_seconds": eta } })
+    }
+
+    #[test]
+    fn on_time_tight_or_late_only_for_the_objectives_place() {
+        // 14 min left, 2 min jump, 3 min to land: 9 min to spare
+        let (c, head, _) = on_time(&jump(4, "Everus Harbor", 120.0), "Drop off at Everus Harbor", 840.0).unwrap();
+        assert_eq!((c, head.as_str()), (OK, "On time: about 9 min to spare"));
+        let (c, head, _) = on_time(&jump(4, "Everus Harbor", 120.0), "Drop off at Everus Harbor", 340.0).unwrap();
+        assert_eq!((c, head.as_str()), (WARN, "Tight: under a minute to spare"));
+        let (c, head, _) = on_time(&jump(3, "Everus Harbor", 120.0), "Drop off at Everus Harbor", 180.0).unwrap();
+        assert_eq!((c, head.as_str()), (BAD, "Won't make it: ~2 min short"));
+        // another place, no jump, or a name that's only part of a word: nothing
+        assert!(on_time(&jump(4, "Hurston", 120.0), "Drop off at Everus Harbor", 840.0).is_none());
+        assert!(on_time(&jump(1, "Everus Harbor", 120.0), "Drop off at Everus Harbor", 840.0).is_none());
+        assert!(on_time(&jump(4, "Area", 60.0), "Go to Area18", 840.0).is_none());
+    }
+}
+
+#[cfg(test)]
 mod quantum_line_tests {
     use super::quantum_lines;
 
     #[test]
-    fn aligning_then_engaged_once_each() {
+    fn aligning_once_and_nothing_on_the_jump() {
         let mut was = (None, false);
         let mut heard = Vec::new();
         // idle, aligning (a few frames), travelling (a few frames), cooldown, idle
@@ -349,12 +373,10 @@ mod quantum_line_tests {
             heard.extend(quantum_lines(was.0, Some(state), was.1, quantum));
             was = (Some(state), quantum);
         }
-        assert_eq!(heard, ["quantum_aligning", "quantum_engaged"]);
-        // straight to travel (no aligning frame seen)
-        assert_eq!(quantum_lines(Some(2), Some(4), false, true), ["quantum_engaged"]);
-        // LIVE 4.10: no state, the speed says it
-        assert_eq!(quantum_lines(None, None, false, true), ["quantum_engaged"]);
-        assert!(quantum_lines(None, None, true, true).is_empty());
+        assert_eq!(heard, ["quantum_aligning"]);
+        // the jump itself is the ship's to announce
+        assert!(quantum_lines(Some(2), Some(4), false, true).is_empty());
+        assert!(quantum_lines(None, None, false, true).is_empty());
     }
 }
 
@@ -480,6 +502,7 @@ pub fn run(m: Monitor, interval: u64, overlay: bool) -> eframe::Result<()> {
                 });
             }
             let voice = voice_ui::VoiceUi::new(&cc.egui_ctx, Arc::clone(&live), Arc::clone(&state));
+            crate::read_link::serve(cc.egui_ctx.clone()); // the deck's Read terminal key
             Ok(Box::new(Cockpit {
                 voice,
                 state,
@@ -509,7 +532,7 @@ pub fn run(m: Monitor, interval: u64, overlay: bool) -> eframe::Result<()> {
                 deck: DeckBuilder::default(),
                 autosize: AutoSize::default(),
                 top_height: 60.0,
-                voice_open: false,
+                voice_open: std::env::var("SC_NETMON_VIEW").is_ok_and(|v| v == "sound"), // (screenshots)
                 toast: None,
                 was: Was::default(),
                 overlay,
@@ -528,6 +551,11 @@ pub fn run(m: Monitor, interval: u64, overlay: bool) -> eframe::Result<()> {
                 web_ship: String::new(),
                 blueprints: blueprints_ui::BlueprintsUi::new(),
                 wikelo: wikelo_ui::WikeloUi::load(),
+                store: storage_ui::StorageUi::page_ui(),
+                keybinds: {
+                    crate::kb_backup::start(); // a copy of each channel's bindings whenever the game changes them
+                    keybinds_ui::KeybindsUi::page_ui()
+                },
                 // SC_NETMON_VIEW=map: open on the map (pictures, and the Windows check on GitHub)
                 map: crate::map_view::MapView::new(std::env::var("SC_NETMON_VIEW").is_ok_and(|v| v == "map")),
             }))
@@ -555,6 +583,14 @@ struct Data<'a> {
     turret: Option<&'a Value>,
 }
 
+impl Cockpit {
+    /// Every full-window page shut (before one is opened).
+    fn close_pages(&mut self) {
+        (self.refinery.open, self.blueprints.open, self.voice.open, self.wikelo.open, self.store.open, self.map.open) = (false, false, false, false, false, false);
+        self.keybinds.open = false;
+    }
+}
+
 impl eframe::App for Cockpit {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.voice.shut_down();
@@ -565,7 +601,8 @@ impl eframe::App for Cockpit {
         crate::resources::MAP_INSIDE.store(crate::map_view::INSIDE, std::sync::atomic::Ordering::Relaxed);
         if self.map.poll() {
             // a Map button: the map comes to the front
-            (self.refinery.open, self.blueprints.open, self.voice.open, self.wikelo.open) = (false, false, false, false);
+            self.close_pages();
+            self.map.open = true;
         }
         self.draw(ctx);
         crate::steel::restyle(ctx);
@@ -584,6 +621,11 @@ impl Cockpit {
             }
         }
         self.voice.tick(ctx, &self.snap);
+        // asked to read the refinery terminal by voice or a deck key: it's checked on that page
+        if crate::read_link::take_show() {
+            self.close_pages();
+            self.refinery.open = true;
+        }
         // SC_NETMON_DEMO=summary: the session summary window for a made-up two-hour session
         // (=summarymenu: with 12 minutes in menus)
         let demo = std::env::var("SC_NETMON_DEMO").unwrap_or_default();
@@ -603,6 +645,28 @@ impl Cockpit {
                 if let Some(st) = v.pointer_mut("/sections/vehicle/data/state") {
                     st["annunciators"] = serde_json::json!({ "pwr": 1, "wpn": 4, "thr": 1, "shld": 4, "cool": 2, "qdrv": 2, "radr": 1, "prox": 1, "hit": 1, "misl": 1 });
                 }
+            }
+            // SC_NETMON_CONTRACT="title~giver~objective" (screenshots): the tracked contract
+            if let Some(c) = std::env::var("SC_NETMON_CONTRACT").ok() {
+                let mut p = c.split('~');
+                if let Some(d) = v.pointer_mut("/sections/actor/data/state/tracked_contract/details") {
+                    d["title"] = serde_json::json!(p.next().unwrap_or(""));
+                    d["giver_name"] = serde_json::json!(p.next().unwrap_or(""));
+                    d["current_objective"]["text"] = serde_json::json!(p.next().unwrap_or(""));
+                }
+            }
+            // the demo ship's quantum tank (the sample sends only hydrogen)
+            if let Some(ins) = v.pointer_mut("/sections/vehicle/data/state/flight/instruments") {
+                if ins.get("quantum_fuel").is_none_or(Value::is_null) {
+                    ins["quantum_fuel"] = serde_json::json!(0.62);
+                }
+            }
+            // SC_NETMON_PLACE="Stanton System~Stanton~MIC-L1 Shallow Frontier Station": where the game says
+            // you are, out of any jump
+            if let Ok(p) = std::env::var("SC_NETMON_PLACE") {
+                v["sections"]["actor"]["data"]["state"]["location"]["hierarchy"] = p.split('~').map(|n| serde_json::json!({ "id": n, "display_name": n })).collect();
+                v["sections"]["vehicle"]["data"]["state"]["quantum_travel"]["state"] = serde_json::json!(2);
+                crate::resources::follow(&v);
             }
             // SC_NETMON_DEMO=spool: drive selected and spooling up (aligning, not travelling yet)
             if mode == "spool" {
@@ -673,6 +737,17 @@ impl Cockpit {
                     v["sections"]["vehicle"]["data"]["state"]["annunciators"]["wpn"] = serde_json::json!(6);
                 }
             }
+            // the MOLE, whose lasers are in crewed turrets: its pilot, or the left turret's miner
+            if mode == "molepilot" || mode == "moleturret" {
+                let (seat, role, op) = if mode == "molepilot" { ("ARGO_MOLE_SCItem_SeatAccess_970500544743", 1, 2) } else { ("ARGO_MOLE_TurretLeft_SeatAccess_970500544743", 2, 7) };
+                let st = &mut v["sections"]["actor"]["data"]["state"];
+                st["seat_name_raw"] = serde_json::json!(seat);
+                st["crew_role"] = serde_json::json!(role);
+                st["operator_mode"] = serde_json::json!(op);
+                let ship = &mut v["sections"]["vehicle"]["data"]["state"];
+                ship["class_name"] = serde_json::json!("ARGO_MOLE");
+                ship["name"] = serde_json::json!("Argo MOLE");
+            }
             if mode == "refinery" {
                 let st = &mut v["sections"]["vehicle"]["data"]["state"];
                 st["quantum_travel"]["state"] = serde_json::json!(4);
@@ -681,7 +756,9 @@ impl Cockpit {
             }
             v
         } else {
-            self.live.lock().map(|l| l.to_value()).unwrap_or(Value::Null)
+            let v = self.live.lock().map(|l| l.to_value()).unwrap_or(Value::Null);
+            crate::resources::follow(&v);
+            v
         };
         let sec = |k: &str| -> Option<&Value> {
             let x = live.pointer(&format!("/sections/{k}"))?;
@@ -962,6 +1039,17 @@ impl Cockpit {
                 self.wikelo.view(ui, full);
                 return;
             }
+            if self.store.open {
+                let full = ui.available_size();
+                self.store.page(ui, full);
+                return;
+            }
+            if self.keybinds.open {
+                let full = ui.available_size();
+                self.keybinds.sticks_offered = self.update.sticks();
+                self.keybinds.page(ui, full);
+                return;
+            }
             if self.refinery.open {
                 let full = ui.available_size();
                 self.refinery.view(ui, &live, full, 8.0);
@@ -998,7 +1086,7 @@ impl Cockpit {
 
         // fit the window's height to the panels (top bar + central margins + tallest column)
         // the Blueprints (and missions) and Refinery views size the window too, game running or not
-        let sized_view = self.blueprints.open || self.refinery.open || self.voice.open || self.wikelo.open;
+        let sized_view = self.blueprints.open || self.refinery.open || self.voice.open || self.wikelo.open || self.store.open || self.keybinds.open;
         let sized_view = sized_view && !self.map.open; // the map takes the window as it is
         self.autosize.tick(ctx, self.top_height + 20.0, has_cards || sized_view);
 
@@ -1363,28 +1451,48 @@ impl Cockpit {
                 }
                 let (rt, rf, rl) = if self.refinery.open { ("Refinery", BLUE_TXT, BLUE_LINE) } else { ("Refinery", DIM, LINE2) };
                 if pill(ui, rt, rf, rl).interact(Sense::click()).on_hover_text("Refinery calculator: plan a job, compare the methods, start a countdown (Esc to go back)").clicked() {
-                    self.refinery.open = !self.refinery.open;
-                    self.map.open = false;
-                    (self.blueprints.open, self.voice.open, self.wikelo.open) = (false, false, false);
+                    let was = self.refinery.open;
+                    self.close_pages();
+                    self.refinery.open = !was;
+                }
+                let (st_t, st_f, st_l) = if self.store.open { ("Storage", BLUE_TXT, BLUE_LINE) } else { ("Storage", DIM, LINE2) };
+                if pill(ui, st_t, st_f, st_l).interact(Sense::click()).on_hover_text("What you hold: a card for each material, with what the game says it is (Esc to go back)").clicked() {
+                    let was = self.store.open;
+                    self.close_pages();
+                    self.store.open = !was;
+                }
+                let (kt, kf, kl) = if self.keybinds.open { ("Keybinds", BLUE_TXT, BLUE_LINE) } else { ("Keybinds", DIM, LINE2) };
+                if pill(ui, kt, kf, kl).interact(Sense::click()).on_hover_text("Your control bindings over the game's defaults, with clashes and keyless actions (Esc to go back)").clicked() {
+                    let was = self.keybinds.open;
+                    self.close_pages();
+                    self.keybinds.open = !was;
                 }
                 let (bt, bf, bl) = if self.blueprints.open { ("Blueprints", BLUE_TXT, BLUE_LINE) } else { ("Blueprints", DIM, LINE2) };
                 if pill(ui, bt, bf, bl).interact(Sense::click()).on_hover_text("Your crafting blueprints: by type, what you're missing, what each takes to craft (Esc to go back)").clicked() {
-                    self.blueprints.open = !self.blueprints.open;
-                    self.map.open = false;
-                    (self.refinery.open, self.voice.open, self.wikelo.open) = (false, false, false);
+                    let was = self.blueprints.open;
+                    self.close_pages();
+                    self.blueprints.open = !was;
                 }
-                if crate::map_view::INSIDE {
-                    let (mt, mf, ml) = if self.map.open { ("Map", BLUE_TXT, BLUE_LINE) } else { ("Map", DIM, LINE2) };
-                    if pill(ui, mt, mf, ml).interact(Sense::click()).on_hover_text("The harvestable map (Esc to go back)").clicked() {
-                        self.map.open = !self.map.open;
-                        (self.refinery.open, self.blueprints.open, self.voice.open, self.wikelo.open) = (false, false, false, false);
+                // the map: in this window on Windows; elsewhere in its own window (the map viewer, else
+                // the browser), as the mining card's Map button opens it
+                let (mt, mf, ml) = if self.map.open { ("Map", BLUE_TXT, BLUE_LINE) } else { ("Map", DIM, LINE2) };
+                let tip = if crate::map_view::INSIDE { "The harvestable map: where every ore, gem and salvage is found (Esc to go back)" } else { "The harvestable map: where every ore, gem and salvage is found (opens in its own window)" };
+                if pill(ui, mt, mf, ml).interact(Sense::click()).on_hover_text(tip).clicked() {
+                    if crate::map_view::INSIDE {
+                        let was = self.map.open;
+                        self.close_pages();
+                        self.map.open = !was;
+                    } else {
+                        // at where you are, when the game says
+                        let here = crate::resources::current_place(live).filter(|(_, g)| *g).map(|(p, _)| p);
+                        let _ = crate::resources::open_map(here.as_deref());
                     }
                 }
                 let (wt, wf, wl) = if self.wikelo.open { ("Wikelo", BLUE_TXT, BLUE_LINE) } else { ("Wikelo", DIM, LINE2) };
                 if pill(ui, wt, wf, wl).interact(Sense::click()).on_hover_text("Wikelo's trades: a checklist for each, so you have everything before you go (Esc to go back)").clicked() {
-                    self.wikelo.open = !self.wikelo.open;
-                    self.map.open = false;
-                    (self.refinery.open, self.blueprints.open, self.voice.open) = (false, false, false);
+                    let was = self.wikelo.open;
+                    self.close_pages();
+                    self.wikelo.open = !was;
                 }
                 self.link_pill(ui, live);
                 // the version, quietly; lit when a newer program or newer data is out
@@ -1470,13 +1578,13 @@ impl Cockpit {
             };
             let voice = self.voice.status().map(|(w, _)| w).unwrap_or(if self.voice.is_on() { "on" } else { "off" });
             if row(ui, "Voice control", voice, "Say a command and it presses your key (Esc to go back)") {
-                self.voice.open = !self.voice.open;
-                    self.map.open = false;
-                (self.refinery.open, self.blueprints.open, self.wikelo.open) = (false, false, false);
+                let was = self.voice.open;
+                self.close_pages();
+                self.voice.open = !was;
             }
             if row(ui, "Arrange panels", &format!("{:.0}%", ui.ctx().zoom_factor() * 100.0), "Move the panels between columns, hide them, add columns, and scale the window") {
                 self.arrange.on = true;
-                (self.refinery.open, self.blueprints.open, self.wikelo.open, self.voice.open, self.map.open) = (false, false, false, false, false);
+                self.close_pages();
             }
             let web = if self.web.running() { "on" } else { "off" };
             if row(ui, "Phone and tablet", web, "Star-Panel in a phone's or tablet's browser, on your home network") {
@@ -1735,7 +1843,7 @@ impl Cockpit {
             // the game's own actions for the deck keys and voice commands (5.0)
             let mut use_actions = crate::actions::wanted();
             if ui
-                .checkbox(&mut use_actions, RichText::new("Use the game's own actions for deck keys and voice (5.0)").size(12.5))
+                .checkbox(&mut use_actions, RichText::new("Use the game's own actions for deck keys and voice").size(12.5))
                 .on_hover_text("Where the game offers an action itself, a deck key or voice command asks the game to do it instead of pressing its key: it works without the game window in front, from another PC too, and with no key bound. Everything the game doesn't offer is still a key press.
 
 Nothing is ever done by itself: only what you press or say. Needs Game Telemetry Actions on in the game (Options > FOIP, at the bottom).")
@@ -1963,7 +2071,15 @@ fn body_card(ui: &mut Ui, a: &Value, figure_height: f32, picture: Option<&egui::
         {
             // time left while oxygen or body temperature runs down
             if let Some(e) = &ins.oxygen {
-                ui.label(RichText::new(format!("Oxygen {} left", e.text)).size(12.0).strong().color(eta_color(e.level)));
+                // amber, red under a minute; the rate and when the low / critical warnings come
+                let mut detail = ins.o2_rate.map(|r| format!("falling {:.0}% a minute", r * 6000.0)).unwrap_or_default();
+                if e.secs > 180.0 {
+                    detail += &format!(" · low in {}", crate::session::dur(e.secs - 180.0));
+                }
+                if e.secs > 60.0 {
+                    detail += &format!(" · critical in {}", crate::session::dur(e.secs - 60.0));
+                }
+                callout_box(ui, if e.secs < 60.0 { BAD } else { WARN }, &format!("Oxygen: {} left", crate::session::dur(e.secs)), detail.trim_start_matches(" · "));
             }
             if let Some(e) = &ins.body_temp {
                 let txt = if e.secs <= 0.0 { format!("Body temp {}", e.text) } else { format!("Body temp reaches {} in {}", e.what, e.text) };
@@ -2130,9 +2246,17 @@ fn session_card(ui: &mut Ui, a: &Value, sess: &crate::session::Session) {
 /// The refinery card while you are at a refinery or quantum travelling to one (5.0), otherwise
 /// the Resources card.
 fn resources_or_refinery(ui: &mut Ui, live: &Value) {
-    match crate::refinery::here(live) {
-        Some((r, eta)) => refinery_card(ui, r, eta),
-        None => resources_card(ui, live),
+    let Some((r, eta)) = crate::refinery::here(live) else {
+        resources_card(ui, live, false);
+        return;
+    };
+    // both are of use at a refinery: the card you switch to stays until you leave this one
+    let id = egui::Id::new("mining-at-refinery");
+    let harvest = crate::resources::category(live).is_some();
+    let mining = harvest && ui.data(|d| d.get_temp::<String>(id)).is_some_and(|p| p == r.id);
+    let switch = if mining { resources_card(ui, live, true) } else { refinery_card(ui, r, eta, harvest) };
+    if switch {
+        ui.data_mut(|d| if mining { d.remove::<String>(id) } else { d.insert_temp(id, r.id.clone()) });
     }
 }
 
@@ -2140,14 +2264,25 @@ fn pct(v: i32) -> String {
     if v > 0 { format!("+{v}%") } else { format!("−{}%", -v) }
 }
 
-fn refinery_card(ui: &mut Ui, r: &crate::refinery::Refinery, eta: Option<f64>) {
+/// `harvest`: there's a mining card to switch to; true when that was clicked.
+fn refinery_card(ui: &mut Ui, r: &crate::refinery::Refinery, eta: Option<f64>, harvest: bool) -> bool {
+    let mut switch = false;
     card(ui, |ui| {
-        header(ui, "Refinery", |ui| match eta {
-            Some(s) => {
-                pill(ui, &format!("Arriving · {}", if s >= 60.0 { format!("{:.0}m {:02.0}s", (s / 60.0).floor(), s % 60.0) } else { format!("{s:.0}s") }), BLUE_TXT, LINE2);
+        header(ui, "Refinery", |ui| {
+            // (this card stands where the mining card is elsewhere, so it has its Map button too)
+            if ui.small_button("Map").on_hover_text("Open the harvestable map here").clicked() {
+                crate::resources::open_map(Some(&r.place));
             }
-            None => {
-                pill(ui, "Here", OK, OK_LINE);
+            if harvest && ui.small_button("Mining").on_hover_text("What can be harvested around here").clicked() {
+                switch = true;
+            }
+            match eta {
+                Some(s) => {
+                    pill(ui, &format!("Arriving · {}", if s >= 60.0 { format!("{:.0}m {:02.0}s", (s / 60.0).floor(), s % 60.0) } else { format!("{s:.0}s") }), BLUE_TXT, LINE2);
+                }
+                None => {
+                    pill(ui, "Here", OK, OK_LINE);
+                }
             }
         });
         ui.label(big(crate::resources::place_name(&r.place), 15.0, TEXT));
@@ -2165,11 +2300,132 @@ fn refinery_card(ui: &mut Ui, r: &crate::refinery::Refinery, eta: Option<f64>) {
         }
         ui.label(RichText::new("Other ores: no bonus").size(10.5).color(FAINT));
     });
+    switch
 }
 
-fn resources_card(ui: &mut Ui, live: &Value) {
+/// The resource signatures a scan can show for the rocks here: a ship rock's number for each cluster
+/// size the game spawns it in (the likeliest highlighted, the odds on hover); ROC and hand deposits
+/// read one number each, so their row counts them.
+fn rs_list(ui: &mut Ui, cat: &str, rows: &[&crate::resources::Entry]) {
+    /// signatures shown up to this many rocks or deposits
+    const MAX_RS: u32 = 6;
     use crate::resources as res;
-    let Some((cat, title)) = res::category(live) else { return };
+    let sig = res::signatures();
+    let chip = |ui: &mut Ui, n: u32, value: u32, best: bool, tip: String| {
+        let text = RichText::new(thousands(value as i64)).size(12.0).monospace().color(if best { OK } else { TEXT });
+        let f = Frame::new().fill(if best { Color32::from_rgb(0x14, 0x2c, 0x22) } else { Color32::TRANSPARENT }).corner_radius(CornerRadius::same(3)).inner_margin(Margin::symmetric(4, 1));
+        f.show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 3.0;
+                ui.add(Label::new(RichText::new(format!("×{n}")).size(10.0).color(DIM)).extend());
+                ui.add(Label::new(text).extend());
+            });
+        })
+        .response
+        .on_hover_text(tip);
+    };
+    // a chip's width before it's drawn (its frame's margins included)
+    let chip_w = |ui: &Ui, n: u32, value: u32| -> f32 {
+        let v = ui.painter().layout_no_wrap(thousands(value as i64), FontId::monospace(12.0), TEXT).size().x;
+        let l = ui.painter().layout_no_wrap(format!("×{n}"), FontId::proportional(10.0), DIM).size().x;
+        v + l + 3.0 + 8.0 + 2.0
+    };
+    // chips in rows that fit the card: a row ends before a chip would run past the edge
+    // (horizontal_wrapped can't know a frame's width until it's drawn, so it let them overflow)
+    let rows_of = |ui: &mut Ui, indent: f32, items: Vec<(u32, u32, bool, String)>| {
+        let room = ui.available_width() - indent;
+        let mut lines: Vec<Vec<(u32, u32, bool, String)>> = vec![Vec::new()];
+        let mut used = 0.0;
+        for it in items {
+            let w = chip_w(ui, it.0, it.1) + 2.0;
+            if used + w > room && !lines.last().unwrap().is_empty() {
+                lines.push(Vec::new());
+                used = 0.0;
+            }
+            used += w;
+            lines.last_mut().unwrap().push(it);
+        }
+        for line in lines {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
+                if indent > 0.0 {
+                    ui.add_space(indent);
+                }
+                for (n, v, best, tip) in line {
+                    chip(ui, n, v, best, tip);
+                }
+            });
+        }
+    };
+    match cat {
+        "ship" | "both" => {
+            let here: Vec<(&str, &res::ShipRock)> = rows.iter().filter_map(|r| sig.ship.get(&r.item).map(|s| (r.item.as_str(), s))).collect();
+            if here.is_empty() {
+                return;
+            }
+            ui.add_space(4.0);
+            ui.label(RichText::new("RS SIGNATURES").size(10.5).strong().color(DIM))
+                .on_hover_text("What your scan shows: a rock's number times the rocks in the cluster. Only the cluster sizes the game spawns each rock in; the likeliest in green.");
+            let w = ui.available_width();
+            let name_w = (w * 0.34).clamp(80.0, 130.0);
+            // every row the same way: the numbers beside the names if all of them fit, else under each
+            let width_of = |rock: &res::ShipRock| -> f32 { rock.sizes.iter().filter(|s| s.0 <= MAX_RS).map(|&(n, _)| chip_w(ui, n, rock.rs * n)).sum() };
+            let beside = here.iter().all(|(_, r)| name_w + width_of(r) <= w);
+            let mut seen = Vec::new();
+            for (name, rock) in here {
+                if seen.contains(&name) {
+                    continue;
+                }
+                seen.push(name);
+                let best = rock.sizes.iter().filter(|s| s.0 <= MAX_RS).max_by_key(|s| s.1).map(|s| s.0).unwrap_or(1);
+                let items: Vec<(u32, u32, bool, String)> = rock
+                    .sizes
+                    .iter()
+                    .filter(|s| s.0 <= MAX_RS)
+                    .map(|&(n, p)| {
+                        let what = if n == 1 { "a single rock".to_string() } else { format!("{n} rocks") };
+                        (n, rock.rs * n, n == best, format!("{name}: {what}, {p} % of its clusters"))
+                    })
+                    .collect();
+                if beside {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
+                        let (r, _) = ui.allocate_exact_size(Vec2::new(name_w, 18.0), Sense::hover());
+                        ui.painter().with_clip_rect(r).text(r.left_center(), Align2::LEFT_CENTER, name, FontId::proportional(12.0), TEXT);
+                        for (n, v, b, tip) in items {
+                            chip(ui, n, v, b, tip);
+                        }
+                    });
+                } else {
+                    ui.label(RichText::new(name).size(12.0).color(TEXT));
+                    rows_of(ui, 8.0, items);
+                }
+            }
+        }
+        "vehicle" | "hand" => {
+            let d = if cat == "vehicle" { &sig.vehicle } else { &sig.hand };
+            if d.rs == 0 {
+                return;
+            }
+            ui.add_space(4.0);
+            let what = if cat == "vehicle" { "ROC deposit" } else { "hand deposit" };
+            ui.label(RichText::new("RS SIGNATURES").size(10.5).strong().color(DIM))
+                .on_hover_text(format!("Every {what} reads {}, so the number counts them, not which mineral.", thousands(d.rs as i64)));
+            rows_of(ui, 0.0, (1..=MAX_RS).map(|n| (n, d.rs * n, false, format!("{n} {what}{}", if n == 1 { "" } else { "s" }))).collect());
+            let groups: Vec<String> = rows.iter().filter_map(|r| res::deposit_group(d, &r.item).map(|(a, b)| format!("{} {a}–{b}", r.item))).collect();
+            if !groups.is_empty() {
+                ui.add(Label::new(RichText::new(format!("Every {what} reads {}. Groups here: {}.", thousands(d.rs as i64), groups.join(", "))).size(10.5).color(FAINT)).wrap());
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `refinery`: there's a refinery card to switch back to; true when that was clicked.
+fn resources_card(ui: &mut Ui, live: &Value, refinery: bool) -> bool {
+    use crate::resources as res;
+    let Some((cat, title)) = res::category(live) else { return false };
+    let mut switch = false;
     let table = res::get();
     let found = res::current_place(live);
     // the game says where you are (5.0): that's shown, and another place can be looked at until you
@@ -2186,10 +2442,13 @@ fn resources_card(ui: &mut Ui, live: &Value) {
             if ui.small_button("Map").on_hover_text("Open the harvestable map here").clicked() {
                 res::open_map(here.as_ref().map(|(p, _)| p.as_str()));
             }
+            if refinery && ui.small_button("Refinery").on_hover_text("This station's refinery bonuses").clicked() {
+                switch = true;
+            }
         });
         let shown = here.as_ref().map(|(p, _)| p.clone());
         let current = match (&shown, &game_here) {
-            (Some(p), Some(g)) if p == g => format!("{}  · here", res::place_name(p)),
+            (Some(p), Some(g)) if p == g => format!("{}  · {}", res::place_name(p), if res::place_from_game(live).is_some() { "here" } else { "near here" }),
             (Some(p), _) => res::place_name(p),
             (None, _) => "Pick your location".into(),
         };
@@ -2226,7 +2485,7 @@ fn resources_card(ui: &mut Ui, live: &Value) {
             ui.label(RichText::new("Not where you are: back to it when you move, or pick \"Where you are\".").size(10.5).color(FAINT));
         }
         let Some((place, _)) = here else {
-            ui.label(RichText::new("The game doesn't report your location on this build: pick it above.").size(11.5).color(DIM));
+            ui.label(RichText::new("The game isn't naming a place here: pick where you are above. It's followed by itself after your next jump or station.").size(11.5).color(DIM));
             return;
         };
         let rows = table.rows_for(&place, cat);
@@ -2258,6 +2517,7 @@ fn resources_card(ui: &mut Ui, live: &Value) {
         if rows.len() > shown {
             ui.label(RichText::new(format!("+{} more on the map", rows.len() - shown)).size(11.0).color(FAINT));
         }
+        rs_list(ui, cat, &rows);
         // where each mineable ore here refines best (mining only; salvage isn't refined)
         if cat != "salvage" {
             let mut seen: Vec<String> = Vec::new();
@@ -2295,6 +2555,7 @@ fn resources_card(ui: &mut Ui, live: &Value) {
             ui.add(Label::new(RichText::new(&p.note).size(10.5).color(FAINT)).wrap());
         }
     });
+    switch
 }
 
 impl Cockpit {
@@ -2380,11 +2641,31 @@ impl Cockpit {
                 ui.checkbox(&mut s.categories[k], *name);
             }
             ui.add_space(4.0);
-            if ui.button("Test").clicked() {
+            let voices = crate::alerts::VOICES;
+            let chosen = voices.iter().find(|v| v.id == s.voice).unwrap_or(&voices[0]);
+            let mut picked = None;
+            ui.horizontal(|ui| {
+                ui.label("Voice");
+                egui::ComboBox::from_id_salt("callout-voice").selected_text(format!("{} · {}", chosen.name, chosen.about)).show_ui(ui, |ui| {
+                    for v in voices {
+                        if ui.selectable_label(v.id == chosen.id, format!("{} · {}", v.name, v.about)).clicked() {
+                            picked = Some(v.id);
+                        }
+                    }
+                });
+                if ui.button("Test").clicked() {
+                    crate::alerts::set_voice_settings(s.clone());
+                    crate::alerts::say("quantum_ready");
+                }
+            });
+            if let Some(id) = picked {
+                // a new voice: say something in it straight away
+                s.voice = id.to_string();
                 crate::alerts::set_voice_settings(s.clone());
                 crate::alerts::say("quantum_ready");
             }
-            ui.label(RichText::new("Voice: \"Alba\" (Piper TTS), CC BY 4.0.").size(10.5).color(FAINT));
+            let chosen = voices.iter().find(|v| v.id == s.voice).unwrap_or(&voices[0]);
+            ui.label(RichText::new(format!("Voice: {}.", chosen.credit)).size(10.5).color(FAINT));
             });
         });
         if sound != self.sound_on {
@@ -2794,11 +3075,12 @@ fn location_card(ui: &mut Ui, a: &Value) {
     });
 }
 
-/// The contract you're tracking (5.0).
-fn contract_card(ui: &mut Ui, a: &Value) {
+/// The contract you're tracking (5.0), and what it pays from the game data. Some(mission) when
+/// "In Blueprints" is clicked.
+fn contract_card(ui: &mut Ui, a: &Value, veh: Option<&Value>, owns: &dyn Fn(&str) -> bool) -> Option<usize> {
     let c = "/state/tracked_contract/details";
     if !has(a, c) {
-        return;
+        return None;
     }
     card(ui, |ui| {
         let done = i(a, &format!("{c}/objectives_completed"));
@@ -2809,7 +3091,8 @@ fn contract_card(ui: &mut Ui, a: &Value) {
             }
         });
         let title = s(a, &format!("{c}/title"));
-        ui.add(Label::new(big(if title.is_empty() { "Untitled contract" } else { title }, 15.0, TEXT)).wrap());
+        let shown = crate::contracts::shown_title(title);
+        ui.add(Label::new(big(if shown.is_empty() { "Untitled contract" } else { shown.as_str() }, 15.0, TEXT)).wrap());
         let giver = s(a, &format!("{c}/giver_name"));
         if !giver.is_empty() {
             ui.label(RichText::new(giver).size(12.0).color(DIM));
@@ -2835,8 +3118,124 @@ fn contract_card(ui: &mut Ui, a: &Value) {
                 format!("{}m {:02}s left", left / 60, left % 60)
             };
             ui.label(RichText::new(txt).size(12.0).color(if left < 300 { WARN } else { DIM }));
+            if let Some((col, head, detail)) = veh.and_then(|v| on_time(v, obj, left as f64)) {
+                callout_box(ui, col, &head, &detail);
+            }
         }
-    });
+        contract_rewards(ui, title, giver, owns)
+    })
+}
+
+
+/// A place name as compared: lower case, letters and digits, single spaces.
+fn place_key(t: &str) -> String {
+    t.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Will the contract be done in time? Only while the quantum destination is the place the current
+/// objective names: the jump's ETA plus a landing allowance, against the time left.
+fn on_time(v: &Value, objective: &str, left_secs: f64) -> Option<(Color32, String, String)> {
+    let q = "/quantum_travel";
+    if !matches!(i(v, &format!("{q}/state")), 2..=4) || left_secs <= 0.0 {
+        return None;
+    }
+    let dest = place_key(s(v, &format!("{q}/destination/display_name")));
+    if dest.len() < 4 || !format!(" {} ", place_key(objective)).contains(&format!(" {dest} ")) {
+        return None;
+    }
+    let eta = v.pointer(&format!("{q}/eta_seconds")).and_then(Value::as_f64)?;
+    // time to land: the middle one of your last landings after a jump (3 minutes until there are 3)
+    let (landing, from) = crate::landing::allowance();
+    let spare = left_secs - eta - landing;
+    let mins = |x: f64| if x.abs() < 60.0 { "under a minute".to_string() } else { format!("about {:.0} min", (x.abs() / 60.0).round()) };
+    let land = if landing < 90.0 { format!("~{:.0} s", landing) } else { format!("~{:.0} min", (landing / 60.0).round()) };
+    let detail = if from > 0 {
+        format!("quantum ETA {} + {land} to land (your usual, from {from} landings)", crate::session::dur(eta))
+    } else {
+        format!("quantum ETA {} + {land} to land", crate::session::dur(eta))
+    };
+    Some(if spare >= landing {
+        (OK, format!("On time: {} to spare", mins(spare)), detail)
+    } else if spare >= 0.0 {
+        (WARN, format!("Tight: {} to spare", mins(spare)), detail)
+    } else {
+        (BAD, format!("Won't make it: {} short", mins(spare).replace("about ", "~")), detail)
+    })
+}
+
+/// The tracked contract's rewards: pay, reputation and blueprints from the game data (the
+/// telemetry sends none), with the pool's blueprints you have ticked.
+fn contract_rewards(ui: &mut Ui, title: &str, giver: &str, owns: &dyn Fn(&str) -> bool) -> Option<usize> {
+    let mut open = None;
+    ui.add_space(2.0);
+    ui.separator();
+    ui.label(label("Rewards"));
+    let row = |ui: &mut Ui, k: &str, v: RichText, tip: Option<&str>| {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(k).size(12.0).color(DIM));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let r = ui.add(Label::new(v).truncate());
+                if let Some(t) = tip {
+                    r.on_hover_text(t);
+                }
+            });
+        });
+    };
+    let Some(r) = crate::contracts::rewards(title, giver) else {
+        ui.label(RichText::new("Unknown").size(13.0).color(TEXT));
+        ui.add(Label::new(RichText::new("Not in Star-Panel's mission data (event contract), so pay and blueprints aren't known.").size(11.0).color(FAINT)).wrap());
+        return None;
+    };
+    let pay = match r.pay {
+        Some((lo, hi)) if lo == hi => RichText::new(format!("{} aUEC", thousands(lo))).color(OK),
+        Some((lo, hi)) => RichText::new(format!("{} – {} aUEC", thousands(lo), thousands(hi))).color(OK),
+        None if r.route => RichText::new("by the route").color(DIM),
+        None => RichText::new("not listed").color(DIM),
+    };
+    let tip = (r.route && r.pay.is_none()).then_some("Hauling pays by the route the game picks when it offers the contract");
+    row(ui, "Pay", pay.size(12.5).monospace(), tip);
+    for (fac, lo, hi) in &r.reputation {
+        let short = fac.split_whitespace().next().unwrap_or(fac);
+        let n = if lo == hi { format!("+{lo}") } else { format!("+{lo} – {hi}") };
+        row(ui, "Reputation", RichText::new(format!("{n} {short}")).size(12.5).monospace().color(TEXT), Some(fac.as_str()));
+    }
+    if r.pools.is_empty() {
+        row(ui, "Blueprint", RichText::new("none").size(12.5).monospace().color(DIM), None);
+        return None;
+    }
+    for (pool, chance) in &r.pools {
+        row(ui, "Blueprint", RichText::new(crate::contracts::pool_text(pool, *chance)).size(12.5).monospace().color(TEXT), None);
+    }
+    // the pool's blueprints: the ones you still need first
+    let mut list = crate::contracts::pool_blueprints(&r.pools);
+    let have = list.iter().filter(|b| owns(&b.id)).count();
+    list.sort_by_key(|b| owns(&b.id));
+    ui.add_space(2.0);
+    ui.label(label(&format!("You have {have} of the {}", list.len())));
+    const SHOWN: usize = 6;
+    for b in list.iter().take(SHOWN) {
+        let own = owns(&b.id);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            let (rect, _) = ui.allocate_exact_size(Vec2::splat(13.0), Sense::hover());
+            let p = ui.painter();
+            p.rect_stroke(rect.shrink(0.5), CornerRadius::same(2), Stroke::new(1.0_f32, if own { OK } else { LINE2 }), egui::StrokeKind::Inside);
+            if own {
+                p.line(vec![rect.left_center() + Vec2::new(3.0, 0.0), rect.center_bottom() + Vec2::new(-1.0, -3.0), rect.right_top() + Vec2::new(-3.0, 3.0)], Stroke::new(2.0_f32, OK));
+            }
+            ui.add(Label::new(RichText::new(crate::blueprints::shown_name(&b.name)).size(12.0).color(if own { DIM } else { TEXT })).truncate());
+        });
+    }
+    if list.len() > SHOWN {
+        ui.label(RichText::new(format!("+ {} more", list.len() - SHOWN)).size(11.0).color(FAINT));
+    }
+    if let Some(&k) = r.missions.iter().find(|&&k| !crate::blueprints::missions()[k].pools.is_empty()) {
+        ui.add_space(2.0);
+        if ui.button("In Blueprints  ›").on_hover_text("This mission's card in Blueprints").clicked() {
+            open = Some(k);
+        }
+    }
+    open
 }
 
 /// On/off light in the style of the flight assist switches (display only).
@@ -3089,9 +3488,26 @@ fn quantum_panel(ui: &mut Ui, v: Option<&Value>, sess: &crate::session::Session,
             if !items.is_empty() {
                 grid(ui, 2, &items, |ui, (k, val)| kv(ui, k, big(val.clone(), 15.0, TEXT)));
             }
+            // before the jump: does the tank cover it?
+            if matches!(state, 2 | 3) {
+                let qt_now = v.pointer("/flight/instruments/quantum_fuel").and_then(Value::as_f64);
+                if let (Some(d), Some(rate), Some(have)) = (remaining.filter(|d| *d > 1.0e6), crate::fuel::rate(s(v, "/class_name")), qt_now) {
+                    let have = have.clamp(0.0, 1.0);
+                    let (need, reach) = crate::fuel::jump_check(&rate, d, have);
+                    if need > have {
+                        callout_box(ui, BAD, "Not enough quantum fuel for this jump", &format!("needs ~{:.0}% QT · you have {:.0}% · reaches ~{}", need * 100.0, have * 100.0, if reach >= 1.0e9 { format!("{:.0} Gm", reach / 1.0e9) } else { dist(reach) }));
+                    } else {
+                        ui.label(RichText::new(format!("This jump: ~{:.0}% QT of your {:.0}%", need * 100.0, have * 100.0)).size(11.5).color(DIM));
+                    }
+                }
+            }
         } else if ins.quantum {
             let t = sess.jump_now().map(|(s, _)| s).unwrap_or(0.0);
             ui.label(big(format!("Jumping · {}", dur(t)), 15.0, VIOLET));
+        }
+        // fuel: how far the quantum tank gets you, and minutes of hydrogen at the current rate
+        if let Some(v) = v.filter(|v| has(v, "/flight/instruments")) {
+            fuel_range(ui, v, sess, ins);
         }
         if has_trip {
             if live_qt.is_some() || ins.quantum {
@@ -3101,22 +3517,92 @@ fn quantum_panel(ui: &mut Ui, v: Option<&Value>, sess: &crate::session::Session,
                 ui.add_space(2.0);
             }
             let h2: f64 = sess.flights.iter().map(|f| f.h2_used).sum();
-            let jt: f64 = sess.jumps.iter().map(|j| j.secs).sum();
+            let (jt, jm, jq) = sess.jump_totals();
+            let n = sess.jumps.len();
             let items = [
                 ("Distance", dist(sess.distance_m)),
                 ("Flights", format!("{} · H2 {:.0}%", sess.flights.len(), h2 * 100.0 + 0.0)),
-                ("Jumps", format!("{} · {}", sess.jumps.len(), dur(jt))),
-                ("Avg jump", if sess.jumps.is_empty() { "—".into() } else { dur(jt / sess.jumps.len() as f64) }),
+                ("Jumps", if n == 0 { "0".into() } else { format!("{n} · {} · {}", dur(jt), dist(jm)) }),
+                ("QT used", if n == 0 { "—".into() } else { format!("{:.0}% of a tank", jq * 100.0 + 0.0) }),
+                ("Avg jump", if n == 0 { "—".into() } else { format!("{} · {}", dur(jt / n as f64), dist(jm / n as f64)) }),
             ];
             grid(ui, 2, &items, |ui, (k, v)| kv(ui, k, RichText::new(v.clone()).size(13.0).strong()));
             if let Some(j) = sess.jumps.last() {
-                ui.label(RichText::new(format!("Last jump{}: {} · {}", if j.to.is_empty() { String::new() } else { format!(" to {}", j.to) }, dur(j.secs), dist(j.distance_m))).size(11.5).color(DIM));
+                ui.label(RichText::new(format!("Last jump{}: {} · {}{}", if j.to.is_empty() { String::new() } else { format!(" to {}", j.to) }, dur(j.secs), dist(j.distance_m), if j.qt_used > 0.0 { format!(" · QT {:.0}%", j.qt_used * 100.0) } else { String::new() })).size(11.5).color(DIM));
             }
             if let Some(fl) = sess.flights.last() {
                 ui.label(RichText::new(format!("Last flight: {} · {} · H2 {:.0}%", dur(fl.secs), dist(fl.distance_m), fl.h2_used * 100.0 + 0.0)).size(11.5).color(DIM));
             }
         }
     });
+}
+
+/// A coloured box with a bold first line and a detail line (fuel short, time running out).
+fn callout_box(ui: &mut Ui, col: Color32, head: &str, detail: &str) {
+    let (fill, line) = if col == BAD {
+        (Color32::from_rgb(0x3c, 0x14, 0x1c), Color32::from_rgb(0x6e, 0x28, 0x32))
+    } else if col == WARN {
+        (Color32::from_rgb(0x30, 0x24, 0x0e), WARN_LINE)
+    } else {
+        (Color32::from_rgb(0x0e, 0x30, 0x24), OK_LINE)
+    };
+    Frame::new().fill(fill).stroke(Stroke::new(1.0_f32, line)).corner_radius(CornerRadius::same(6)).inner_margin(Margin::symmetric(9, 5)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 2.0;
+        ui.add(Label::new(RichText::new(head).size(12.5).strong().color(col)).wrap());
+        if !detail.is_empty() {
+            ui.add(Label::new(RichText::new(detail).size(11.5).color(TEXT)).wrap());
+        }
+    });
+}
+
+/// The Quantum card's fuel rows: QT left and how far it gets you (from your jumps in this ship, or
+/// its stock drive), H2 left and minutes of flying at the current rate.
+fn fuel_range(ui: &mut Ui, v: &Value, sess: &crate::session::Session, ins: &crate::smart::Insights) {
+    use crate::session::dist;
+    let qt = v.pointer("/flight/instruments/quantum_fuel").and_then(Value::as_f64).map(|x| x.clamp(0.0, 1.0));
+    let h2 = v.pointer("/flight/instruments/hydrogen_fuel").and_then(Value::as_f64).map(|x| x.clamp(0.0, 1.0));
+    if qt.is_none() && h2.is_none() {
+        return;
+    }
+    let rate = crate::fuel::rate(s(v, "/class_name"));
+    ui.add_space(2.0);
+    ui.label(label("Fuel"));
+    let row = |ui: &mut Ui, k: &str, x: f64, col: Color32, right: String| {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(k).size(12.0).strong().color(col));
+            ui.label(RichText::new(format!("{:.0}%", x * 100.0)).size(12.0).monospace());
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(RichText::new(right).size(12.0).color(TEXT));
+            });
+        });
+        bar(ui, x, if x < 0.2 { BAD } else { col });
+    };
+    if let Some(x) = qt {
+        let right = match &rate {
+            Some(r) => {
+                let reach = x / r.per_gm * 1.0e9;
+                let jumps = r.avg_jump_m.filter(|a| *a > 0.0).map(|a| format!(" · ~{} jump{}", (reach / a).floor() as i64, if (reach / a).floor() as i64 == 1 { "" } else { "s" })).unwrap_or_default();
+                // an estimate: whole Gm once it's that far
+                let far = if reach >= 1.0e9 { format!("{:.0} Gm", reach / 1.0e9) } else { dist(reach) };
+                format!("~{far}{jumps}")
+            }
+            None => String::new(),
+        };
+        row(ui, "QT", x, VIOLET, right);
+    }
+    if let Some(x) = h2 {
+        // the live trend while flying, else the session's last ten minutes
+        let mins = ins.hydrogen.as_ref().map(|e| e.secs / 60.0).or_else(|| sess.h2_minutes_left());
+        let right = mins.map(|m| if m < 1.5 { format!("~{:.0} s at this rate", m * 60.0) } else { format!("~{:.0} min at this rate", m) }).unwrap_or_default();
+        row(ui, "H2", x, BLUE, right);
+    }
+    let src = match rate.as_ref().map(|r| &r.source) {
+        Some(crate::fuel::Source::Recorded(n)) => format!("QT range from your last {n} jumps in this ship: {:.2}% per Gm.", rate.as_ref().unwrap().per_gm * 100.0),
+        Some(crate::fuel::Source::Stock(d)) => format!("QT range from the stock {d} drive: {:.2}% per Gm, until you've made 2 jumps in this ship.", rate.as_ref().unwrap().per_gm * 100.0),
+        None => "No QT range yet: unknown ship, and no jumps recorded in it.".into(),
+    };
+    ui.add(Label::new(RichText::new(src).size(10.5).color(FAINT)).wrap());
 }
 
 /// Shields and hull (5.0). Face order isn't documented, so faces are numbered.
@@ -3182,6 +3668,25 @@ fn shields_hull(ui: &mut Ui, v: &Value, ins: &crate::smart::Insights) {
                 }
             });
         });
+        // while shields or hull are falling: time until they're gone
+        if let Some((e, r)) = &ins.shields_eta {
+            let mut detail = format!("losing {:.0}% a second", r * 100.0);
+            // the weakest face, by name only once you've set the face map
+            if faces.len() > 1 && crate::shields::confirmed(faces.len()) {
+                let names = crate::shields::map(faces.len());
+                if let Some((k, x)) = faces.iter().enumerate().min_by(|a, b| a.1.total_cmp(b.1)) {
+                    detail += &format!(" · weakest: {} {:.0}%", crate::shields::label(&names[k]).to_lowercase(), as_frac(*x) * 100.0);
+                }
+            }
+            callout_box(ui, if e.secs <= 20.0 { BAD } else { WARN }, &format!("Shields down in {}", e.text), &detail);
+        }
+        match &ins.hull_eta {
+            Some((e, r)) => callout_box(ui, if e.secs <= 20.0 { BAD } else { WARN }, &format!("Hull: {} left", e.text), &format!("losing {:.1}% a second", r * 100.0)),
+            None if ins.shields_eta.is_some() && hull.is_some() => {
+                ui.label(RichText::new("Hull: holding").size(11.5).color(DIM));
+            }
+            None => {}
+        }
         // checking the face map: which face dropped last, and a way to rename faces
         if faces.len() > 1 {
             let names = crate::shields::map(faces.len());
@@ -3321,6 +3826,10 @@ fn ride_view(ui: &mut Ui, r: crate::names::Ride, picture: Option<&egui::TextureH
 /// sending turret data (the pilot's own turret data, if any, doesn't count).
 fn in_turret(actor: Option<&Value>, turret: Option<&Value>) -> bool {
     let Some(a) = actor else { return false };
+    // a mining turret or salvage seat has no guns to show: the ship's own view, with the mining card
+    if crate::names::tool_seat(s(a, "/state/seat_name_raw")).is_some() {
+        return false;
+    }
     s(a, "/state/seat_name_raw").to_lowercase().contains("turret")
         || i(a, "/state/operator_mode") == 4
         || (turret.is_some() && i(a, "/state/crew_role") == 2)
@@ -3899,8 +4408,9 @@ fn session_graphs(ui: &mut Ui, s: &crate::session::Session) {
             ui.label(RichText::new(dur(s.activity_secs[k])).size(12.5).color(DIM));
             ui.label(RichText::new(format!("{:.0}%", 100.0 * s.activity_secs[k] / secs)).size(12.5).color(DIM));
             let e = s.activity_earned[k];
-            let per_h = if s.activity_secs[k] >= 300.0 && e > 0 { format!("  ·  {} aUEC/h", thousands((e as f64 / s.activity_secs[k] * 3600.0) as i64)) } else { String::new() };
-            ui.label(RichText::new(if e != 0 { format!("{}{} aUEC{per_h}", if e > 0 { "+" } else { "" }, thousands(e)) } else { String::new() }).size(12.5).color(if e >= 0 { OK } else { BAD }));
+            // the amount only: a rate per activity left out the trips that earned it (on foot showed
+            // 263,729 aUEC/h beside the session's 152,131), so the session's one rate is at the top
+            ui.label(RichText::new(if e != 0 { format!("{}{} aUEC", if e > 0 { "+" } else { "" }, thousands(e)) } else { String::new() }).size(12.5).color(if e >= 0 { OK } else { BAD }));
             ui.end_row();
         }
         // 5.0: main menu, loading and open menus, kept apart from the play
@@ -4126,7 +4636,11 @@ impl Cockpit {
             }
             "contract" => {
                 if let Some(a) = d.actor {
-                    contract_card(ui, a);
+                    let bps = &self.blueprints;
+                    if let Some(k) = contract_card(ui, a, d.vehicle, &|id| bps.owns(id)) {
+                        self.close_pages();
+                        self.blueprints.show_mission(k);
+                    }
                 }
             }
             "session" => {
@@ -4539,7 +5053,7 @@ impl Cockpit {
             }
             ui.add_space(8.0);
             ui.separator();
-            ui.label(RichText::new("Buttons on the Controls tab (5.0, game actions on)").size(12.5).color(DIM));
+            ui.label(RichText::new("Buttons on the Controls tab (game actions on)").size(12.5).color(DIM));
             egui::Grid::new("web-buttons").num_columns(3).spacing(Vec2::new(14.0, 4.0)).show(ui, |ui| {
                 for (k, (id, label, _, press)) in crate::web::BUTTONS.iter().enumerate() {
                     let mut on = st.buttons.iter().any(|b| b == id);

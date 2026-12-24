@@ -2,6 +2,9 @@
 //! (refinery_calc.rs), compare the nine methods, see the breakdown and the best stations, and
 //! start countdowns. Also the Jobs card shown in the
 //! live window while jobs are running.
+//!
+//! "Read a screenshot" fills it in from a picture of the terminal (terminal_read.rs): what was read is
+//! shown first, to check and correct, and nothing is used until the user says so.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -11,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use super::*;
 use crate::refinery_calc as rc;
 use crate::storage as st;
+use crate::terminal_read as tr;
 
 // ---------------------------------------------------------------- state
 
@@ -64,6 +68,17 @@ impl YieldLine {
     fn open(&self) -> bool {
         !self.stored && st::material_of(&self.ore).is_some()
     }
+}
+
+/// Give a job's yield the qualities read from the terminal: each line's by its ore and what went in.
+fn fill_qualities(yields: &mut [YieldLine], lines: &[rc::Line], read: &mut Vec<(String, f64, u32)>) {
+    let ores = lines.iter().filter(|l| l.yield_scu > 0.0 && !scrap(&l.ore));
+    for (y, l) in yields.iter_mut().filter(|y| !scrap(&y.ore)).zip(ores) {
+        if let Some(k) = read.iter().position(|(o, scu, _)| *o == l.ore && (scu - l.scu).abs() < 0.005) {
+            y.quality = read.remove(k).2.to_string();
+        }
+    }
+    read.clear();
 }
 
 /// The ticked ores as storage lines, or what's wrong.
@@ -140,6 +155,13 @@ pub struct RefineryUi {
     no_save: bool,         // demo mode: never touch the real settings
     store_note: Option<(String, Color32)>, // what the last save to storage did
     storage: storage_ui::StorageUi,
+    /// reading a screenshot of the terminal: the work, what came out (to check), and the file window
+    reader: &'static tr::Job,
+    read: Option<tr::Reading>,
+    read_note: Option<(String, Color32)>,
+    choosing: Option<Arc<Mutex<Option<Vec<std::path::PathBuf>>>>>,
+    /// the qualities of a job filled in from a screenshot: (ore, SCU in, quality), for its yield
+    qualities: Vec<(String, f64, u32)>,
 }
 
 fn file() -> std::path::PathBuf {
@@ -180,7 +202,20 @@ impl RefineryUi {
             no_save: false,
             store_note: None,
             storage: Default::default(),
+            reader: tr::job(),
+            read: None,
+            read_note: None,
+            choosing: None,
+            qualities: Vec::new(),
         };
+        // SC_NETMON_READ=<file>[;<file>...] (screenshots): as if these pictures had been dropped here
+        if let Ok(f) = std::env::var("SC_NETMON_READ") {
+            ui.open = true;
+            ui.no_save = true;
+            if f != "none" {
+                ui.reader.start(f.split(';').map(Into::into).collect(), None);
+            }
+        }
         // SC_NETMON_DEMO=refinery: open the view with the mock-up's job, saving nothing
         if std::env::var("SC_NETMON_DEMO").map(|v| v == "refinery").unwrap_or(false) {
             ui.no_save = true;
@@ -407,6 +442,7 @@ impl RefineryUi {
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
             column(ui, "ref-left", left, full.y, |ui| {
+                self.read_card(ui);
                 self.setup_card(ui, live, &here_tag);
                 self.yield_card(ui);
                 self.storage.card(ui, None);
@@ -422,6 +458,299 @@ impl RefineryUi {
             });
         });
         self.save();
+    }
+
+    /// Read these pictures; with `more`, they add to what's being checked (a long list, scrolled).
+    fn read_files(&mut self, files: Vec<std::path::PathBuf>, more: bool) {
+        self.read_note = None;
+        self.reader.start(files, if more { self.read.clone() } else { None });
+    }
+
+    /// Take a picture of the game's window and read it; `more` as above.
+    fn read_window(&mut self, more: bool) {
+        self.read_note = None;
+        self.reader.start_window(if more { self.read.clone() } else { None });
+    }
+
+    /// The job setup as the screenshot has it.
+    fn use_setup(&mut self, r: &tr::Reading) {
+        self.batches = r.batches();
+        self.qualities = r.rows.iter().filter(|x| x.refine).filter_map(|x| Some((x.ore.clone()?, x.amount? as f64 / 100.0, x.quality?))).collect();
+        self.inert = if r.idle() > 0.0 { format!("{:.2}", r.idle()) } else { String::new() };
+        if let Some(m) = &r.method {
+            self.method = m.clone();
+        }
+        if let Some(u) = r.usage {
+            self.usage = u.to_string();
+        }
+        if r.station.is_some() && r.station != self.station {
+            self.station = r.station.clone();
+            self.station_auto = false;
+        }
+    }
+
+    /// A countdown for an order the refinery is working on. True if it was already here (its time is
+    /// put right, and what's been saved of it stays saved).
+    fn use_processing(&mut self, r: &tr::Reading) -> bool {
+        let Some(secs) = r.seconds else { return false };
+        let mut yields: Vec<YieldLine> = Vec::new();
+        for x in &r.rows {
+            let (Some(ore), Some(y)) = (&x.ore, x.yields.filter(|y| *y > 0)) else { continue };
+            let scu = y as f64 / 100.0;
+            match yields.iter_mut().find(|o| scrap(&o.ore) && scrap(ore)) {
+                Some(o) => o.scu += scu,
+                None => yields.push(YieldLine { ore: ore.clone(), scu, quality: x.quality.map(|q| q.to_string()).unwrap_or_default(), pick: true, stored: false }),
+            }
+        }
+        let station = r.station.as_deref().or(self.station.as_deref()).map(station_name).unwrap_or_else(|| "Refinery".into());
+        let ready_at = r.taken + secs;
+        let announced = ready_at <= crate::now_secs();
+        // the same order: what comes out is the same to a cSCU, wherever its countdown came from
+        let same = |j: &RunningJob| j.station == station && j.yields.len() == yields.len() && j.yields.iter().zip(&yields).all(|(a, b)| a.ore == b.ore && (a.scu - b.scu).abs() < 0.015 && (a.quality.is_empty() || b.quality.is_empty() || a.quality == b.quality)) && j.ready_at.abs_diff(ready_at) < 1800;
+        let known = self.jobs.iter().position(same);
+        match known {
+            Some(k) => {
+                (self.jobs[k].ready_at, self.jobs[k].announced) = (ready_at, announced);
+                for (a, b) in self.jobs[k].yields.iter_mut().zip(yields).filter(|(a, _)| a.quality.is_empty()) {
+                    a.quality = b.quality;
+                }
+            }
+            None => self.jobs.push(RunningJob { station, ready_at, announced, yields }),
+        }
+        self.jobs.sort_by_key(|j| j.ready_at);
+        known.is_some()
+    }
+
+    /// "Read a screenshot": choose or drop pictures of the terminal, check what was read, use it.
+    fn read_card(&mut self, ui: &mut Ui) {
+        // pictures dropped on the window
+        let dropped: Vec<std::path::PathBuf> = ui.ctx().input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
+        let pictures: Vec<_> = dropped.into_iter().filter(|p| p.extension().is_some_and(|e| ["png", "jpg", "jpeg", "webp"].iter().any(|x| e.eq_ignore_ascii_case(x)))).collect();
+        if !pictures.is_empty() {
+            self.read_files(pictures, false);
+        }
+        // the file window's answer (empty: closed without one)
+        if let Some(files) = self.choosing.as_ref().and_then(|c| c.lock().ok()?.take()) {
+            self.choosing = None;
+            if !files.is_empty() {
+                let more = self.read.is_some();
+                self.read_files(files, more);
+            }
+        }
+        match self.reader.state() {
+            tr::State::Done(r) => {
+                self.read = Some(*r);
+                self.reader.clear();
+            }
+            tr::State::Failed(e) => {
+                self.read_note = Some((e, BAD));
+                self.reader.clear();
+            }
+            _ => {}
+        }
+        let busy = if let tr::State::Busy(what) = self.reader.state() { Some(what) } else { None };
+        self.reader.showing(self.read.as_ref());
+        card(ui, |ui| {
+            header(ui, if crate::capture::available() { "From the terminal" } else { "From a screenshot" }, |ui| {
+                if let Some(r) = &self.read {
+                    pill(ui, if r.kind == tr::Kind::Setup { "Setup" } else { "Processing" }, BLUE_TXT, LINE2);
+                }
+            });
+            let waiting = busy.or(self.choosing.is_some().then_some("Choose the picture in the window that opened…"));
+            if let Some(what) = waiting {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new(what).size(12.0).color(DIM));
+                });
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(150));
+            }
+            let mut choose = false;
+            if self.read.is_none() {
+                if waiting.is_none() && crate::capture::available() {
+                    self.window_button(ui, &mut choose);
+                } else if waiting.is_none() {
+                    choose = ui.add(egui::Button::new(RichText::new("Read a screenshot…").size(14.0).color(BLUE_TXT)).min_size(Vec2::new(ui.available_width(), 28.0))).clicked();
+                    let first = if tr::ready() { "" } else { " The first time, this gets a text reader (12 MB) from its maker's site; pictures are read on this PC and sent nowhere." };
+                    ui.add(Label::new(RichText::new(format!("Of the refinery terminal, setting up an order or processing one. Or drop it on this window.{first}")).size(11.0).color(DIM)).wrap());
+                }
+            } else {
+                choose = self.review(ui, waiting.is_some());
+            }
+            if let Some((t, c)) = &self.read_note {
+                ui.add(Label::new(RichText::new(t).size(12.0).color(*c)).wrap());
+            }
+            if choose && self.choosing.is_none() {
+                self.read_note = None;
+                let a = Arc::new(Mutex::new(None));
+                let to = Arc::clone(&a);
+                std::thread::spawn(move || {
+                    let got = rfd::FileDialog::new().set_title("Screenshots of the refinery terminal").add_filter("Pictures", &["png", "jpg", "jpeg", "webp"]).pick_files();
+                    if let Ok(mut t) = to.lock() {
+                        *t = Some(got.unwrap_or_default());
+                    }
+                });
+                self.choosing = Some(a);
+            }
+        });
+    }
+
+    /// "Read the terminal": one click, where the desktop can hand over the game's window.
+    fn window_button(&mut self, ui: &mut Ui, choose: &mut bool) {
+        let chosen = crate::capture::chosen();
+        let b = egui::Button::new(RichText::new("Read the terminal").size(15.0).color(OK)).fill(Color32::from_rgb(0x10, 0x34, 0x28)).min_size(Vec2::new(ui.available_width(), 30.0));
+        if ui.add(b).on_hover_text("Takes one picture of the Star Citizen window and reads the refinery order on it. The picture stays in memory: it isn't saved or sent.").clicked() {
+            self.read_window(false);
+        }
+        let mut t = String::from("With the refinery terminal open in the game, setting up an order or processing one.");
+        if !chosen {
+            t += " The first time, your desktop asks which window to share: choose Star Citizen, and let it remember.";
+        }
+        if !tr::ready() {
+            t += " This also gets a text reader once (12 MB).";
+        }
+        ui.add(Label::new(RichText::new(t).size(11.0).color(DIM)).wrap());
+        ui.horizontal(|ui| {
+            *choose = ui.add(egui::Button::new(RichText::new("Use a screenshot…").size(12.0))).on_hover_text("Choose one you've taken, or drop it on this window").clicked();
+            if chosen && crate::capture::asks() && ui.add(egui::Button::new(RichText::new("Another window…").size(12.0))).on_hover_text("If the wrong window was chosen: your desktop asks again").clicked() {
+                crate::capture::forget();
+                self.read_window(false);
+            }
+        });
+    }
+
+    /// What was read, to check and correct. True: another picture is wanted (more of a long list).
+    fn review(&mut self, ui: &mut Ui, busy: bool) -> bool {
+        let Some(mut r) = self.read.take() else { return false };
+        let setup = r.kind == tr::Kind::Setup;
+        // station · method · time · cost
+        let mut head = vec![r.station.as_deref().map(station_name).unwrap_or_else(|| "Station not read".into())];
+        head.extend(r.method.as_deref().and_then(rc::method).map(|m| m.name.clone()));
+        head.extend(r.seconds.map(|s| rc::format_duration(s as f64) + if setup { "" } else { " left" }));
+        head.extend(r.cost.map(|c| format!("{} aUEC", money(c))));
+        ui.add(Label::new(RichText::new(head.join(" · ")).size(12.5).color(TEXT)).wrap());
+        if !setup {
+            if let Some(s) = r.seconds {
+                let at = r.taken + s;
+                ui.label(RichText::new(format!("Ready {} {} (picture from {})", crate::session::weekday(at), crate::session::clock(at), crate::session::clock(r.taken))).size(11.0).color(DIM)).on_hover_text("From the time remaining and when the picture's file was saved.");
+            }
+        }
+        let quoted = r.rows.iter().any(|x| !x.inert && x.yields.is_some());
+        let w = ui.available_width();
+        let (cq, cn) = (44.0, 56.0);
+        let cols = if setup && quoted { 2.0 } else { 1.0 };
+        let name_w = w - cq - cn * cols;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let mut heads = vec![("ORE", name_w), ("QUALITY", cq)];
+            if setup {
+                heads.push(("SCU IN", cn));
+            }
+            if quoted || !setup {
+                heads.push(("SCU OUT", cn));
+            }
+            for (k, (t, cw)) in heads.into_iter().enumerate() {
+                let (c, _) = ui.allocate_exact_size(Vec2::new(cw, 16.0), Sense::hover());
+                let (at, al) = if k == 0 { (c.left_center(), Align2::LEFT_CENTER) } else { (c.right_center(), Align2::RIGHT_CENTER) };
+                ui.painter().text(at, al, t, FontId::proportional(10.0), DIM);
+            }
+        });
+        const AMBER: Color32 = Color32::from_rgb(0xf5, 0xb0, 0x41);
+        let mut changed = false;
+        for (k, x) in r.rows.iter_mut().enumerate() {
+            let c = if x.doubt { AMBER } else if x.refine { TEXT } else { FAINT };
+            let mut edited = false;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                if x.ore.is_none() && !x.inert {
+                    // a name that isn't known: choose it
+                    ui.allocate_ui(Vec2::new(name_w, 22.0), |ui| {
+                        egui::ComboBox::from_id_salt(("read-ore", k)).selected_text(RichText::new(&x.name).size(12.0).color(AMBER)).width(name_w - 12.0).height(420.0).show_ui(ui, |ui| {
+                            let mut ores: Vec<&rc::Ore> = rc::data().ores.iter().collect();
+                            ores.sort_by(|a, b| a.name.cmp(&b.name));
+                            for o in ores {
+                                edited |= ui.selectable_value(&mut x.ore, Some(o.id.clone()), &o.name).clicked();
+                            }
+                        });
+                    });
+                } else {
+                    let (at, hover) = ui.allocate_exact_size(Vec2::new(name_w, 22.0), Sense::hover());
+                    let name = if x.inert { "Inert".into() } else { x.ore.as_deref().map(ore_name).unwrap_or_default() };
+                    ui.painter().with_clip_rect(at).text(at.left_center(), Align2::LEFT_CENTER, name, FontId::proportional(13.0), c);
+                    if setup && !x.refine && !x.inert {
+                        hover.on_hover_text("Its Refine switch is off: it counts as idle material");
+                    }
+                }
+                let mut field = |ui: &mut Ui, cw: f32, v: &mut Option<u32>, scu: bool| {
+                    let mut f = v.unwrap_or(0) as f64 / if scu { 100.0 } else { 1.0 };
+                    ui.allocate_ui_with_layout(Vec2::new(cw, 22.0), Layout::right_to_left(Align::Center), |ui| {
+                        ui.visuals_mut().override_text_color = Some(if v.is_none() { AMBER } else { c });
+                        ui.style_mut().override_font_id = Some(FontId::monospace(12.0));
+                        ui.spacing_mut().button_padding = Vec2::new(3.0, 1.0);
+                        ui.spacing_mut().interact_size.x = 30.0;
+                        let d = egui::DragValue::new(&mut f).range(0.0..=if scu { 99_999.0 } else { 1000.0 }).speed(if scu { 0.01 } else { 0.2 }).fixed_decimals(if scu { 2 } else { 0 });
+                        if ui.add(d).changed() {
+                            *v = Some((f * if scu { 100.0 } else { 1.0 }).round() as u32);
+                            edited = true;
+                        }
+                    });
+                };
+                if x.inert {
+                    ui.allocate_exact_size(Vec2::new(cq, 22.0), Sense::hover());
+                } else {
+                    field(ui, cq, &mut x.quality, false);
+                }
+                if setup {
+                    field(ui, cn, &mut x.amount, true);
+                }
+                if (quoted || !setup) && !x.inert {
+                    field(ui, cn, &mut x.yields, true);
+                }
+            });
+            if edited {
+                x.doubt = false;
+                changed = true;
+            }
+        }
+        if changed {
+            r.check();
+        }
+        for n in &r.notes {
+            ui.add(Label::new(RichText::new(n).size(11.5).color(AMBER)).wrap());
+        }
+        ui.add_space(4.0);
+        // what's needed before it can be used
+        let whole = r.rows.iter().filter(|x| !x.inert && x.refine).all(|x| x.ore.is_some() && if setup { x.amount.is_some() } else { x.yields.is_some() });
+        let ok = !busy && whole && if setup { !r.batches().is_empty() } else { r.seconds.is_some() };
+        let text = if setup { "Fill in the job setup" } else { "Start its countdown" };
+        let b = egui::Button::new(RichText::new(text).size(14.0).color(if ok { OK } else { DIM })).fill(if ok { Color32::from_rgb(0x10, 0x34, 0x28) } else { INSET }).min_size(Vec2::new(w, 28.0));
+        let hint = if setup { "Puts the station, method, ores, idle material and usage into the job setup below; the qualities go with the job's yield" } else { "Adds this order to your jobs, with its yield and qualities ready for storage" };
+        let used = ui.add_enabled(ok, b).on_hover_text(hint).on_disabled_hover_text("Fill in what's missing first").clicked();
+        let (mut more, mut drop, mut again) = (false, false, false);
+        ui.horizontal(|ui| {
+            if crate::capture::available() {
+                again = ui.add_enabled(!busy, egui::Button::new(RichText::new("Read more").size(12.0))).on_hover_text("For an order longer than the terminal shows: scroll its list, then click this. New lines are added.").clicked();
+            }
+            more = ui.add_enabled(!busy, egui::Button::new(RichText::new("Add another…").size(12.0))).on_hover_text("For an order longer than the terminal shows: scroll its list, take another screenshot and add it").clicked();
+            drop = ui.add_enabled(!busy, egui::Button::new(RichText::new("Discard").size(12.0))).clicked();
+        });
+        if used {
+            let done = if setup {
+                self.use_setup(&r);
+                "Filled in below. Start job starts its countdown."
+            } else if self.use_processing(&r) {
+                "That job was already running: its time is put right."
+            } else {
+                "Countdown started."
+            };
+            self.read_note = Some((done.into(), OK));
+        }
+        if !used && !drop {
+            self.read = Some(r);
+        }
+        if again && self.read.is_some() {
+            self.read_window(true);
+        }
+        more
     }
 
     fn setup_card(&mut self, ui: &mut Ui, live: &Value, here_tag: &dyn Fn(&str) -> &'static str) {
@@ -553,7 +882,9 @@ impl RefineryUi {
             if start.on_hover_text("Starts a countdown for this job and keeps its yield for storage; the next job starts empty").clicked() {
                 if let Some(q) = q {
                     let name = station.as_deref().map(station_name).unwrap_or_else(|| "Refinery".into());
-                    self.jobs.push(RunningJob { station: name, ready_at: crate::now_secs() + q.seconds, announced: false, yields: YieldLine::of(&q) });
+                    let mut yields = YieldLine::of(&q);
+                    fill_qualities(&mut yields, &q.lines, &mut self.qualities);
+                    self.jobs.push(RunningJob { station: name, ready_at: crate::now_secs() + q.seconds, announced: false, yields });
                     self.jobs.sort_by_key(|j| j.ready_at);
                     self.batches.clear();
                     self.inert.clear();
@@ -1049,6 +1380,35 @@ impl RefineryUi {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_screenshot_fills_in_the_job_and_its_countdown() {
+        let mut r = RefineryUi::load();
+        (r.no_save, r.live_prices) = (true, false);
+        r.jobs.clear();
+        let shot = tr::Reading::sample(tr::Kind::Setup, 0);
+        assert!(shot.notes.is_empty(), "{:?}", shot.notes);
+        r.use_setup(&shot);
+        assert_eq!((r.station.as_deref(), r.method.as_str(), r.inert.as_str(), r.usage.as_str()), (Some("mic-l1"), "dinyx", "3.34", "632"));
+        // the calculator agrees with the terminal: 4h 41m and 149 aUEC
+        let f = r.figures();
+        let q = f.quotes.iter().find(|q| q.method.id == "dinyx").unwrap();
+        println!("calculator: {} {} aUEC {:?}", q.duration, q.cost, q.lines.iter().map(|l| l.yield_scu).collect::<Vec<_>>());
+        assert!((q.seconds_exact - 16_860.0).abs() < 240.0, "{}", q.duration);
+        let mut y = YieldLine::of(q);
+        fill_qualities(&mut y, &q.lines, &mut r.qualities);
+        assert_eq!(y.iter().map(|l| l.quality.as_str()).collect::<Vec<_>>(), ["504", "665", "318", "511", "614"]);
+        // the order once it's running: one countdown, however many pictures of it
+        let now = crate::now_secs();
+        assert!(!r.use_processing(&tr::Reading::sample(tr::Kind::Processing, now - 600)));
+        r.jobs[0].yields[0].stored = true;
+        assert!(r.use_processing(&tr::Reading::sample(tr::Kind::Processing, now - 540)));
+        assert_eq!((r.jobs.len(), r.jobs[0].ready_at, r.jobs[0].yields[0].stored), (1, now - 540 + 16_860, true));
+        assert_eq!((r.jobs[0].station.as_str(), r.jobs[0].yields[2].quality.as_str(), r.jobs[0].yields[2].scu), ("MIC-L1", "318", 9.69));
+        // the same load again, hours later, is another job
+        assert!(!r.use_processing(&tr::Reading::sample(tr::Kind::Processing, now - 540 - 20_000)));
+        assert_eq!(r.jobs.len(), 2);
+    }
 
     #[test]
     fn figures_and_prices() {

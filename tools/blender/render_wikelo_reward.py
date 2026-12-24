@@ -14,7 +14,7 @@ import bpy
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-size, samples, out, more, turn, views = (768, 432), 96, None, [], 0.0, []
+size, samples, out, more, turn, views, decal, decal_colour = (768, 432), 96, None, [], 0.0, [], None, (0.85, 0.86, 0.84)
 it = iter(args)
 for x in it:
     if x == "--size":
@@ -23,6 +23,10 @@ for x in it:
         samples = int(next(it))
     elif x == "--turn":  # turn the camera round the model, in degrees (180: from behind)
         turn = float(next(it))
+    elif x == "--decal":  # PNG: a symbol on the model's side that faces the camera (a cargo box's commodity)
+        decal = next(it)
+    elif x == "--decal-colour":  # its paint, "r,g,b" 0..1 (default off-white)
+        decal_colour = tuple(float(v) for v in next(it).split(","))
     elif x == "--view":  # DEG:FILE, repeatable: more pictures from this one session (armour's back)
         deg, _, file = next(it).partition(":")
         views.append((float(deg), file))
@@ -327,6 +331,54 @@ lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)
 hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
 centre, extent = (lo + hi) / 2, hi - lo
 radius = max(extent.length / 2, 0.05)
+
+# ---------------------------------------------------------------- a symbol on the side (--decal)
+# on the -X side's flat square (a cargo box's plain panel, the side the 3/4 view sees on its right):
+# rays find the panel's face and how far it stays flat around the middle; the symbol fills 80% of it
+if decal and os.path.exists(decal):
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    def depth(y, z):
+        hit, loc, *_ = scene.ray_cast(dg, Vector((lo.x - 1.0, y, z)), Vector((1.0, 0.0, 0.0)))
+        return loc.x if hit else None
+    x0 = depth(centre.y, centre.z)
+    if x0 is not None:
+        step = min(extent.y, extent.z) / 200
+        def reach(dy, dz):
+            n = 0
+            while n < 100:
+                x = depth(centre.y + dy * step * (n + 1), centre.z + dz * step * (n + 1))
+                if x is None or abs(x - x0) > 0.004:
+                    break
+                n += 1
+            return n * step
+        half = min(reach(1, 0), reach(-1, 0), reach(0, 1), reach(0, -1))
+        cy = centre.y + (reach(1, 0) - reach(-1, 0)) / 2
+        cz = centre.z + (reach(0, 1) - reach(0, -1)) / 2
+        side_size = max(half * 2 * 0.8, 0.05)
+        img = bpy.data.images.load(os.path.abspath(decal))
+        bpy.ops.mesh.primitive_plane_add(size=side_size, location=(x0 - 0.003, cy, cz))
+        plane = bpy.context.active_object
+        plane.rotation_euler = (math.radians(90), 0, math.radians(-90))  # facing -X, upright
+        m = bpy.data.materials.new("commodity_symbol")
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        o = nt.nodes.new("ShaderNodeOutputMaterial")
+        tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = img
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        bsdf.inputs["Base Color"].default_value = (*decal_colour, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.5
+        mix = nt.nodes.new("ShaderNodeMixShader")
+        clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+        nt.links.new(tex.outputs["Alpha"], mix.inputs[0])
+        nt.links.new(clear.outputs[0], mix.inputs[1])
+        nt.links.new(bsdf.outputs[0], mix.inputs[2])
+        nt.links.new(mix.outputs[0], o.inputs[0])
+        plane.data.materials.append(m)
+        print(f"[decal] {os.path.basename(decal)} on the -X square: {half * 2:.2f} m, symbol {side_size:.2f} m")
+    else:
+        print("[decal] no -X face found")
 
 # ---------------------------------------------------------------- one view: camera, light, framing, render
 cam = bpy.data.objects.new("wikelo_cam", bpy.data.cameras.new("wikelo_cam"))

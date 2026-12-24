@@ -7,10 +7,10 @@ name: Windows package
 on:
   push:
     branches: [main]
-    paths-ignore: ['docs/**', 'latest.json', 'star-panel-data*.bin']
+    paths-ignore: ['docs/**', 'latest.json', 'star-panel-data*.bin', 'stick-pictures.bin']
   pull_request:
     branches: [main]
-    paths-ignore: ['docs/**', 'latest.json', 'star-panel-data*.bin']
+    paths-ignore: ['docs/**', 'latest.json', 'star-panel-data*.bin', 'stick-pictures.bin']
 
 permissions:
   contents: read
@@ -109,6 +109,24 @@ jobs:
           # the copy OpenDeck runs must start where it lies (a missing DLL ends it with -1073741515)
           $p = Start-Process "$d\bin\star-panel.exe" --help -Wait -PassThru -NoNewWindow
           if ($p.ExitCode) { throw "the plugin's star-panel.exe ended with $($p.ExitCode)" }
+      # "Read the terminal" pictures the game's window: here, a Notepad's
+      - name: It takes a picture of one window
+        run: |
+          'CORUNDUM ORE 504 345 158' | Set-Content order.txt
+          Start-Process notepad.exe order.txt
+          Start-Sleep 8
+          # (Windows 11's Notepad is a store app: its process has another name's window at first)
+          $ErrorActionPreference = 'Continue'
+          $how = ''
+          foreach ($try in 1..3) {
+            $p = Start-Process star-panel-windows\star-panel.exe '--window-picture', 'notepad.exe', 'window.png' -Wait -PassThru -NoNewWindow -RedirectStandardOutput how.txt -RedirectStandardError why.txt
+            $how = (Get-Content how.txt, why.txt -ErrorAction SilentlyContinue) -join ' / '
+            if (-not $p.ExitCode) { break }
+            Start-Sleep 5
+          }
+          Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($p.ExitCode) { "::error::no picture of a window: $how"; exit 1 }
+          if ($how -match 'Windows Graphics Capture') { "::notice::window picture: $how" } else { "::warning::the window's own picture didn't work, the screen's did: $how" }
       - name: The map opens from Star-Panel and stays open
         run: |
           Start-Process star-panel-windows\star-panel.exe '--map', 'hurston'
@@ -155,6 +173,7 @@ jobs:
           path: |
             map.png
             inside.png
+            window.png
       # Tells us the name of a detection, if there is one. Doesn't fail the build: GitHub's machines
       # may run without Defender, and a false alarm is Microsoft's to clear.
       - name: What Microsoft Defender says

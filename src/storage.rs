@@ -204,6 +204,25 @@ pub fn materials() -> &'static [(String, bool)] {
     })
 }
 
+/// What a material is (data/materials.json, tools/gen_materials.py): the Storage page's cards.
+#[derive(serde::Deserialize, Default, Debug)]
+pub struct MaterialInfo {
+    pub kind: String, // "Metal", "Mineral", "Organic"...
+    #[serde(default)]
+    pub text: Option<String>, // the game's description
+    pub picture: String,      // its box picture in data/storage/
+}
+
+pub fn material_info(material: &str) -> Option<&'static MaterialInfo> {
+    #[derive(serde::Deserialize)]
+    struct File {
+        materials: std::collections::HashMap<String, MaterialInfo>,
+    }
+    static I: std::sync::OnceLock<std::collections::HashMap<String, MaterialInfo>> = std::sync::OnceLock::new();
+    I.get_or_init(|| serde_json::from_str::<File>(crate::datapack::text("materials.json", crate::built_in!("materials.json"))).map(|f| f.materials).unwrap_or_default())
+        .get(material)
+}
+
 pub fn counted(material: &str) -> bool {
     materials().iter().any(|m| m.0 == material && m.1)
 }

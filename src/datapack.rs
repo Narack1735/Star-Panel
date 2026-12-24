@@ -55,16 +55,28 @@ fn hex(s: &str) -> Vec<u8> {
     s.chunks(2).filter_map(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect()
 }
 
-/// Check the signature, unpack, and check the format.
-fn open(bytes: &[u8], key: &[u8]) -> Result<Pack, String> {
-    let rest = bytes.strip_prefix(MAGIC).filter(|r| r.len() > SIGNATURE).ok_or("this isn't a Star-Panel data file")?;
+/// The public key signed files are checked against.
+pub fn key() -> Vec<u8> {
+    hex(KEY)
+}
+
+/// A signed file (MAGIC, signature, gzip): its unpacked text, if the signature is ours.
+/// Also for the stick pictures (stick_pack.rs), with their own magic.
+pub fn signed_text(bytes: &[u8], magic: &[u8], key: &[u8], max: u64) -> Result<String, String> {
+    let rest = bytes.strip_prefix(magic).filter(|r| r.len() > SIGNATURE).ok_or("this isn't a Star-Panel data file")?;
     let (signature, zipped) = rest.split_at(SIGNATURE);
-    let signed = [MAGIC, zipped].concat();
+    let signed = [magic, zipped].concat();
     ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, key)
         .verify(&signed, signature)
         .map_err(|_| "the data file's signature isn't right")?;
     let mut text = String::new();
-    flate2::read::GzDecoder::new(zipped).take(MAX_SIZE).read_to_string(&mut text).map_err(|e| format!("the data file is damaged: {e}"))?;
+    flate2::read::GzDecoder::new(zipped).take(max).read_to_string(&mut text).map_err(|e| format!("the data file is damaged: {e}"))?;
+    Ok(text)
+}
+
+/// Check the signature, unpack, and check the format.
+fn open(bytes: &[u8], key: &[u8]) -> Result<Pack, String> {
+    let text = signed_text(bytes, MAGIC, key, MAX_SIZE)?;
     let p: Pack = serde_json::from_str(&text).map_err(|e| format!("the data file is damaged: {e}"))?;
     if p.format != FORMAT {
         return Err("this data needs another version of Star-Panel".into());

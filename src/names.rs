@@ -238,6 +238,38 @@ pub fn tidy(raw: &str) -> String {
     parts.join(" ")
 }
 
+/// A harvesting tool worked from a seat of its own.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Tool {
+    Mining,
+    Salvage,
+}
+
+/// The seat that works a mining laser or salvage tool on a ship where that isn't the pilot's job, by
+/// the seat's name (ARGO_MOLE_TurretLeft_SeatAccess_970...). From the ships' own files (controllableTags,
+/// 5.0.205): the MOLE's and MOTH's three turrets; the Reclaimer's two tractor beam seats (its salvage
+/// beams) and its co-pilot (the claw). On other ships the pilot has the tools.
+pub fn tool_seat(seat_raw: &str) -> Option<Tool> {
+    let s = seat_raw.to_lowercase();
+    if s.starts_with("argo_mole") && s.contains("turret") {
+        Some(Tool::Mining)
+    } else if s.starts_with("argo_moth") && s.contains("turret") || s.starts_with("aegs_reclaimer") && (s.contains("tractorbeam") || s.contains("copilot")) {
+        Some(Tool::Salvage)
+    } else {
+        None
+    }
+}
+
+/// Ships whose pilot has none of their tools (the MOTH's pilot does work its tool arm). `ship`: class
+/// or display name.
+pub fn pilot_has_no(tool: Tool, ship: &str) -> bool {
+    let s = ship.to_lowercase();
+    match tool {
+        Tool::Mining => s.contains("argo_mole") || s.contains("argo mole"),
+        Tool::Salvage => s.contains("reclaimer"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

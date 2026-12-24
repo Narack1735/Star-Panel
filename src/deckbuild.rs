@@ -757,6 +757,8 @@ fn rules(names: &[(&str, String)]) -> Vec<Value> {
     };
     // missile mode and a turret are chosen on purpose, so they win over combat
     add("missile", "", "missiles");
+    add("mining_turret", "", "mining");
+    add("salvage_seat", "", "salvage");
     add("turret", "", "turret");
     add("combat", "", "combat");
     add("ground_vehicle", "", "ground");

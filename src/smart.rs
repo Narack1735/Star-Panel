@@ -75,6 +75,24 @@ impl Trend {
         (den > 0.0).then(|| num / den)
     }
 
+    /// Rate per second over just the last `secs` seconds (quick changes: shields, hull), once
+    /// there are 2 s and 4 samples of it.
+    fn rate_recent(&self, now: f64, secs: f64) -> Option<f64> {
+        let pts: Vec<(f64, f64)> = self.pts.iter().copied().filter(|(t, _)| now - t <= secs).collect();
+        let (first, last) = (pts.first()?, pts.last()?);
+        if last.0 - first.0 < 2.0 || pts.len() < 4 {
+            return None;
+        }
+        let n = pts.len() as f64;
+        let (mt, mv) = pts.iter().fold((0.0, 0.0), |(a, b), (t, v)| (a + t / n, b + v / n));
+        let (mut num, mut den) = (0.0, 0.0);
+        for (t, v) in &pts {
+            num += (t - mt) * (v - mv);
+            den += (t - mt) * (t - mt);
+        }
+        (den > 0.0).then(|| num / den)
+    }
+
     /// Largest value in the last `secs` seconds.
     fn recent_max(&self, now: f64, secs: f64) -> Option<f64> {
         self.pts.iter().filter(|(t, _)| now - t <= secs).map(|(_, v)| *v).reduce(f64::max)
@@ -205,6 +223,14 @@ pub struct Insights {
 
     pub hydrogen: Option<Eta>,
     pub oxygen: Option<Eta>,
+    /// how fast oxygen is falling, a fraction of a full suit a second (with `oxygen`)
+    pub o2_rate: Option<f64>,
+    /// while shields are dropping (and 5 s after): time until they're down, and the rate a second
+    pub shields_eta: Option<(Eta, f64)>,
+    /// the same for the hull: time until it's gone
+    pub hull_eta: Option<(Eta, f64)>,
+    shields_eta_at: Option<f64>,
+    hull_eta_at: Option<f64>,
     pub body_temp: Option<Eta>,
     pub threat: Level,
     pub threat_reason: String,
@@ -345,6 +371,7 @@ impl Insights {
 
         // ---- oxygen and body temperature
         self.oxygen = None;
+        self.o2_rate = None;
         self.body_temp = None;
         if let Some(a) = actor {
             if let Some(x) = gauge(a, "/vitals/oxygen") {
@@ -354,6 +381,7 @@ impl Insights {
                         let s = x / -r;
                         if s < 15.0 * 60.0 {
                             self.oxygen = Some(eta(s, 3.0 * 60.0, 60.0, "empty"));
+                            self.o2_rate = Some(-r);
                         }
                     }
                 }
@@ -409,6 +437,30 @@ impl Insights {
         let shields_dropping = !switched_off && dropping(&self.shield, shield, 0.03);
         let hull_dropping = dropping(&self.hull, hull, 0.01);
         let hurt = dropping(&self.health, health, 0.02);
+        // time until shields / hull are gone, over the last 10 s; kept 5 s after the fall stops
+        let left = |tr: &Trend, now_v: Option<f64>| -> Option<(Eta, f64)> {
+            let (x, r) = (now_v?, tr.rate_recent(t, 10.0)?);
+            // still falling: lower now than at some point in the last 3 s
+            let falling = tr.recent_max(t, 3.0).is_some_and(|m| m - x > 0.002);
+            (falling && r < -0.002 && x > 0.0).then(|| (eta(x / -r, 20.0, 8.0, "down"), -r))
+        };
+        let (s_now, h_now) = (if switched_off { None } else { left(&self.shield, shield) }, left(&self.hull, hull));
+        match s_now {
+            Some(e) => {
+                self.shields_eta = Some(e);
+                self.shields_eta_at = Some(t);
+            }
+            None if self.shields_eta_at.is_some_and(|a| t - a > 5.0) || shield.is_none() => self.shields_eta = None,
+            None => {}
+        }
+        match h_now {
+            Some(e) => {
+                self.hull_eta = Some(e);
+                self.hull_eta_at = Some(t);
+            }
+            None if self.hull_eta_at.is_some_and(|a| t - a > 5.0) || hull.is_none() => self.hull_eta = None,
+            None => {}
+        }
 
         // ---- inferred states
         let firing = sec(live, "force_feedback").and_then(|f| num(f, "/gunfire")).unwrap_or(0.0) > 0.0;
@@ -736,6 +788,30 @@ mod tests {
             s["force_feedback"] = json!({ "stale": false, "data": f });
         }
         json!({ "sections": s })
+    }
+
+    #[test]
+    fn shields_down_in_and_it_fades_after_the_fall_stops() {
+        let mut ins = Insights::default();
+        let t0 = Instant::now();
+        let ship = |sh: f64| frame(json!({}), Some(json!({ "class_name": "ANVL_Arrow", "shields": { "level": sh }, "health": 0.9 })), None);
+        // 5% a second from 60%: down in about 12 s at 3 s in (45% left)
+        for k in 0..=30 {
+            ins.update_at(&ship(0.60 - 0.05 * k as f64 * 0.1), t0 + Duration::from_millis(k * 100));
+        }
+        let (e, r) = ins.shields_eta.clone().expect("dropping");
+        assert!((r - 0.05).abs() < 0.005, "{r}");
+        assert!((e.secs - 9.0).abs() < 1.0, "{}", e.secs);
+        assert!(ins.hull_eta.is_none(), "the hull isn't falling");
+        // steady from here: kept for 5 s, then gone
+        for k in 31..=60 {
+            ins.update_at(&ship(0.45), t0 + Duration::from_millis(k * 100));
+        }
+        assert!(ins.shields_eta.is_some(), "still shown 3 s after");
+        for k in 61..=120 {
+            ins.update_at(&ship(0.45), t0 + Duration::from_millis(k * 100));
+        }
+        assert!(ins.shields_eta.is_none(), "gone 5 s after the fall stopped");
     }
 
     #[test]

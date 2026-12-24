@@ -13,6 +13,7 @@
 //! `opendeck_alternative_elgato_implementation`, then
 //! `{"event":"switchProfile","device":…,"profile":…}` (the same route sc-keys uses).
 
+use crate::names::Tool;
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::TcpStream;
 use std::path::PathBuf;
@@ -28,13 +29,15 @@ pub const NO_TELEMETRY: Duration = Duration::from_secs(10);
 pub const DEFAULT_IDLE_PROFILE: &str = "Default";
 const SWITCH_UUID: &str = "opendeck_alternative_elgato_implementation";
 
-/// States a rule can test. The 5.0 ones need the PTU telemetry (operator mode).
+/// States a rule can test. The mode ones come from the game's telemetry (operator mode).
 pub const STATES: &[(&str, &str)] = &[
     ("combat", "In combat"),
     ("powered_off", "Ship powered off"),
     ("takeoff", "Taking off"),
     ("quantum", "Quantum travel"),
     ("landing", "Landing approach"),
+    ("mining_turret", "In a mining turret"),
+    ("salvage_seat", "In a salvage turret or seat"),
     ("turret", "In a turret"),
     ("pilot", "Pilot seat"),
     ("gunner", "Gunner seat"),
@@ -44,16 +47,16 @@ pub const STATES: &[(&str, &str)] = &[
     ("ground_vehicle", "Ground vehicle"),
     ("on_foot", "On foot"),
     ("eva", "EVA"),
-    ("armistice", "In armistice zone (5.0)"),
-    ("scm", "Master mode SCM (5.0)"),
-    ("nav", "Master mode NAV (5.0)"),
-    ("missile", "Missile mode (5.0)"),
-    ("guns", "Guns mode (5.0)"),
-    ("mining", "Mining mode (5.0)"),
-    ("salvage", "Salvage mode (5.0)"),
-    ("scanning", "Scanning mode (5.0)"),
-    ("refuel", "Refuel mode (5.0)"),
-    ("flight_mode", "Flight mode (5.0)"),
+    ("armistice", "In armistice zone"),
+    ("scm", "Master mode SCM"),
+    ("nav", "Master mode NAV"),
+    ("missile", "Missile mode"),
+    ("guns", "Guns mode"),
+    ("mining", "Mining mode"),
+    ("salvage", "Salvage mode"),
+    ("scanning", "Scanning mode"),
+    ("refuel", "Refuel mode"),
+    ("flight_mode", "Flight mode"),
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -139,7 +142,11 @@ pub fn situation(live: &Value) -> Situation {
     }
     let seat_raw = st.pointer("/seat_name_raw").and_then(Value::as_str).unwrap_or("").to_lowercase();
     let op = st.pointer("/operator_mode").and_then(Value::as_i64);
-    if seat_raw.contains("turret") || op == Some(4) || sec(live, "turret").is_some() {
+    // a mining turret (MOLE) or salvage seat (Reclaimer, MOTH) isn't for a fight: a state of its own,
+    // not "In a turret"
+    if let Some(tool) = crate::names::tool_seat(&seat_raw) {
+        s.tags.insert(if tool == Tool::Mining { "mining_turret" } else { "salvage_seat" });
+    } else if seat_raw.contains("turret") || op == Some(4) || sec(live, "turret").is_some() {
         s.tags.insert("turret");
     }
     match op {
@@ -218,8 +225,19 @@ fn deck_match<'a>(rules: &'a [Rule], s: &Situation, known: &[(String, Vec<String
 }
 
 fn matches_rule(r: &Rule, s: &Situation) -> bool {
+    // "Pilot seat, role Mining" (or Salvage) means whoever works the tools. On a MOLE that's the turrets'
+    // crew and not the pilot, on a Reclaimer the salvage seats; a rule that names the ship, or its
+    // whole role, is taken at its word.
+    let role = r.role.trim().to_lowercase();
+    let general = r.state == "pilot" && r.ship.trim().is_empty() && role != s.role.to_lowercase();
+    let mut state = s.tags.contains(r.state.as_str());
+    for (word, tool, tag) in [("mining", Tool::Mining, "mining_turret"), ("salvage", Tool::Salvage, "salvage_seat")] {
+        if general && role.contains(word) {
+            state = s.tags.contains(tag) || state && !crate::names::pilot_has_no(tool, &s.ship);
+        }
+    }
     !r.profile.is_empty()
-        && s.tags.contains(r.state.as_str())
+        && state
         && (r.ship.trim().is_empty() || s.ship.contains(&r.ship.trim().to_lowercase()))
         && (r.career.trim().is_empty() || s.career.eq_ignore_ascii_case(r.career.trim()))
         && (r.role.trim().is_empty() || s.role.to_lowercase().contains(&r.role.trim().to_lowercase()))
@@ -711,6 +729,33 @@ mod tests {
         ));
         assert!(turret.tags.contains("turret"));
         assert_eq!(first_match(&rules, &turret).map(|r| r.profile.as_str()), Some("Turrets"));
+
+        // ships whose tools aren't the pilot's: the MOLE's lasers, the Reclaimer's salvage beams and claw
+        let page = |rules: &[Rule], class: &str, crew: i64, seat: &str| {
+            let s = situation(&live(json!({ "locomotion": 3, "crew_role": crew, "seat_name_raw": format!("{class}_{seat}_970500544743") }), Some(json!({ "class_name": class, "name": class }))));
+            assert!(!s.tags.contains("turret"), "{class} {seat}");
+            first_match(rules, &s).map(|r| r.profile.clone()).unwrap_or_default()
+        };
+        let rule = |state: &str, ship: &str, role: &str, page: &str| Rule { state: state.into(), ship: ship.into(), career: "".into(), role: role.into(), profile: page.into() };
+        let built = [rule("turret", "", "", "SP Turret"), rule("pilot", "", "Mining", "SP Mining"), rule("pilot", "", "Salvage", "SP Salvage"), rule("pilot", "", "", "SP Flight")];
+        for (class, crew, seat, want) in [
+            ("ARGO_MOLE", 1, "SCItem_SeatAccess", "SP Flight"),
+            ("ARGO_MOLE", 2, "TurretLeft_SeatAccess", "SP Mining"),
+            ("AEGS_Reclaimer", 1, "SeatAccess_Pilot", "SP Flight"),
+            ("AEGS_Reclaimer", 3, "SeatAccess_TractorBeam_Left", "SP Salvage"),
+            ("AEGS_Reclaimer", 3, "SeatAccess_Copilot", "SP Salvage"),
+            ("ARGO_MOTH", 1, "SCItem_SeatAccess", "SP Salvage"), // its pilot works the tool arm
+            ("ARGO_MOTH", 2, "TurretFront_SeatAccess", "SP Salvage"),
+            ("DRAK_Vulture", 1, "SCItem_SeatAccess_Pilot", "SP Salvage"),
+        ] {
+            assert_eq!(page(&built, class, crew, seat), want, "{class} {seat}");
+        }
+        // a rule of your own that names the ship still holds
+        assert_eq!(page(&[rule("pilot", "mole", "Mining", "Mine")], "ARGO_MOLE", 1, "SCItem_SeatAccess"), "Mine");
+        assert_eq!(page(&[rule("mining_turret", "", "", "Laser")], "ARGO_MOLE", 2, "TurretLeft_SeatAccess"), "Laser");
+        // the Reclaimer's gun turret is still a turret
+        let gun = situation(&live(json!({ "locomotion": 3, "crew_role": 2, "seat_name_raw": "AEGS_Reclaimer_SeatAccess_Turret_970500544743" }), Some(json!({ "class_name": "AEGS_Reclaimer" }))));
+        assert_eq!(first_match(&built, &gun).map(|r| r.profile.as_str()), Some("SP Turret"));
 
         let nothing = situation(&json!({ "sections": {} }));
         assert_eq!(first_match(&rules, &nothing), None);

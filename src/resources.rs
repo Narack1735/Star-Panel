@@ -412,7 +412,72 @@ pub fn set_picked(place_id: &str) {
 
 /// Where you are for resource purposes: (map place id, from the game?).
 pub fn current_place(live: &Value) -> Option<(String, bool)> {
-    place_from_game(live).map(|p| (p, true)).or_else(|| picked().map(|p| (p, false)))
+    place_from_game(live).or_else(near).map(|p| (p, true)).or_else(|| picked().map(|p| (p, false)))
+}
+
+/// Out among the rocks of a Lagrange point the game says only "Stanton" (seen at MIC-L2,
+/// 2026-12-24). This follows where that is: the last place the game named, or the one last jumped to.
+#[derive(Default)]
+pub struct Near {
+    place: Option<String>,
+    /// in a jump: where to (as the game last said) and how far it still was
+    jump: Option<(String, f64)>,
+}
+
+impl Near {
+    fn follow(&mut self, live: &Value) {
+        let fresh = |s: &str| live.pointer(&format!("/sections/{s}")).filter(|x| !x["stale"].as_bool().unwrap_or(true)).map(|x| &x["data"]);
+        let Some(system) = fresh("actor").and_then(|a| a.pointer("/state/location/hierarchy/0/display_name")).and_then(Value::as_str) else { return };
+        let t = get();
+        if let Some(q) = fresh("vehicle").and_then(|v| v.pointer("/state/quantum_travel")) {
+            if q["state"].as_i64() == Some(4) {
+                let was = self.jump.take().unwrap_or((String::new(), 0.0));
+                let to = q.pointer("/destination/display_name").and_then(Value::as_str).filter(|n| !n.is_empty()).map_or(was.0, String::from);
+                self.jump = Some((to, q["remaining_distance_m"].as_f64().unwrap_or(was.1)));
+                self.place = None;
+                return;
+            }
+            if let Some((to, left)) = self.jump.take() {
+                // (pulled out of the jump far from its end: that's nowhere in particular)
+                self.place = (left < 1.0e8).then(|| t.by_name(&to)).flatten().and_then(|p| t.with_list(p)).map(|p| p.id.clone());
+            }
+        }
+        if let Some(p) = place_from_game(live) {
+            self.place = Some(p);
+        }
+        // another system
+        let here = |p: &String| t.place(p).is_some_and(|p| system.to_lowercase().starts_with(&p.system.to_lowercase()));
+        self.place = self.place.take().filter(here);
+    }
+}
+
+static NEAR: std::sync::Mutex<Option<(Near, u64)>> = std::sync::Mutex::new(None);
+
+fn near_file() -> std::path::PathBuf {
+    crate::dirs::cache().join("near-place.json")
+}
+
+/// Look at where the game says you are (each frame). It's kept on disk, so starting Star-Panel again
+/// while you're out there doesn't lose it; after a quarter of an hour it's too old to trust.
+pub fn follow(live: &Value) {
+    let now = crate::now_secs();
+    let Ok(mut n) = NEAR.lock() else { return };
+    let (near, saved) = n.get_or_insert_with(|| {
+        let v: Value = std::fs::read_to_string(near_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+        let place = v["place"].as_str().filter(|_| v["at"].as_u64().is_some_and(|at| at <= now && now - at < 900)).map(String::from);
+        (Near { place, jump: None }, 0)
+    });
+    let before = near.place.clone();
+    near.follow(live);
+    if near.place != before || now >= *saved + 60 {
+        *saved = now;
+        let _ = crate::dirs::save_cache(&near_file(), serde_json::json!({ "place": near.place, "at": now }).to_string());
+    }
+}
+
+/// The place you're near, where the game names none.
+fn near() -> Option<String> {
+    NEAR.lock().ok()?.as_ref()?.0.place.clone()
 }
 
 pub fn place_name(id: &str) -> String {
@@ -673,6 +738,35 @@ mod tests {
         let live = json!({ "sections": { "actor": { "stale": false, "data": { "state": { "location": { "hierarchy": [
             { "display_name": "Stanton" }, { "display_name": "Hurston" }, { "display_name": "Lorville" } ] } } } } } });
         assert_eq!(place_from_game(&live).as_deref(), Some("hurston"));
+        // out in MIC-L2's rocks, as the game had it on 2026-12-24
+        let at = |names: &[&str], qt: Value| {
+            let h: Vec<Value> = names.iter().map(|n| json!({ "display_name": n })).collect();
+            json!({ "sections": { "actor": { "stale": false, "data": { "state": { "location": { "hierarchy": h } } } }, "vehicle": { "stale": false, "data": { "state": { "quantum_travel": qt } } } } })
+        };
+        let open = ["Stanton System", "Stanton"];
+        let jump = |to: &str, left: f64| json!({ "state": 4, "destination": { "display_name": to }, "remaining_distance_m": left });
+        let idle = || json!({ "state": 2 });
+        let mut n = Near::default();
+        let mut go = |names: &[&str], qt: Value| {
+            n.follow(&at(names, qt));
+            n.place.clone().unwrap_or_default()
+        };
+        assert_eq!(go(&open, idle()), "");
+        assert_eq!(go(&["Stanton System", "Stanton", "MIC-L1 Shallow Frontier Station"], idle()), "mic-l1");
+        assert_eq!(go(&open, idle()), "mic-l1", "flown out of the station");
+        assert_eq!(go(&open, jump("MIC-L2 Long Forest Station", 9.0e9)), "", "in the jump");
+        assert_eq!(go(&open, jump("", 4000.0)), "");
+        assert_eq!(go(&open, idle()), "mic-l2", "arrived");
+        assert_eq!(go(&open, idle()), "mic-l2");
+        go(&open, jump("MIC-L1 Shallow Frontier Station", 9.0e9));
+        assert_eq!(go(&open, idle()), "", "pulled out half-way");
+        go(&open, jump("MIC-L2 Long Forest Station", 10.0));
+        assert_eq!(go(&open, idle()), "mic-l2");
+        go(&open, jump("Somewhere Else", 10.0));
+        assert_eq!(go(&open, idle()), "", "a place the map doesn't have");
+        go(&open, jump("MIC-L2", 10.0));
+        assert_eq!(go(&open, idle()), "mic-l2");
+        assert_eq!(go(&["Pyro System"], idle()), "", "another system");
         let ship = |class: &str, ty: i64| json!({ "sections": { "vehicle": { "stale": false, "data": { "state": { "class_name": class, "type": ty } } } } });
         assert_eq!(category(&ship("MISC_Prospector", 1)).map(|c| c.0), Some("ship"));
         assert_eq!(category(&ship("DRAK_Vulture", 1)).map(|c| c.0), Some("salvage"));
@@ -686,5 +780,65 @@ mod tests {
         assert_eq!(category(&seat("GRIN_MDC_SCItem_SeatDashboard_Pilot_1")), None);
         // the Gatac Hyun is "Generalist" but has a mining arm and salvage arms
         assert_eq!(category(&ship("GAMA_Hyun", 1)).map(|c| c.0), Some("both"));
+    }
+}
+
+// ---------------------------------------------------------------- resource signatures (the mining card's RS list)
+
+/// What a scan shows for each rock (data/rs.json, tools/gen_rs.py): a ship rock's RS and the cluster
+/// sizes it can come in (rocks, % chance); ROC and hand deposits all read one number each.
+#[derive(serde::Deserialize, Default)]
+pub struct Signatures {
+    #[serde(default)]
+    pub ship: std::collections::HashMap<String, ShipRock>,
+    #[serde(default)]
+    pub vehicle: Deposits,
+    #[serde(default)]
+    pub hand: Deposits,
+}
+
+#[derive(serde::Deserialize, Default, Clone)]
+pub struct ShipRock {
+    pub rs: u32,
+    pub sizes: Vec<(u32, u32)>, // rocks in the cluster, % chance
+}
+
+#[derive(serde::Deserialize, Default)]
+pub struct Deposits {
+    #[serde(default)]
+    pub rs: u32,
+    #[serde(default)]
+    pub groups: std::collections::HashMap<String, (u32, u32)>, // fewest, most in a group
+}
+
+pub fn signatures() -> &'static Signatures {
+    static S: std::sync::OnceLock<Signatures> = std::sync::OnceLock::new();
+    S.get_or_init(|| serde_json::from_str(crate::datapack::text("rs.json", crate::built_in!("rs.json"))).unwrap_or_default())
+}
+
+/// A deposit's group size by the map's name for it (the map calls the Beradom ROC rock "Carinite").
+pub fn deposit_group(d: &Deposits, name: &str) -> Option<(u32, u32)> {
+    d.groups.get(name).copied().or_else(|| if name == "Carinite" { d.groups.get("Beradom").copied() } else { None })
+}
+
+#[cfg(test)]
+mod rs_tests {
+    use super::*;
+
+    #[test]
+    fn signatures_and_the_cluster_sizes_rocks_come_in() {
+        let s = signatures();
+        let q = &s.ship["Quantainium"];
+        assert_eq!((q.rs, q.sizes.clone()), (3170, vec![(1, 75), (2, 25)]));
+        let si = &s.ship["Silicon"];
+        assert_eq!((si.rs, si.sizes.iter().map(|x| x.0).collect::<Vec<_>>()), (4255, vec![4, 5, 6]));
+        // every ship rock's chances add up to (about) 100 %
+        for (name, r) in &s.ship {
+            let total: u32 = r.sizes.iter().map(|x| x.1).sum();
+            assert!((98..=102).contains(&total), "{name}: {total}");
+        }
+        assert_eq!((s.vehicle.rs, s.hand.rs), (4000, 3000));
+        assert_eq!(deposit_group(&s.vehicle, "Carinite"), Some((10, 21)), "the map's name for the Beradom ROC rock");
+        assert_eq!(deposit_group(&s.hand, "Hadanite"), Some((10, 25)));
     }
 }

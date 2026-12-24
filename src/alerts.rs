@@ -139,7 +139,7 @@ pub fn voice_no() {
 /// that takes: it mustn't hear the word from itself.
 pub fn voice_ask() -> std::time::Duration {
     let s = voice_settings();
-    let line = VOICE.iter().find(|(k, _)| *k == "please_confirm").map(|(_, w)| *w).filter(|_| s.on);
+    let line = line("please_confirm").filter(|_| s.on);
     let sound = line.map(|w| scaled(w, s.volume)).unwrap_or_else(|| wav(&[(880.0, 90), (0.0, 70), (880.0, 90)]));
     let long = length(&sound);
     if !sound_enabled() {
@@ -244,59 +244,99 @@ pub fn geiger(rate: f64) {
 
 // ---------------------------------------------------------------- voice callouts
 
-/// Pre-generated voice lines (tools/gen_voice.py, Piper, "Alba" voice, CC BY 4.0).
-const VOICE: &[(&str, &[u8])] = &[
-    ("warning", include_bytes!("../data/voice/warning.wav")),
-    ("please_confirm", include_bytes!("../data/voice/please_confirm.wav")),
-    ("danger", include_bytes!("../data/voice/danger.wav")),
-    ("missile_lock", include_bytes!("../data/voice/missile_lock.wav")),
-    ("missile_warning", include_bytes!("../data/voice/missile_warning.wav")),
-    ("radar_warning", include_bytes!("../data/voice/radar_warning.wav")),
-    ("proximity", include_bytes!("../data/voice/proximity.wav")),
-    ("taking_hits", include_bytes!("../data/voice/taking_hits.wav")),
-    ("shields_dropping", include_bytes!("../data/voice/shields_dropping.wav")),
-    ("shields_down", include_bytes!("../data/voice/shields_down.wav")),
-    ("front_shields_down", include_bytes!("../data/voice/front_shields_down.wav")),
-    ("rear_shields_down", include_bytes!("../data/voice/rear_shields_down.wav")),
-    ("left_shields_down", include_bytes!("../data/voice/left_shields_down.wav")),
-    ("right_shields_down", include_bytes!("../data/voice/right_shields_down.wav")),
-    ("top_shields_down", include_bytes!("../data/voice/top_shields_down.wav")),
-    ("bottom_shields_down", include_bytes!("../data/voice/bottom_shields_down.wav")),
-    ("hull_damage", include_bytes!("../data/voice/hull_damage.wav")),
-    ("hull_critical", include_bytes!("../data/voice/hull_critical.wav")),
-    ("altitude", include_bytes!("../data/voice/altitude.wav")),
-    ("check_altitude", include_bytes!("../data/voice/check_altitude.wav")),
-    ("radar_500", include_bytes!("../data/voice/radar_500.wav")),
-    ("radar_400", include_bytes!("../data/voice/radar_400.wav")),
-    ("radar_300", include_bytes!("../data/voice/radar_300.wav")),
-    ("radar_200", include_bytes!("../data/voice/radar_200.wav")),
-    ("radar_100", include_bytes!("../data/voice/radar_100.wav")),
-    ("radar_50", include_bytes!("../data/voice/radar_50.wav")),
-    ("radar_20", include_bytes!("../data/voice/radar_20.wav")),
-    ("radar_10", include_bytes!("../data/voice/radar_10.wav")),
-    ("radar_5", include_bytes!("../data/voice/radar_5.wav")),
-    ("job_complete", include_bytes!("../data/voice/job_complete.wav")),
-    ("health_critical", include_bytes!("../data/voice/health_critical.wav")),
-    ("taking_damage", include_bytes!("../data/voice/taking_damage.wav")),
-    ("oxygen_low", include_bytes!("../data/voice/oxygen_low.wav")),
-    ("oxygen_critical", include_bytes!("../data/voice/oxygen_critical.wav")),
-    ("radiation_detected", include_bytes!("../data/voice/radiation_detected.wav")),
-    ("quantum_ready", include_bytes!("../data/voice/quantum_ready.wav")),
-    ("quantum_aligning", include_bytes!("../data/voice/quantum_aligning.wav")),
-    ("quantum_engaged", include_bytes!("../data/voice/quantum_engaged.wav")),
-    ("arriving", include_bytes!("../data/voice/arriving.wav")),
-    ("entering_armistice", include_bytes!("../data/voice/entering_armistice.wav")),
-    ("leaving_armistice", include_bytes!("../data/voice/leaving_armistice.wav")),
-    ("jurisdiction_change", include_bytes!("../data/voice/jurisdiction_change.wav")),
-    ("clearance_requested", include_bytes!("../data/voice/clearance_requested.wav")),
-    ("changing_configuration", include_bytes!("../data/voice/changing_configuration.wav")),
-    ("contract_10min", include_bytes!("../data/voice/contract_10min.wav")),
-    ("contract_2min", include_bytes!("../data/voice/contract_2min.wav")),
-    ("contract_objective", include_bytes!("../data/voice/contract_objective.wav")),
-    ("crime_stat_increased", include_bytes!("../data/voice/crime_stat_increased.wav")),
-    ("crime_stat_cleared", include_bytes!("../data/voice/crime_stat_cleared.wav")),
-    ("telemetry_connected", include_bytes!("../data/voice/telemetry_connected.wav")),
-];
+/// One voice for the callouts: its lines pre-generated with Piper (tools/gen_voice.py), in
+/// data/voice/<id>/ with the voice's model card.
+pub struct Voice {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// accent and speaker, for the picker
+    pub about: &'static str,
+    /// whose voice and its licence, as shown under the picker
+    pub credit: &'static str,
+    pub lines: &'static [(&'static str, &'static [u8])],
+}
+
+/// Every voice has the same lines; the list of them is written once.
+macro_rules! voices {
+    ($($k:ident),* $(,)?) => {
+        pub const VOICES: &[Voice] = &[
+            Voice { id: "alba", name: "Alba", about: "British, female", credit: "\"Alba\" (Piper TTS), CC BY 4.0",
+                lines: &[$((stringify!($k), include_bytes!(concat!("../data/voice/alba/", stringify!($k), ".wav")) as &[u8])),*] },
+            Voice { id: "ljspeech", name: "LJSpeech", about: "American, female", credit: "\"LJSpeech\" (Piper TTS), public domain",
+                lines: &[$((stringify!($k), include_bytes!(concat!("../data/voice/ljspeech/", stringify!($k), ".wav")) as &[u8])),*] },
+            Voice { id: "john", name: "John", about: "American, male", credit: "\"John\" (Piper TTS, LibriVox recordings), public domain",
+                lines: &[$((stringify!($k), include_bytes!(concat!("../data/voice/john/", stringify!($k), ".wav")) as &[u8])),*] },
+            Voice { id: "bryce", name: "Bryce", about: "American, male", credit: "\"Bryce\" (Piper TTS, Bryce Beattie's voice), public domain",
+                lines: &[$((stringify!($k), include_bytes!(concat!("../data/voice/bryce/", stringify!($k), ".wav")) as &[u8])),*] },
+        ];
+    };
+}
+
+voices!(
+    warning,
+    please_confirm,
+    danger,
+    missile_lock,
+    missile_warning,
+    radar_warning,
+    proximity,
+    taking_hits,
+    shields_dropping,
+    shields_down,
+    front_shields_down,
+    rear_shields_down,
+    left_shields_down,
+    right_shields_down,
+    top_shields_down,
+    bottom_shields_down,
+    hull_damage,
+    hull_critical,
+    altitude,
+    check_altitude,
+    radar_500,
+    radar_400,
+    radar_300,
+    radar_200,
+    radar_100,
+    radar_50,
+    radar_20,
+    radar_10,
+    radar_5,
+    job_complete,
+    health_critical,
+    taking_damage,
+    oxygen_low,
+    oxygen_critical,
+    radiation_detected,
+    quantum_ready,
+    quantum_aligning,
+    arriving,
+    entering_armistice,
+    leaving_armistice,
+    jurisdiction_change,
+    clearance_requested,
+    changing_configuration,
+    contract_10min,
+    contract_2min,
+    contract_objective,
+    crime_stat_increased,
+    crime_stat_cleared,
+    telemetry_connected,
+    order_read,
+    order_check,
+    order_none,
+);
+
+/// The voice chosen in the Sound settings (Alba unless another is picked).
+pub fn voice() -> &'static Voice {
+    let id = voice_settings().voice;
+    VOICES.iter().find(|v| v.id == id).unwrap_or(&VOICES[0])
+}
+
+/// The chosen voice's line for a key.
+fn line(key: &str) -> Option<&'static [u8]> {
+    voice().lines.iter().find(|(k, _)| *k == key).map(|(_, w)| *w)
+}
 
 /// Voice categories, in the settings order.
 pub const VOICE_CATEGORIES: [&str; 6] = ["Threat", "Life support", "Navigation", "Contracts and law", "System", "Altitude callouts (500 … 5 m)"];
@@ -304,10 +344,10 @@ pub const VOICE_CATEGORIES: [&str; 6] = ["Threat", "Life support", "Navigation",
 fn category(key: &str) -> usize {
     match key {
         "oxygen_low" | "oxygen_critical" | "radiation_detected" | "health_critical" | "taking_damage" => 1,
-        "quantum_ready" | "quantum_aligning" | "quantum_engaged" | "arriving" | "job_complete" | "entering_armistice" | "leaving_armistice" | "jurisdiction_change"
+        "quantum_ready" | "quantum_aligning" | "arriving" | "job_complete" | "entering_armistice" | "leaving_armistice" | "jurisdiction_change"
         | "clearance_requested" | "changing_configuration" => 2,
         "contract_10min" | "contract_2min" | "contract_objective" | "crime_stat_increased" | "crime_stat_cleared" => 3,
-        "telemetry_connected" => 4,
+        "telemetry_connected" | "order_read" | "order_check" | "order_none" => 4,
         k if k.starts_with("radar_") && k != "radar_warning" => 5,
         _ => 0,
     }
@@ -318,24 +358,37 @@ pub struct VoiceSettings {
     pub on: bool,
     pub volume: f32,
     pub categories: [bool; 6],
+    /// which voice speaks (Voice::id)
+    pub voice: String,
 }
 
 impl Default for VoiceSettings {
     fn default() -> Self {
-        VoiceSettings { on: true, volume: 0.8, categories: [true; 6] }
+        VoiceSettings { on: true, volume: 0.8, categories: [true; 6], voice: "alba".into() }
     }
 }
 
+/// Until 1.4.0 this was voice.json, which voice control writes too: each wiped the other's settings.
 fn voice_file() -> PathBuf {
+    crate::dirs::config().join("callouts.json")
+}
+fn old_voice_file() -> PathBuf {
     crate::dirs::config().join("voice.json")
 }
 
 impl VoiceSettings {
     pub fn load() -> Self {
+        let read = |f: PathBuf| serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(f).ok()?).ok();
+        Self::of(read(voice_file()).or_else(|| read(old_voice_file()).filter(|v| v.get("categories").is_some())))
+    }
+    fn of(file: Option<serde_json::Value>) -> Self {
         let mut s = VoiceSettings::default();
-        if let Some(v) = std::fs::read_to_string(voice_file()).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) {
+        if let Some(v) = file {
             s.on = v["on"].as_bool().unwrap_or(true);
             s.volume = v["volume"].as_f64().unwrap_or(0.8).clamp(0.0, 1.0) as f32;
+            if let Some(id) = v["voice"].as_str().filter(|id| VOICES.iter().any(|x| x.id == *id)) {
+                s.voice = id.to_string();
+            }
             if let Some(a) = v["categories"].as_array() {
                 for (i, c) in a.iter().take(6).enumerate() {
                     s.categories[i] = c.as_bool().unwrap_or(true);
@@ -345,7 +398,7 @@ impl VoiceSettings {
         s
     }
     pub fn save(&self) {
-        let _ = crate::dirs::save(&voice_file(), serde_json::json!({ "on": self.on, "volume": self.volume, "categories": self.categories }).to_string());
+        let _ = crate::dirs::save(&voice_file(), serde_json::json!({ "on": self.on, "volume": self.volume, "categories": self.categories, "voice": self.voice }).to_string());
     }
 }
 
@@ -416,7 +469,7 @@ fn speak() {
                 q = VOICE_WAKE.wait(q).unwrap();
             }
         };
-        if let Some((_, wav)) = VOICE.iter().find(|(k, _)| *k == key) {
+        if let Some(wav) = line(key) {
             if crate::dirs::save_cache(&file, scaled(wav, voice_settings().volume)).is_ok() {
                 play_file(&file);
             }
@@ -431,7 +484,7 @@ pub fn say(key: &str) -> bool {
     if !sound_enabled() || !s.on || !s.categories[category(key)] {
         return false;
     }
-    let Some((k, _)) = VOICE.iter().find(|(k, _)| *k == key) else { return false };
+    let Some((k, _)) = VOICES[0].lines.iter().find(|(k, _)| *k == key) else { return false };
     {
         let mut recent = VOICE_RECENT.lock().unwrap();
         recent.retain(|(_, t)| t.elapsed() < std::time::Duration::from_secs(5));
@@ -467,7 +520,7 @@ mod tests {
         assert_eq!(super::next_line(&mut q, at(3.0)), Some("contract_objective"));
         assert_eq!(super::next_line(&mut q, at(3.0)), None);
         // every line has a place in the order, and only missiles come first
-        for (k, _) in super::VOICE {
+        for (k, _) in super::VOICES[0].lines {
             assert_eq!(super::urgency(k).0 == 0, k.starts_with("missile_"), "{k}");
         }
     }
@@ -484,16 +537,28 @@ mod tests {
     }
 
     #[test]
+    fn callouts_from_the_old_shared_file() {
+        let of = |t: &str| super::VoiceSettings::of(serde_json::from_str(t).ok());
+        let s = of(r#"{"on":true,"volume":0.5,"categories":[true,false],"voice":"john"}"#);
+        assert_eq!((s.volume, s.categories[1], s.categories[5], s.voice.as_str()), (0.5, false, true, "john"));
+        assert!(of("").on);
+    }
+
+    #[test]
     fn voice_lines_are_wavs() {
-        let ask = super::VOICE.iter().find(|(k, _)| *k == "please_confirm").unwrap().1;
-        assert!((0.5..2.5).contains(&super::length(ask).as_secs_f64()), "{:?}", super::length(ask));
-        assert_eq!(super::VOICE.len(), 50);
-        for (k, w) in super::VOICE {
-            assert_eq!(&w[0..4], b"RIFF", "{k}");
-            assert!(w.len() > 2000, "{k} too short");
+        let first = super::VOICES[0].lines;
+        for v in super::VOICES {
+            assert_eq!(v.lines.len(), 52, "{}", v.id);
+            let ask = v.lines.iter().find(|(k, _)| *k == "please_confirm").unwrap().1;
+            assert!((0.5..2.5).contains(&super::length(ask).as_secs_f64()), "{}: {:?}", v.id, super::length(ask));
+            for ((k, w), (k0, _)) in v.lines.iter().zip(first) {
+                assert_eq!(k, k0, "every voice has the same lines in the same order");
+                assert_eq!(&w[0..4], b"RIFF", "{} {k}", v.id);
+                assert!(w.len() > 2000, "{} {k} too short", v.id);
+            }
         }
-        let half = super::scaled(super::VOICE[0].1, 0.5);
-        assert_eq!(half.len(), super::VOICE[0].1.len());
+        let half = super::scaled(first[0].1, 0.5);
+        assert_eq!(half.len(), first[0].1.len());
     }
 
     #[test]

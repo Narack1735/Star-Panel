@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build data/missions.json: the missions that reward crafting blueprints, with their full
-details for the Blueprints view's "Missions" card.
+details for the Blueprints view's "Missions" card; and data/contracts.json: every releasable
+contract's pay and reputation (title, contractor), for the tracked-contract card.
 
 Run with gen_blueprints.py after each PTU patch (read the new build first: refresh_records.py of the harvestables-changes skill):
     python3 -I tools/gen_missions.py "<SCFORGE Data>/game_data/PTU/records" "<SCFORGE Data>/game_data/PTU/global.ini"
@@ -260,6 +261,7 @@ for f in glob.glob(R('contracts', 'contracttemplates', '**', '*.xml'), recursive
     if m:
         shareable_t[ref_of(f)] = m.group(1) == '1'
 
+light = []      # every releasable contract: title, contractor, pay, route, reputation
 requires = {}   # completion tag -> [(title, contractor, debugName)] of releasable missions that need it
 entries = []
 for f in sorted(glob.glob(R('contracts', 'contractgenerator', '**', '*.xml'), recursive=True)):
@@ -290,6 +292,15 @@ for f in sorted(glob.glob(R('contracts', 'contractgenerator', '**', '*.xml'), re
                     u = x.get('value') or x.get('tag')
                     if u and title:
                         requires.setdefault(u, []).append((title, L(cstr.get('Contractor')) or '', c.get('debugName') or ''))
+            # every releasable contract: its pay and reputation, for the tracked-contract card
+            # (data/contracts.json; the blueprint missions get their full card below)
+            if title:
+                res0 = c.find('contractResults')
+                route0 = 'haul' in gen.lower() or 'haul' in (c.get('debugName') or '').lower()
+                pay0 = None if route0 else (reward(c) if res0.find('.//ContractResult_CalculatedReward') is not None else None)
+                reps0 = [(faction_name.get(a.get('factionReputation'), ''), rep_amount.get(a.get('reward')))
+                         for a in res0.iter('contractResultReputationAmounts') if rep_amount.get(a.get('reward')) is not None]
+                light.append(dict(title=title, contractor=L(cstr.get('Contractor')) or '', pay=pay0, route=route0, reps=reps0))
             if not bps:
                 continue
             brief = text(cstr.get('Description'), o)
@@ -473,6 +484,26 @@ for g in groups.values():
              pools=[{'pool': p, 'chance': ch} for p, ch in sorted(g['pools'].items())])
     missions.append(g)
 missions.sort(key=lambda m: (m['contractor'], m['title']))
+
+# ---------------------------------------------------------------- every contract's pay (data/contracts.json)
+cg = {}
+for e in light:
+    g = cg.setdefault((e['title'], e['contractor']), dict(title=e['title'], contractor=e['contractor'], pay=[], route=False, reps={}))
+    if e['pay'] is not None:
+        g['pay'].append(e['pay'])
+    g['route'] |= e['route']
+    for fac, amt in e['reps']:
+        lo, hi = g['reps'].get(fac, (amt, amt))
+        g['reps'][fac] = (min(lo, amt), max(hi, amt))
+contracts = []
+for g in sorted(cg.values(), key=lambda g: (g['contractor'], g['title'])):
+    pay = g.pop('pay')
+    g.update(reward_min=min(pay) if pay else None, reward_max=max(pay) if pay else None,
+             reputation=[{'faction': f, 'min': lo, 'max': hi} for f, (lo, hi) in sorted(g.pop('reps').items())])
+    contracts.append(g)
+with open(os.path.join(os.path.dirname(os.path.abspath(out)), 'contracts.json'), 'w') as fh:
+    json.dump({'contracts': contracts}, fh, separators=(',', ':'), ensure_ascii=False)
+print(f'{len(light)} releasable contracts -> {len(contracts)} in contracts.json')
 
 # blueprints from pools that no mission awards
 used = {p['pool'] for m in missions for p in m['pools']}

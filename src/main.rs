@@ -17,6 +17,17 @@
 mod actions;
 mod alerts;
 mod blueprints;
+mod contracts;
+mod kb_backup;
+mod keybinds;
+mod sticks;
+mod stick_import;
+mod stick_pack;
+mod terminal_read;
+mod read_link;
+mod capture;
+mod fuel;
+mod landing;
 mod datapack;
 mod dirs;
 mod autoprofile;
@@ -226,6 +237,11 @@ fn default_log(game: Option<&Game>) -> PathBuf {
 }
 
 /// The running game's StarCitizen.exe, if it says where it is.
+/// Is the game running (any StarCitizen.exe)?
+pub fn game_running() -> bool {
+    find_game().is_some()
+}
+
 pub fn find_game_exe() -> Option<PathBuf> {
     find_game().and_then(|g| g.exe)
 }
@@ -878,7 +894,7 @@ impl Monitor {
         o += &match self.game_telemetry {
             Some((ip, true)) => format!("game telemetry (local): UP  {ip}:{GAME_TELEMETRY_PORT}  (GameTelemetryService, read by e.g. SCForge Bridge)\n"),
             Some((ip, false)) => format!("game telemetry (local): port {GAME_TELEMETRY_PORT} on {ip} is held by another process, not StarCitizen.exe\n"),
-            None => format!("game telemetry (local): not listening on :{GAME_TELEMETRY_PORT}  (5.0: Options > FOIP > Game Telemetry off, not in the verse, or disabled by CIG)\n"),
+            None => format!("game telemetry (local): not listening on :{GAME_TELEMETRY_PORT}  (Options > FOIP > Game Telemetry off, not in the verse, or disabled by CIG)\n"),
         };
         o += &format!("\ngRPC services ({}):\n", self.log.services.len());
         for (name, s) in &self.log.services {
@@ -1158,6 +1174,18 @@ fn main() {
     }
     if env::args().any(|a| a == "--voice-list") {
         voice::print_list();
+        return;
+    }
+    #[cfg(windows)]
+    if let Some(pos) = env::args().position(|a| a == "--window-picture") {
+        let arg = |k: usize| env::args().nth(pos + k).unwrap_or_default();
+        match capture::try_out(&arg(1), &arg(2)) {
+            Ok(how) => println!("{how}"),
+            Err(e) => {
+                eprintln!("star-panel: {e}");
+                std::process::exit(1);
+            }
+        }
         return;
     }
     if let Some(pos) = env::args().position(|a| a == "--voice-test") {

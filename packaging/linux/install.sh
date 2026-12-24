@@ -24,6 +24,16 @@ if [ "$need" != 0 ] && [ "$(printf '%s\n%s\n' "$need" "$have" | sort -V | head -
     exit 1
 fi
 
+cat <<'NOTE'
+Star-Panel shows what Star Citizen reports (in its window, on a Stream Deck, optionally on a phone),
+reads your keybindings, and asks the game to do an action only when you press a key, say a command
+or tap a button: never by itself. It shows only what the game's telemetry and logs give it. Game data
+stays on this PC unless you turn on the phone dashboard or a second PC, on your own network. No
+account, adverts or tracking. Support and privacy contact: https://github.com/Narack1735/Star-Panel/issues
+Star-Panel is unofficial and independent. It is neither endorsed nor supported by Roberts Space
+Industries or Cloud Imperium Games.
+
+NOTE
 echo "Installing Star-Panel..."
 # an install under the old name: its command, menu entry and icon go; its folders (settings,
 # sessions, cache) move to the new name, before this install creates the new program folder

@@ -8,7 +8,7 @@ ship's control panel.
 
 Star-Panel reads the game's own **local telemetry** (on your own PC) and its log files.
 It never talks to CIG's servers and never automates anything: the only thing it ever sends to the
-game is a deck key **you press yourself** or a voice command you give, as that key's binding or, on 5.0
+game is a deck key **you press yourself** or a voice command you give, as that key's binding or,
 with your say-so, as the game's own action for it ([Game actions](#game-actions-50)).
 
 ---
@@ -21,6 +21,7 @@ with your say-so, as the game's own action for it ([Game actions](#game-actions-
   - [Refinery calculator](#refinery-calculator)
   - [Storage](#storage)
   - [Blueprints](#blueprints)
+  - [Keybinds](#keybinds)
   - [Wikelo](#wikelo)
   - [OpenDeck plugin](#opendeck-plugin)
   - [Dials and touch strip (Stream Deck + and + XL)](#dials-and-touch-strip-stream-deck--and--xl)
@@ -51,7 +52,7 @@ environment.
 **On a phone or tablet:** Options > **Phone and tablet**, tick the box, open the address it shows in
 the device's browser on your home network, and enter its 4-digit code once. You get the same cards
 (tabs on a phone, a grid on a tablet), live, and a Controls tab of buttons that ask the game to do an
-action (5.0, with [game actions](#game-actions-50) on). Add the page to the home screen to open it
+action (with [game actions](#game-actions-50) on). Add the page to the home screen to open it
 full-screen. It's off until you turn it on, only paired devices see anything, and nothing leaves your
 network; the connection isn't encrypted, so use it on a home network you trust.
 
@@ -73,7 +74,8 @@ fit a 1080p screen without scrolling. **Reset to default** brings back the stand
   "attention" turns orange.
 - **Voice callouts**: a calm ship-computer voice ("Missile lock", "Rear shields down", "Oxygen
   low", "Quantum drive ready", "Check altitude", "Terrain"…). Radiation ticks like a Geiger
-  counter. **Options > Sound** turns everything on or off and picks the kinds of callout you hear.
+  counter. **Options > Sound** turns everything on or off, picks the kinds of callout you hear, and
+  the voice: Alba (British, female), LJSpeech (American, female), John or Bryce (American, male).
 - **Radar altitude callouts** on the way down: "Five hundred", "Four hundred" … "Ten", "Five",
   each said once per descent (their own category in the Sound settings).
 - **Flight**: speed, heading, altitude, radar altitude, climb rate, air density, a **Landed /
@@ -90,7 +92,8 @@ fit a 1080p screen without scrolling. **Reset to default** brings back the stand
 - **Quantum**: destination, ETA, spool, master mode, plus a trip log (distance, flights, jumps).
 - **Resources here**: what the harvestable map lists where you are (ship mining, hand mining,
   salvage), with the best refinery for each ore. **Map** opens the map at that place in its own
-  window.
+  window. Among a Lagrange point's rocks the game names only the star, so the place you last left or
+  jumped to is used ("near here"). At a refinery its ore bonuses show instead; **Mining** switches.
 - **Server and performance**: ping, packet loss, server FPS and hitches, your FPS, GPU and VRAM.
 - **Session**: wallet, earnings, aUEC per hour and recent events. Two seconds after you close
   the game, a **session summary** opens: time, earnings and aUEC per hour, wallet and fuel graphs
@@ -109,7 +112,7 @@ fit a 1080p screen without scrolling. **Reset to default** brings back the stand
 <img src="docs/images/turret-view.png" alt="The turret view during a missile warning" width="420">
 
 > Location, contracts, quantum, shields, master mode and performance come from the game's
-> **5.0** telemetry. On LIVE 4.10 those panels stay empty or are worked out from other data.
+> telemetry.
 
 ### Harvestable resource map
 
@@ -149,7 +152,37 @@ Plan a refinery job, compare every method, and start a countdown. The **Refinery
 - Live prices from UEX Corp (cached for an hour), or a built-in snapshot.
 - Job countdowns that keep running in the main window, plus a "Job completed at refinery"
   callout.
+- **Read the terminal** fills it in for you (below).
 - The engine is checked against **1,331 in-game observations** in the test suite.
+
+**Read the terminal.** With the refinery terminal open in the game, one click takes a picture of the
+Star Citizen window and reads the order on it. Only that window is seen, only at your click, and the
+picture isn't saved.
+
+- **On Linux** your desktop asks which window to share, the first time: choose Star Citizen and let it
+  remember. **Another window…** asks again.
+- **On Windows** it finds the game's window by itself (a yellow edge may flash around it: that's
+  Windows saying it's being pictured). If Windows can't picture the window, the part of the screen it's on is
+  used, so keep it uncovered; set the game to borderless or windowed.
+
+**Or from a screenshot:** choose one you've taken, or drop it on the window.
+
+Either way, Star-Panel finds the order panel, even at an angle, and shows what it read for you to
+check. Nothing is used until you click:
+
+- **An order being set up:** **Fill in the job setup** puts in the station, method, ores, idle material and usage.
+- **An order being processed:** **Start its countdown** adds it to your jobs, with its yield and
+  qualities ready for storage. Reading the same order again puts its time right.
+
+The figures are checked against each other and the calculator, and a line that doesn't add up is
+amber: click a figure to correct it. The whole SETUP or PROCESSING panel has to be in view and not too small. For a list longer
+than the terminal shows, scroll it and click **Read more** (or **Add another…** for a screenshot). The first time,
+it downloads a text reader (12 MB). Pictures are read on your PC and sent nowhere.
+
+**Without leaving the game:** say "computer, read the terminal", or press the **Read refinery
+terminal** key on your deck. Star-Panel's window has to be open; it turns to the Refinery page, where the
+order waits to be checked, and says whether it was read. After scrolling a long list, do it again
+to add the rest. On Linux, click **Read the terminal** in the window once first, to choose the game's window.
 
 ### Storage
 
@@ -233,6 +266,58 @@ instead.
 The maths follows the game, checked with test crafts: a material's quality counts as its quality
 band's value, each slot scales its stats in a straight line, and slots that move the same stat
 add up. Refining keeps quality. The quality you type is remembered for each material.
+
+### Keybinds
+
+The **Keybinds** pill shows your control bindings: the game's defaults with your `actionmaps.xml`
+over them, in the game's own words. Search them, filter by device or group, and see a keyboard
+with its Shift / Ctrl / Alt layers. **Checks** lists any input that does two things because of a
+change you made, the actions Star-Panel presses that have no keyboard key, and bindings left on a
+joystick number the game lists no device for.
+
+Each joystick has its own tab. **LIVE** (Linux and Windows) lights what you press on your sticks,
+throttles and button boxes (never the keyboard) and lists what it does.
+
+**A picture of your stick.** Under a stick's tab, pick one of the maker pictures (below), or
+**Choose a file…** to use another picture in [Joystick Diagrams](https://github.com/Rexeh/joystick-diagrams)'
+`.svg` format (or drop the file on the window). Star-Panel keeps a copy for that stick (by its USB
+ids) and fills the picture's boxes with your bindings.
+
+**Stick pictures (optional download).** Under a stick with no picture yet, **Download stick
+pictures** fetches about 100 pictures (VIRPIL, VKB, Thrustmaster, WinWing, Logitech and Saitek,
+Turtle Beach), made from the makers' own button maps and manuals with a box beside every control.
+They aren't in the main download: about 11 MB, fetched only when you click, signed, and kept only if
+the signature is right and every picture loads. When newer ones are out the button says **Update
+stick pictures**. They go into the `stick-templates/` folder below; a picture of your own with the
+same name is left as it is.
+
+**Pictures already on your PC.** Files in a `stick-templates/<maker>/` folder inside Star-Panel's settings
+folder are listed under a stick that has no picture yet: that maker's (by USB ids) first, best match
+first, one click to use. For a product that is always the same device (a Thrustmaster Warthog, a
+Logitech Extreme 3D Pro, a Turtle Beach VelocityOne) the right one is picked on its own; a VIRPIL,
+VKB or WinWing base takes many grips, so for those you pick. Remove a picture and it isn't picked
+for that stick again.
+
+**Correcting the diagram.** A file's numbering can differ from your stick (a left-hand grip, or
+buttons renumbered in the maker's software). To fix it:
+
+1. Click **Correct the boxes** under the picture (it turns LIVE on).
+2. Click the box that's wrong: it turns orange.
+3. Press the control on your stick that belongs in that box. The box takes it, and the box that
+   showed that control before takes the old one, so nothing shows twice.
+4. Or the other way round: press a control first, then click the box where it really is.
+5. While you correct, each box shows the number it stands for (green when corrected).
+6. Click **Done correcting**. Corrections are kept for that stick; **Reset** goes back to the
+   file's own numbering.
+
+Do a hat's four directions and its press as separate boxes, and a two-stage trigger as a half
+press and a full press. For an axis box, move the axis well over instead of pressing. A left-hand
+Constellation ALPHA starts with the corrections a real one needs already filled in.
+
+**Boxes with no number yet.** Some makers (VKB) number buttons by the profile loaded in their own
+software, so a picture made from their sheets starts with every box reading "no number yet".
+Number them the same way: **Correct the boxes**, click a box, press its control. Where the sheet
+has a number column, the number you gave the box is printed there.
 
 ### Wikelo
 
@@ -327,11 +412,11 @@ last step.
 
 ### Voice control
 
-Say a command and Star-Panel presses your own key for it, or on 5.0 asks the game to do it
+Say a command and Star-Panel presses your own key for it, or asks the game to do it
 ([Game actions](#game-actions-50)): "computer, lower landing gear". **Options > Voice
 control** in the window has everything:
 
-- **168 commands** in eleven groups (power, flight, targets, weapons, mining, on foot, emotes…). About
+- **169 commands** in eleven groups (power, flight, targets, weapons, mining, on foot, emotes…). About
   thirty, such as *engage quantum*, *refuel mode*, the turrets and the emotes, have no key by default and
   need [game actions](#game-actions-50). Change what you
   say, add your own, or switch off what you don't want.
@@ -356,7 +441,7 @@ Missiles, Mining, Salvage, Turret, On foot and Ground**, laid out for 15-key, 32
 ones to build on; pages get the same names on every deck so they switch together. It
 can also set the **Auto profile** rules that switch between them: a startup page when you sit in a
 cold ship, flight after takeoff (also from a station pad), combat when you're shot at, missiles
-when you switch to missile mode (5.0), on foot when you get up. It never
+when you switch to missile mode, on foot when you get up. It never
 changes your existing pages, and your old rules are saved as a `.bak` file.
 
 ![The 32-key page layouts](docs/images/deck-pages-32key.png)
@@ -366,6 +451,23 @@ changes your existing pages, and your old rules are saved as a `.bak` file.
 ---
 
 ## Install
+
+**Before you install: what Star-Panel does, its limits, and your data.**
+
+- **What it does:** shows what your game reports (ship, flight, contracts, power, shields,
+  session earnings) in its own window, on a Stream Deck through OpenDeck, and optionally on a
+  phone or tablet; reads your keybindings; and, only when you press a key, say a command or tap a
+  button, asks the game to do that action. It never does anything in the game by itself.
+- **Its limits:** it shows only what the game's telemetry and log files tell it, so a figure can be
+  missing or late. Game actions need Game Telemetry Actions turned on in the
+  game. It doesn't change game files; the one game file it writes is your own bindings file
+  (`actionmaps.xml`), and only when you restore a backup with the game closed.
+- **Your data:** game data stays on your PC. It goes to a phone or tablet only if you turn that on
+  and pair them, and to a second PC only if you set one up, and then only on your own network.
+  Star-Panel has no account, adverts or tracking. The few files it downloads, and when, are
+  listed in the [privacy section](https://narack1735.github.io/Star-Panel/code-signing.html#privacy).
+- **Support and privacy contact:** [open an issue on GitHub](https://github.com/Narack1735/Star-Panel/issues),
+  for help, a bug, or a question about your data.
 
 **Linux:** unpack `star-panel-linux-x86_64.tar.gz` and run `./install.sh` inside it (no root
 needed). It installs the program, a menu entry, a `star-panel` command, and the OpenDeck plugin
@@ -394,7 +496,7 @@ To remove it on Windows, delete the unpacked folder, then (if you want nothing l
 
 **Turning on the game's telemetry.**
 
-**Star Citizen 5.0 and later** have their own switches, at the bottom of **Options > Comms, FOIP, VR
+**The game** has its own switches, at the bottom of **Options > Comms, FOIP, VR
 & Head Tracking** (CIG documents the same as `server.game.telemetry.*` lines in `user.cfg`):
 
 - **Game Telemetry**: turn it on.
@@ -404,7 +506,7 @@ To remove it on Windows, delete the unpacked folder, then (if you want nothing l
   reads it from there, as CIG's own Stream Deck plugin does. To use another one, paste it into
   Star-Panel's **Telemetry check** (below); it's kept on your PC and only sent to the game.
 
-With only 5.0 or later installed, Star-Panel changes nothing on your PC.
+With the current game, Star-Panel changes nothing on your PC.
 
 **Before 5.0 (LIVE 4.10)** the game needs a setting on the PC, which Star-Panel makes on its first
 start and shows a banner (with Undo):
@@ -419,9 +521,9 @@ Then fully close the RSI Launcher (including its tray icon) and the game, and st
 Star-Panel needs **Game Telemetry Actions** only for [game actions](#game-actions-50), and **Local
 Services Access** can stay on **Local Only**.
 
-<a id="game-actions-50"></a>**Game actions (5.0).** The game can do many of its actions itself when a tool asks
+<a id="game-actions-50"></a>**Game actions.** The game can do many of its actions itself when a tool asks
 (CIG's `TriggerGameAction`): power, gear, VTOL, lights, doors, flight assists, weapons and more, about 190
-on the 5.0 PTU. Tick **Use the game's own actions for deck keys and voice** in the **Telemetry check**, and
+in the current build. Tick **Use the game's own actions for deck keys and voice** in the **Telemetry check**, and
 turn on **Game Telemetry Actions** in the game (Options > FOIP, at the bottom). Then a deck key or voice
 command whose action the game offers asks the game instead of pressing a key:
 
@@ -443,7 +545,7 @@ on a network you trust: with External, any PC on it can read the game and trigge
 the passphrase isn't encrypted on the way. From another PC Star-Panel can't read the game's log, so
 contract pay and blueprints won't show up there.
 
-**Main menu and loading:** on 5.0 the top bar says when the game is in its main menu or loading.
+**Main menu and loading:** the top bar says when the game is in its main menu or loading.
 Time there, or with a menu open, isn't counted in the session's aUEC per hour.
 
 **No telemetry?** Click the status in the top bar (**Telemetry off** or **Game not running**) for the
@@ -467,17 +569,19 @@ Restart OpenDeck after installing the plugin, and look for the
 
    | # | When | Page | Why here |
    |---|---|---|---|
-   | 1 | Missile mode (5.0) | Missiles | Chosen on purpose, so it wins over combat |
+   | 1 | Missile mode | Missiles | Chosen on purpose, so it wins over combat |
    | 2 | In combat | Combat | A fight wins over everything below |
-   | 3 | In a turret | Turret | |
-   | 4 | Ground vehicle | Ground | |
-   | 5 | On foot | On foot | |
-   | 6 | Ship powered off | Startup | Sitting down in a cold ship |
-   | 7 | Taking off | Flight | Leaving the pad |
-   | 8 | Landed | Startup | Back on the pad |
-   | 9 | Pilot seat + role *Mining* | Mining | Prospector, MOLE, ROC, Golem |
-   | 10 | Pilot seat + role *Salvage* | Salvage | Vulture, Fortune, Reclaimer |
-   | 11 | Pilot seat | Flight | Everything else in the pilot seat |
+   | 3 | In a mining turret | Mining | MOLE |
+   | 4 | In a salvage turret or seat | Salvage | MOTH turrets; Reclaimer beam seats and co-pilot (claw) |
+   | 5 | In a turret | Turret | |
+   | 6 | Ground vehicle | Ground | |
+   | 7 | On foot | On foot | |
+   | 8 | Ship powered off | Startup | Sitting down in a cold ship |
+   | 9 | Taking off | Flight | Leaving the pad |
+   | 10 | Landed | Startup | Back on the pad |
+   | 11 | Pilot seat + role *Mining* | Mining | Prospector, ROC, Golem (a MOLE's pilot has no laser: Flight) |
+   | 12 | Pilot seat + role *Salvage* | Salvage | Vulture, Fortune, MOTH (a Reclaimer's pilot: Flight) |
+   | 13 | Pilot seat | Flight | Everything else in the pilot seat |
 
 How it behaves:
 
@@ -491,7 +595,7 @@ How it behaves:
   OpenDeck lets only one plugin switch pages at a time.
 - **In combat** turns on with RADR / MISL / HIT warnings, shields or hull dropping, or your own
   guns firing, and stays on for 60 s after the last sign. The game's own "combat" operator mode
-  isn't a sign: 5.0 is in it for all ordinary flying with guns selected. It's the **Guns mode (5.0)**
+  isn't a sign: the game is in it for all ordinary flying with guns selected. It's the **Guns mode**
   state, for a page of its own.
 - Press the Auto profile key to pause or resume switching.
 - After you pick the same page by hand three times in the same situation, the key shows
@@ -513,6 +617,7 @@ How it behaves:
     missions, names, resources and map data, about half a MB. The file is signed, and only used if the
     signature is right and everything in it loads. It's used after a restart of Star-Panel
     (and of OpenDeck, for the deck keys). **Go back to the previous data** undoes it.
+  - **Stick pictures** (on the Keybinds page): only when you click **Download stick pictures**.
   - **Update plugin**: appears if the OpenDeck plugin is older than the window. Close OpenDeck,
     click it, and start OpenDeck again. Placed keys and their settings stay as they are.
 
@@ -586,9 +691,16 @@ everything the program sends or downloads is in the
 
 - **Voice control:** [Vosk](https://alphacephei.com/vosk) speech engine and English models by Alpha Cephei,
   Apache Licence 2.0 (downloaded separately, not part of the packages).
-- **Voice callouts:** [Piper](https://github.com/rhasspy/piper) text-to-speech, voice "Alba"
-  (en_GB-alba-medium), trained on a [University of Edinburgh dataset](https://datashare.ed.ac.uk/handle/10283/3270),
-  licensed CC BY 4.0.
+- **Reading screenshots:** [ocrs](https://github.com/robertknight/ocrs) by Robert Knight, MIT / Apache
+  Licence 2.0. Its models (downloaded separately) are trained on Google's
+  [HierText](https://github.com/google-research-datasets/hiertext), CC BY-SA 4.0.
+- **Voice callouts:** [Piper](https://github.com/rhasspy/piper) text-to-speech, in four voices:
+  "Alba" (en_GB-alba-medium), trained on a [University of Edinburgh dataset](https://datashare.ed.ac.uk/handle/10283/3270),
+  licensed CC BY 4.0; "LJSpeech" (en_US-ljspeech-medium, the public-domain
+  [LJ Speech dataset](https://keithito.com/LJ-Speech-Dataset/)); "John" (en_US-john-medium, public-domain
+  [LibriVox](https://librivox.org) recordings) and "Bryce" (en_US-bryce-medium), both by
+  [Bryce Beattie](https://brycebeattie.com/files/tts/) and released into the public domain. Each voice's
+  model card is in `data/voice/<voice>/MODEL_CARD.txt`.
 - **Key lettering:** made from the Ubuntu fonts by Canonical (Ubuntu Font Licence 1.0) and DejaVu
   Sans; details in `data/fonts`.
 - **Ship pictures:** renders by Star-Destroyer at [scorg.tools](https://scorg.tools), used with
@@ -601,8 +713,9 @@ everything the program sends or downloads is in the
   [Narack1735](https://github.com/Narack1735) (data as of 2026-11-17, every constant checked
   against 1,331 in-game observations).
 
-Star-Panel is a fan-made tool and isn't affiliated with Cloud Imperium Games. Star Citizen® is a
-registered trademark of Cloud Imperium Rights LLC.
+**Star-Panel is unofficial and independent. It is neither endorsed nor supported by Roberts Space
+Industries or Cloud Imperium Games.** Star Citizen® is a registered trademark of Cloud Imperium
+Rights LLC.
 
 ---
 
@@ -621,5 +734,11 @@ The licence covers Star-Panel's own code and files. These keep their own terms:
   reward pictures, which are made from game files.
 - Ship pictures by Star-Destroyer (scorg.tools) are used with permission and aren't covered by
   the GPL.
-- The "Alba" voice is CC BY 4.0 (see [Credits](#credits)).
+- Joystick, throttle, pedal and panel pictures are the artwork of their makers (VIRPIL, VKB,
+  Thrustmaster, Logitech/Saitek, WINCTRL/WinWing, Turtle Beach and others) and remain their
+  property, as do the button maps, manuals and photos they come from. That includes pictures
+  imported from Joystick Diagrams and the optional stick-pictures download, which is made from the
+  makers' own maps and manuals. They aren't covered by the GPL and aren't part of Star-Panel's
+  program download.
+- The "Alba" voice is CC BY 4.0; the LJSpeech, John and Bryce voices are public domain (see [Credits](#credits)).
 - UEX Corp prices are their data, fetched from their service.

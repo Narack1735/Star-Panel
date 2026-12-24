@@ -1,6 +1,6 @@
 //! Pictures built into the program, rendered from the game's models (tools/render_wikelo_rewards.py):
-//! Wikelo's trades by trade id, crafted items by item class (in lower case). build.rs makes the
-//! tables from data/wikelo/ and data/craft/.
+//! Wikelo's trades by trade id, crafted items by item class (in lower case), Storage's materials by
+//! their picture key. build.rs makes the tables from data/wikelo/, data/craft/ and data/storage/.
 
 use std::collections::HashMap;
 

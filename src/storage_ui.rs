@@ -8,6 +8,9 @@ use crate::storage as st;
 
 #[derive(Default)]
 pub struct StorageUi {
+    pub open: bool, // the Storage page (the top bar's Storage pill); the cards elsewhere don't use it
+    pictures: crate::pictures::Pictures,
+    search: String,
     material: String,
     amount: String,
     quality: String,
@@ -43,6 +46,161 @@ fn entered(material: &str, amount: &str, quality: &str) -> Result<st::Stack, Str
 }
 
 impl StorageUi {
+    /// For the Storage page. SC_NETMON_VIEW=storage opens it (pictures of the window).
+    pub fn page_ui() -> Self {
+        StorageUi { open: std::env::var("SC_NETMON_VIEW").is_ok_and(|v| v == "storage"), ..Default::default() }
+    }
+
+    /// The Storage page: a card for each material you hold (its box, what the game says it is, and
+    /// what you have of it at each quality), and the form to add more on the right.
+    pub fn page(&mut self, ui: &mut Ui, full: Vec2) {
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.open = false;
+        }
+        // the whole width, so the search box and the side card sit on the window's right edge
+        let w = full.x;
+        column(ui, "storage-page", w, full.y, |ui| {
+            let stacks = st::stacks();
+            let mut by: std::collections::BTreeMap<String, Vec<st::Stack>> = std::collections::BTreeMap::new();
+            for s in &stacks {
+                by.entry(s.material.clone()).or_default().push(s.clone());
+            }
+            let scu: f64 = stacks.iter().filter(|s| !st::counted(&s.material)).map(|s| s.amount).sum();
+            let pieces: f64 = stacks.iter().filter(|s| st::counted(&s.material)).map(|s| s.amount).sum();
+            ui.horizontal(|ui| {
+                ui.label(big("Storage", 19.0, TEXT));
+                let n = by.len();
+                ui.label(RichText::new(format!("{n} material{} · {} SCU · {:.0} pieces", if n == 1 { "" } else { "s" }, (scu * 100.0).round() / 100.0, pieces)).size(12.5).color(DIM));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search").desired_width(240.0));
+                });
+            });
+            ui.add_space(8.0);
+            let side = 350.0;
+            let gap = 14.0;
+            let grid_w = (ui.available_width() - side - gap).max(320.0);
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+                ui.allocate_ui_with_layout(Vec2::new(grid_w, 0.0), Layout::top_down(Align::Min), |ui| {
+                    ui.set_width(grid_w);
+                    let q = self.search.trim().to_lowercase();
+                    let shown: Vec<(&String, &Vec<st::Stack>)> = by.iter().filter(|(m, _)| q.is_empty() || m.to_lowercase().contains(&q) || st::material_info(m).is_some_and(|i| i.kind.to_lowercase().contains(&q))).collect();
+                    if shown.is_empty() {
+                        let t = if by.is_empty() { "Nothing in storage yet. Add what you have on the right; a refinery job's yield can be saved here too." } else { "Nothing in storage matches." };
+                        ui.add(Label::new(RichText::new(t).size(13.0).color(DIM)).wrap());
+                    }
+                    // a grid: as many columns as fit, cards in rows
+                    let cols = ((grid_w + gap) / (300.0 + gap)).floor().max(1.0) as usize;
+                    let card_w = (grid_w - gap * (cols as f32 - 1.0)) / cols as f32;
+                    for row in shown.chunks(cols) {
+                        ui.horizontal_top(|ui| {
+                            ui.spacing_mut().item_spacing.x = gap;
+                            for (m, held) in row {
+                                ui.allocate_ui_with_layout(Vec2::new(card_w, 0.0), Layout::top_down(Align::Min), |ui| {
+                                    ui.set_width(card_w);
+                                    self.material_card(ui, m, held);
+                                });
+                            }
+                        });
+                        ui.add_space(gap);
+                    }
+                });
+                ui.allocate_ui_with_layout(Vec2::new(side, 0.0), Layout::top_down(Align::Min), |ui| {
+                    ui.set_width(side);
+                    let all: Vec<String> = st::materials().iter().map(|m| m.0.clone()).collect();
+                    if !all.contains(&self.material) {
+                        self.material = all.first().cloned().unwrap_or_default();
+                    }
+                    card(ui, |ui| {
+                        self.form(ui, &all, false);
+                        if let Some((t, c)) = &self.note {
+                            ui.add(Label::new(RichText::new(t).size(12.0).color(*c)).wrap());
+                        }
+                        if let Some(s) = self.removed.clone() {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(format!("Removed {}.", s.name())).size(12.0).color(DIM));
+                                if ui.small_button("Undo").clicked() {
+                                    match st::add(&[s]) {
+                                        Ok(()) => self.removed = None,
+                                        Err(e) => self.note = Some((e, BAD)),
+                                    }
+                                }
+                            });
+                        }
+                        ui.add_space(4.0);
+                        ui.add(Label::new(RichText::new("A refinery job's yield can be saved here, and the craft view takes off what a craft uses.").size(11.5).color(FAINT)).wrap());
+                    });
+                });
+            });
+        });
+    }
+
+    /// One material's card: its box, name, kind and how it's gathered, the total, the game's
+    /// description, then a line for each quality you hold (the amount can be corrected; × removes it).
+    fn material_card(&mut self, ui: &mut Ui, material: &str, held: &[st::Stack]) {
+        let info = st::material_info(material);
+        let total: f64 = held.iter().map(|s| s.amount).sum();
+        card(ui, |ui| {
+            let pic = info.and_then(|i| self.pictures.get(ui.ctx(), crate::pictures::STORAGE, &i.picture));
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
+                if let Some(t) = &pic {
+                    crate::pictures::show(ui, t, 120.0, material);
+                }
+                ui.vertical(|ui| {
+                    ui.add(Label::new(big(material, 16.0, TEXT)).wrap());
+                    let kind = info.map(|i| i.kind.clone()).unwrap_or_default();
+                    let how = crate::crafting::method(material);
+                    let sub = [kind.as_str(), how].iter().filter(|t| !t.is_empty()).copied().collect::<Vec<_>>().join(" · ");
+                    ui.add(Label::new(RichText::new(sub).size(11.5).color(DIM)).wrap());
+                    ui.label(RichText::new(st::amount_text(material, total)).size(14.0).monospace().color(OK));
+                });
+            });
+            if let Some(t) = info.and_then(|i| i.text.as_deref()) {
+                ui.add_space(2.0);
+                ui.add(Label::new(RichText::new(t).size(12.0).color(DIM)).wrap());
+            }
+            ui.add_space(4.0);
+            for s in held {
+                self.held_line(ui, s);
+            }
+        });
+    }
+
+    /// Quality · amount (click to correct) · ×.
+    fn held_line(&mut self, ui: &mut Ui, s: &st::Stack) {
+        let w = ui.available_width();
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let (r, _) = ui.allocate_exact_size(Vec2::new(w - 110.0, 24.0), Sense::hover());
+            ui.painter().hline(r.left()..=r.left() + w, r.top(), Stroke::new(1.0_f32, LINE));
+            let q = if s.quality == st::NO_QUALITY { "no quality".to_string() } else { format!("Quality {}", s.quality) };
+            ui.painter().text(r.left_center(), Align2::LEFT_CENTER, q, FontId::proportional(12.5), TEXT);
+            let (r, _) = ui.allocate_exact_size(Vec2::new(86.0, 24.0), Sense::hover());
+            let mine = |e: &&(st::Stack, String)| e.0.material == s.material && e.0.quality == s.quality;
+            let mut v = self.edit.as_ref().filter(mine).map(|e| e.1.clone()).unwrap_or_else(|| plain(&s.material, s.amount));
+            let edit = egui::TextEdit::singleline(&mut v).id_salt(("stored-page", &s.material, s.quality)).frame(false).char_limit(9).margin(Margin::ZERO).horizontal_align(Align::Max).font(FontId::monospace(12.5));
+            let resp = ui.put(r.shrink2(Vec2::new(0.0, 4.0)), edit).on_hover_text(if st::counted(&s.material) { "Pieces: click to correct" } else { "SCU: click to correct" });
+            if resp.changed() {
+                self.edit = Some((s.clone(), v));
+            }
+            if resp.lost_focus() {
+                if let Some(n) = self.edit.take().and_then(|e| num(&e.1)).filter(|n| !st::counted(&s.material) || n.fract() == 0.0) {
+                    if let Err(e) = st::set(&s.material, s.quality, n) {
+                        self.note = Some((e, BAD));
+                    }
+                }
+            }
+            let (r, _) = ui.allocate_exact_size(Vec2::new(24.0, 24.0), Sense::hover());
+            if ui.put(r, egui::Button::new(RichText::new("×").size(15.0).color(DIM)).frame(false)).on_hover_text("Remove from storage").clicked() {
+                match st::set(&s.material, s.quality, 0.0) {
+                    Ok(()) => self.removed = Some(s.clone()),
+                    Err(e) => self.note = Some((e, BAD)),
+                }
+            }
+        });
+    }
+
     /// `only`: the recipe's materials (craft view); None for everything.
     pub fn card(&mut self, ui: &mut Ui, only: Option<&[String]>) {
         let all: Vec<String>;
@@ -238,6 +396,21 @@ mod tests {
         // animal parts go down to 1; some materials have no quality, whatever was typed
         assert!(entered("Yormandi Eye", "1", "1").is_ok());
         assert_eq!(entered("Recycled Material Composite", "0.5", ""), Ok(st::stack("Recycled Material Composite", st::NO_QUALITY, 0.5)));
+    }
+
+    #[test]
+    fn the_page_has_a_card_for_each_material_with_what_the_game_says() {
+        let screen = super::super::clicks::Screen::new();
+        let mut s = StorageUi { open: true, ..Default::default() };
+        // (the tests' storage holds Iron at 521, as the demo's does)
+        let seen = screen.read(&mut |u| s.page(u, Vec2::new(1300.0, 2000.0)));
+        assert!(seen.iter().any(|t| t == "Iron") && seen.iter().any(|t| t.starts_with("Element Fe")), "{seen:?}");
+        assert!(seen.iter().any(|t| t == "Quality 521"), "{seen:?}");
+        // every material recipes use has what it is, and a box picture
+        for (m, _) in st::materials() {
+            let i = st::material_info(m).unwrap_or_else(|| panic!("no details for {m}"));
+            assert!(crate::pictures::STORAGE.iter().any(|(k, _)| *k == i.picture), "{m}: no picture {}", i.picture);
+        }
     }
 
     #[test]

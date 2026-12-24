@@ -25,10 +25,17 @@ serde_json = "1"
 # Native desktop window (--app)
 eframe = "0.31"
 # decode the WebP ship pictures from scorg.tools
-image = { version = "0.25", default-features = false, features = ["webp", "png"] }
+image = { version = "0.25", default-features = false, features = ["webp", "png", "jpeg"] }
 # OpenDeck plugin mode: websocket to OpenDeck, text on the key pictures
 tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
 ab_glyph = "0.2"
+# Keybinds: drawing a Joystick Diagrams device file (SVG) you import
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
+# Refinery view: reading a screenshot of the terminal (neural text reader, in Rust; its models are downloaded)
+ocrs = "0.14"
+rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
+rten-imageproc = "0.28"
 # Refinery view: UEX Corp's public price list (HTTPS, rustls; one request an hour at most)
 ureq = { version = "2", default-features = false, features = ["tls", "json"] }
 # Data packs: gzip and the Ed25519 signature (both already used by the crates above)
@@ -45,12 +52,34 @@ tao = "0.38.0"
 # which window is in front, so a spoken command never types into another program (X11 / XWayland)
 [target.'cfg(unix)'.dependencies]
 x11rb = "0.13"
+# one picture of the game's window, through the desktop's screen sharing (already used by eframe)
+zbus = { version = "4", default-features = false, features = ["async-io"] }
 
 # Windows build: process list, TCP table, sounds, local time, SendInput
 [target.'cfg(windows)'.dependencies]
 # voice control's microphone (WASAPI)
 cpal = "0.15"
+# one picture of the game's window (Windows Graphics Capture; already used by wry)
+windows = { version = "0.62", features = [
+    "Foundation",
+    "Graphics_Capture",
+    "Graphics_DirectX",
+    "Graphics_DirectX_Direct3D11",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Direct3D11",
+    "Win32_System_WinRT_Graphics_Capture",
+] }
 windows-sys = { version = "0.59", features = [
+    # joysticks for the Keybinds page's LIVE (HID)
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_HumanInterfaceDevice",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",

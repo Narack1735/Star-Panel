@@ -49,6 +49,8 @@ pub struct Flight {
 pub struct Jump {
     pub secs: f64,
     pub h2_used: f64,
+    /// quantum fuel burned, as a fraction of a full tank
+    pub qt_used: f64,
     pub distance_m: f64,
     pub to: String,
 }
@@ -56,6 +58,7 @@ pub struct Jump {
 struct Open {
     at: Instant,
     h2: Option<f64>,
+    qt: Option<f64>,
     dist: f64,
     place: String,
     planned_m: Option<f64>, // 5.0: distance the game says the jump is
@@ -91,6 +94,8 @@ pub struct Session {
 
     flight: Option<Open>,
     jump: Option<Open>,
+    /// when the last jump ended, until you land (how long landing after a jump takes)
+    arrived: Option<Instant>,
     landed: Option<bool>,
     quantum: bool,
     hit_lit: bool,
@@ -99,6 +104,8 @@ pub struct Session {
     contract: Option<(String, i64, i64)>, // title, completed, total
     contract_warned: (bool, bool),        // 10 min and 2 min warnings given for the current contract
     vehicle: String,
+    /// the ship's class name as telemetry sends it ("MISC_Prospector"): whose fuel rate a jump counts for
+    pub vehicle_class: String,
     // location intelligence (5.0)
     armistice: Option<bool>,
     jurisdiction: Option<String>,
@@ -164,7 +171,10 @@ pub fn activity(live: &Value, ins: &Insights) -> usize {
     if vs.is_none() && !seated {
         return 0;
     }
-    if ins.combat || matches!(mode, Some(3 | 4 | 5)) {
+    // combat only from the signs of a fight (smart.rs: hits, firing, warnings, shields or hull
+    // dropping). The game's operator modes 3 (guns: all ordinary flying in SCM, landed too), 4
+    // (turret) and 5 (missiles) aren't one: refuelling on a pad was booked to combat (21 Dec 2026)
+    if ins.combat {
         3
     } else if ins.quantum {
         2
@@ -202,8 +212,11 @@ pub fn thousands(n: i64) -> String {
     if n < 0 { format!("-{out}") } else { out }
 }
 
+/// A distance in the largest unit up to Gm (never Tm): "2,310 Gm", "38.42 Gm", "4.2 km".
 pub fn dist(m: f64) -> String {
-    if m >= 1.0e9 {
+    if m >= 1.0e12 {
+        format!("{} Gm", thousands((m / 1.0e9).round() as i64))
+    } else if m >= 1.0e9 {
         format!("{:.2} Gm", m / 1.0e9)
     } else if m >= 1.0e6 {
         format!("{:.1} Mm", m / 1.0e6)
@@ -627,7 +640,7 @@ impl Session {
         // ---- contract
         if let Some(a) = actor {
             let c = "/state/tracked_contract/details";
-            let now_c = a.pointer(c).filter(|d| !d.is_null()).map(|d| (text(d, "/title").to_string(), num(d, "/objectives_completed").unwrap_or(0.0) as i64, num(d, "/objectives_total").unwrap_or(0.0) as i64));
+            let now_c = a.pointer(c).filter(|d| !d.is_null()).map(|d| (crate::contracts::shown_title(text(d, "/title")), num(d, "/objectives_completed").unwrap_or(0.0) as i64, num(d, "/objectives_total").unwrap_or(0.0) as i64));
             match (&self.contract, &now_c) {
                 (None, Some((t, _, _))) => self.log(format!("Contract: {}", if t.is_empty() { "untitled" } else { t })),
                 (Some((pt, _, _)), None) => self.log(format!("Contract ended: {}", if pt.is_empty() { "untitled" } else { pt })),
@@ -663,7 +676,12 @@ impl Session {
 
         // ---- ship, distance, hits
         let h2 = vs.and_then(|v| num(v, "/flight/instruments/hydrogen_fuel"));
+        let qt = vs.and_then(|v| num(v, "/flight/instruments/quantum_fuel"));
         if let Some(v) = vs {
+            let class = text(v, "/class_name");
+            if !class.is_empty() {
+                self.vehicle_class = class.to_string();
+            }
             let name = text(v, "/name");
             if !name.is_empty() && name != self.vehicle {
                 self.log(format!("Boarded {name}"));
@@ -683,10 +701,14 @@ impl Session {
             let landed = ins.landed || v.pointer("/flight/state/is_landed").and_then(Value::as_bool).unwrap_or(false);
             match (self.landed, landed) {
                 (Some(true), false) => {
-                    self.flight = Some(Open { at: now, h2, dist: self.distance_m, place: here.clone(), planned_m: None });
+                    self.flight = Some(Open { at: now, h2, qt, dist: self.distance_m, place: here.clone(), planned_m: None });
                     self.log(if here.is_empty() { "Took off".into() } else { format!("Took off from {here}") });
                 }
                 (Some(false), true) => {
+                    // landed after a jump: how long the approach took
+                    if let Some(at) = self.arrived.take() {
+                        crate::landing::record(now.duration_since(at).as_secs_f64(), self.save);
+                    }
                     if let Some(o) = self.flight.take() {
                         let f = Flight {
                             secs: now.duration_since(o.at).as_secs_f64(),
@@ -716,29 +738,58 @@ impl Session {
         }
 
         // ---- quantum jumps
+        // an arrival not followed by a landing within 20 min wasn't an approach
+        if self.arrived.is_some_and(|at| now.duration_since(at).as_secs_f64() > crate::landing::MAX_SECS) {
+            self.arrived = None;
+        }
         if ins.quantum && !self.quantum {
             let dest = vs.map(|v| text(v, "/quantum_travel/destination/display_name").to_string()).unwrap_or_default();
             let planned = vs.and_then(|v| num(v, "/quantum_travel/remaining_distance_m"));
-            self.jump = Some(Open { at: now, h2, dist: self.distance_m, place: dest, planned_m: planned });
+            self.jump = Some(Open { at: now, h2, qt, dist: self.distance_m, place: dest, planned_m: planned });
         } else if !ins.quantum && self.quantum {
             if let Some(o) = self.jump.take() {
                 let travelled = self.distance_m - o.dist;
                 let j = Jump {
                     secs: now.duration_since(o.at).as_secs_f64(),
                     h2_used: match (o.h2, h2) { (Some(a), Some(b)) => (a - b).max(0.0), _ => 0.0 },
+                    qt_used: match (o.qt, qt) { (Some(a), Some(b)) => (a - b).max(0.0), _ => 0.0 },
                     distance_m: o.planned_m.filter(|p| *p > travelled).unwrap_or(travelled),
                     to: o.place,
                 };
                 self.log(format!(
-                    "Quantum jump{}: {}, {}",
+                    "Quantum jump{}: {}, {}{}",
                     if j.to.is_empty() { String::new() } else { format!(" to {}", j.to) },
                     dur(j.secs),
-                    dist(j.distance_m)
+                    dist(j.distance_m),
+                    if j.qt_used > 0.0 { format!(", QT {:.0}%", j.qt_used * 100.0) } else { String::new() }
                 ));
+                crate::fuel::record(&self.vehicle_class, crate::fuel::Burn { distance_m: j.distance_m, qt_used: j.qt_used }, self.save);
+                self.arrived = Some(now);
                 self.jumps.push(j);
             }
         }
         self.quantum = ins.quantum;
+    }
+
+    /// Minutes of flying left in the H2 tank at the rate it fell over the last 10 minutes of samples
+    /// (from the last refuel, if that was later). None while it isn't falling or there's too little to go on.
+    pub fn h2_minutes_left(&self) -> Option<f64> {
+        let now = self.samples.last()?.t;
+        let recent: Vec<(f64, f64)> = self.samples.iter().filter(|p| now - p.t <= 600.0).filter_map(|p| p.h2.map(|h| (p.t, h))).collect();
+        // start after the last refuel (a rise)
+        let from = recent.windows(2).rposition(|w| w[1].1 > w[0].1 + 0.01).map(|i| i + 1).unwrap_or(0);
+        let r = &recent[from..];
+        let (&(t0, h0), &(t1, h1)) = (r.first()?, r.last()?);
+        let (dt, drop) = (t1 - t0, h0 - h1);
+        if dt < 60.0 || drop < 0.003 || h1 <= 0.0 {
+            return None;
+        }
+        Some(h1 / (drop / dt) / 60.0)
+    }
+
+    /// All the quantum jumps together: (seconds, metres, quantum fuel as a fraction of a tank).
+    pub fn jump_totals(&self) -> (f64, f64, f64) {
+        self.jumps.iter().fold((0.0, 0.0, 0.0), |(t, m, q), j| (t + j.secs, m + j.distance_m, q + j.qt_used))
     }
 
     /// The summary text (also what's saved).
@@ -760,15 +811,17 @@ impl Session {
             )),
             None => r.push_str("Earnings: unknown, the game didn't send your balance\n"),
         }
-        let jump_time: f64 = self.jumps.iter().map(|j| j.secs).sum();
+        let (jump_time, jump_m, jump_qt) = self.jump_totals();
         let flight_h2: f64 = self.flights.iter().map(|f| f.h2_used).sum();
         r.push_str(&format!(
-            "Travel: {} flown, {} flights (H2 {:.0}% of a tank), {} quantum jumps ({})\n",
+            "Travel: {} flown, {} flights (H2 {:.0}% of a tank), {} quantum jumps ({}, {}, QT {:.0}% of a tank)\n",
             dist(self.distance_m),
             self.flights.len(),
             flight_h2 * 100.0 + 0.0, // "+ 0.0" turns -0 into 0
             self.jumps.len(),
-            dur(jump_time)
+            dur(jump_time),
+            dist(jump_m),
+            jump_qt * 100.0 + 0.0
         ));
         r.push_str(&format!("Combat: {} hits taken, {} downed, {} deaths\n", self.hits, self.downed, self.deaths));
         let acts: Vec<String> = (0..ACTIVITIES.len())
@@ -810,7 +863,7 @@ impl Session {
             "wallet_start": self.wallet_start, "wallet_end": self.wallet, "earned": self.earnings(), "payments_only": self.payments_only(), "per_hour": self.per_hour(),
             "distance_m": self.distance_m, "hits": self.hits, "downed": self.downed, "deaths": self.deaths,
             "flights": self.flights.iter().map(|f| json!({ "seconds": f.secs, "h2_used": f.h2_used, "distance_m": f.distance_m, "from": f.from, "to": f.to })).collect::<Vec<_>>(),
-            "jumps": self.jumps.iter().map(|j| json!({ "seconds": j.secs, "h2_used": j.h2_used, "distance_m": j.distance_m, "to": j.to })).collect::<Vec<_>>(),
+            "jumps": self.jumps.iter().map(|j| json!({ "seconds": j.secs, "h2_used": j.h2_used, "qt_used": j.qt_used, "distance_m": j.distance_m, "to": j.to })).collect::<Vec<_>>(),
             "timeline": self.timeline.iter().map(|(t, s)| json!({ "time": t, "text": s })).collect::<Vec<_>>(),
             "activities": (0..ACTIVITIES.len()).map(|k| json!({ "name": ACTIVITIES[k], "seconds": self.activity_secs[k], "earned": self.activity_earned[k] })).collect::<Vec<_>>(),
             "contracts": self.contracts.iter().map(|(t, n, sum)| json!({ "title": t, "count": n, "earned": sum })).collect::<Vec<_>>(),
@@ -993,6 +1046,57 @@ mod tests {
     }
 
     #[test]
+    fn h2_minutes_from_the_samples() {
+        let mut s = Session::new(false);
+        let at = |t: f64, h2: f64| Sample { t, wallet: None, h2: Some(h2), qt: None, activity: 0 };
+        // 1% a minute for 5 minutes, at 50%: 50 minutes left
+        s.samples = (0..=30).map(|k| at(k as f64 * 10.0, 0.55 - 0.01 * k as f64 / 6.0)).collect();
+        let m = s.h2_minutes_left().unwrap();
+        assert!((m - 50.0).abs() < 0.5, "{m}");
+        // a refuel restarts the window
+        s.samples.push(at(310.0, 1.0));
+        assert!(s.h2_minutes_left().is_none(), "nothing to go on since the refuel");
+        // not falling: nothing
+        s.samples = (0..=30).map(|k| at(k as f64 * 10.0, 0.7)).collect();
+        assert!(s.h2_minutes_left().is_none());
+    }
+
+    #[test]
+    fn a_landing_after_a_jump_is_timed_from_the_arrival() {
+        let mut s = Session::new(false);
+        let mut ins = Insights::default();
+        let t0 = Instant::now();
+        let at = |secs: f64| t0 + Duration::from_secs_f64(secs);
+        let ship = |landed: bool| json!({ "name": "Anvil Arrow", "class_name": "ANVL_Arrow",
+            "flight": { "state": { "is_landed": landed }, "instruments": { "speed": if landed { 0.0 } else { 100.0 } } } });
+        let actor = json!({ "state": { "uec_balance": 1 } });
+        s.update_at(&frame(actor.clone(), Some(ship(true)), &[], 0), &ins, at(0.0));
+        s.update_at(&frame(actor.clone(), Some(ship(false)), &[], 0), &ins, at(1.0));
+        ins.quantum = true;
+        s.update_at(&frame(actor.clone(), Some(ship(false)), &[], 0), &ins, at(10.0));
+        ins.quantum = false;
+        s.update_at(&frame(actor.clone(), Some(ship(false)), &[], 0), &ins, at(70.0));
+        assert!(s.arrived.is_some(), "the jump ended: timing the approach");
+        s.update_at(&frame(actor.clone(), Some(ship(true)), &[], 0), &ins, at(310.0));
+        assert!(s.arrived.is_none(), "landed: the approach is over");
+        // an arrival with no landing for 20 minutes is dropped
+        s.update_at(&frame(actor.clone(), Some(ship(false)), &[], 0), &ins, at(320.0));
+        ins.quantum = true;
+        s.update_at(&frame(actor.clone(), Some(ship(false)), &[], 0), &ins, at(330.0));
+        ins.quantum = false;
+        s.update_at(&frame(actor.clone(), Some(ship(false)), &[], 0), &ins, at(340.0));
+        s.update_at(&frame(actor, Some(ship(false)), &[], 0), &ins, at(340.0 + 21.0 * 60.0));
+        assert!(s.arrived.is_none());
+    }
+
+    #[test]
+    fn distances_stop_at_gm() {
+        assert_eq!(dist(2.31e12), "2,310 Gm");
+        assert_eq!(dist(38.42e9), "38.42 Gm");
+        assert_eq!(dist(4200.0), "4.2 km");
+    }
+
+    #[test]
     fn earnings_flights_jumps_and_deaths() {
         let mut s = Session::new(false);
         let mut ins = Insights::default();
@@ -1000,7 +1104,7 @@ mod tests {
         let at = |secs: f64| t0 + Duration::from_secs_f64(secs);
         let actor = |bal: i64| json!({ "state": { "uec_balance": bal } });
         let ship = |landed: bool, speed: f64, h2: f64| json!({ "name": "Anvil Arrow", "class_name": "ANVL_Arrow",
-            "flight": { "state": { "is_landed": landed }, "instruments": { "speed": speed, "hydrogen_fuel": h2 } } });
+            "flight": { "state": { "is_landed": landed }, "instruments": { "speed": speed, "hydrogen_fuel": h2, "quantum_fuel": if speed > 1.0e6 { 0.8 } else if h2 < 0.95 { 0.75 } else { 0.8 } } } });
 
         s.update_at(&frame(actor(10_000), Some(ship(true, 0.0, 1.0)), &[], 0), &ins, at(0.0));
         assert!(s.active);
@@ -1020,6 +1124,10 @@ mod tests {
         ins.quantum = false;
         s.update_at(&frame(actor(10_000), Some(ship(false, 100.0, 0.9)), &[], 0), &ins, at(71.0));
         assert_eq!(s.jumps.len(), 1);
+        assert!((s.jumps[0].qt_used - 0.05).abs() < 1e-9, "{:?}", s.jumps[0]);
+        let (_, m, q) = s.jump_totals();
+        assert!(m > 0.0 && m == s.jumps[0].distance_m && (q - 0.05).abs() < 1e-9, "{m} {q}");
+        assert!(s.report().contains("QT 5% of a tank"), "{}", s.report());
         // paid, then died
         s.update_at(&frame(actor(35_000), None, &["actor dead"], 1), &ins, at(200.0));
         assert_eq!(s.earned(), 25_000);
@@ -1056,6 +1164,30 @@ mod tests {
         assert_eq!(s.activity_earned[4], 50_000, "the fight has no part in it: {:?}", s.activity_earned);
     }
 
+    /// 21 December 2026: landed at Port Tressler in guns mode (operator mode 3), refuelled for
+    /// 7,187 aUEC: that's the landing's, not a fight's.
+    #[test]
+    fn refuelling_on_a_pad_in_guns_mode_isnt_combat() {
+        let mut s = Session::new(false);
+        let t0 = Instant::now();
+        let at = |k: u64| t0 + Duration::from_secs(k);
+        let fr = |bal: i64| frame(json!({ "state": { "uec_balance": bal, "locomotion": 3, "operator_mode": 3 } }), Some(json!({ "flight": { "state": { "is_landed": true }, "instruments": { "speed": 0.0 } } })), &[], 0);
+        let mut ins = Insights::default();
+        ins.landed = true;
+        for k in 0..120 {
+            s.update_at(&fr(8_340_905), &ins, at(k));
+        }
+        s.update_at(&fr(8_333_829), &ins, at(120));
+        s.update_at(&fr(8_333_718), &ins, at(121));
+        for k in 122..180 {
+            s.update_at(&fr(8_333_718), &ins, at(k));
+        }
+        assert_eq!(s.activity_secs[3], 0.0, "no combat: {:?}", s.activity_secs);
+        assert_eq!(s.activity_earned[3], 0);
+        assert_eq!(s.activity_earned[6], -7_187, "the refuel is the landing's: {:?}", s.activity_earned);
+        assert!(!s.timeline.iter().any(|t| t.1.starts_with("In combat")));
+    }
+
     /// 15 December 2026: two pairs of hauls, the first pair after a few seconds that looked like
     /// combat. All of it was the hauls', whichever of balance and log came first.
     #[test]
@@ -1072,7 +1204,7 @@ mod tests {
                 s.update_at(&fr(1_000, 7), &ins, at(k)); // some ore in the hold, not sold yet
             }
             for k in 100..117 {
-                s.update_at(&fr(1_000, 3), &ins, at(k)); // "combat"
+                s.update_at(&fr(1_000, 3), &ins, at(k)); // guns mode: flying, not combat
             }
             s.update_at(&foot(1_000), &ins, at(120));
             let u = s.started_unix;
@@ -1100,7 +1232,7 @@ mod tests {
             assert_eq!(s.earned(), 477_000);
             assert_eq!(s.activity_earned.iter().sum::<i64>() + s.contracts.iter().map(|c| c.2).sum::<i64>(), s.earned());
             assert!(s.report().contains("Contract: Junior | Medium Haul x2 (+111,500 aUEC)"));
-            assert!(s.timeline.iter().any(|t| t.1 == "In combat: combat mode"));
+            assert!(!s.timeline.iter().any(|t| t.1.starts_with("In combat")), "guns mode isn't a fight");
         }
     }
 
@@ -1203,3 +1335,4 @@ mod tests {
         assert_eq!(s.per_hour(), ph);
     }
 }
+

@@ -6,7 +6,8 @@
 The speech engine is kept installed in tools/piper/ (venv + voices/, git-ignored):
     tools/piper/venv/bin/python tools/gen_voice.py tools/piper/voices/en_GB-alba-medium.onnx --only=altitude
 
-Writes one WAV per line (22.05 kHz mono 16-bit) to out_dir (default data/voice/), each run
+Writes one WAV per line (22.05 kHz mono 16-bit) to out_dir (default data/voice/alba/; each voice
+has its own folder, data/voice/<voice>/, listed in src/alerts.rs VOICES), each run
 through a light ship-intercom filter: band-limited, gently compressed, normalised. With
 --samples it writes a single sample.wav of a few lines instead (for choosing a voice).
 
@@ -17,7 +18,7 @@ import io, os, sys, wave
 import numpy as np
 from piper import PiperVoice, SynthesisConfig
 
-# key -> what is said. Keys are what the program plays (data/voice/<key>.wav).
+# key -> what is said. Keys are what the program plays (data/voice/<voice>/<key>.wav).
 LINES = {
     # threat
     "warning": "Warning.",
@@ -59,7 +60,6 @@ LINES = {
     # navigation
     "quantum_ready": "Quantum drive ready.",
     "quantum_aligning": "Aligning for quantum.",
-    "quantum_engaged": "Quantum drive engaged.",
     "arriving": "Arriving.",
     "entering_armistice": "Entering armistice zone.",
     "leaving_armistice": "Leaving armistice zone.",
@@ -75,6 +75,10 @@ LINES = {
     "crime_stat_cleared": "Crime stat cleared.",
     # system
     "telemetry_connected": "Telemetry connected.",
+    # reading the refinery terminal, asked for by voice or a deck key
+    "order_read": "Refinery order read.",
+    "order_check": "Order read. Please check it.",
+    "order_none": "No refinery order found.",
 }
 SAMPLES = ["missile_lock", "quantum_ready", "oxygen_critical", "entering_armistice", "rear_shields_down"]
 
@@ -126,7 +130,7 @@ def write(path, pcm, rate):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     model = args[0]
-    out = args[1] if len(args) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "voice")
+    out = args[1] if len(args) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "voice", "alba")
     voice = PiperVoice.load(model)
     cfg = SynthesisConfig(length_scale=0.95, noise_scale=0.5, noise_w_scale=0.6)  # a touch brisk, steady
     if "--samples" in sys.argv:

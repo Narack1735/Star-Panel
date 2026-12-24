@@ -118,6 +118,11 @@ for k, t in enumerate(trades, 1):
             cmd = [a.blender, '-b', '--factory-startup', '-P', SCRIPT, '--', png, *files, '--size', a.size, '--samples', a.samples]
         else:
             cmd = [a.blender, '-b', files[0], '-P', SCRIPT, '--', png, *files[1:], '--size', a.size, '--samples', a.samples]
+        # a symbol on the side and a turn of the view, where the export asks (the Storage page's boxes)
+        if t.get('decal'):
+            cmd += ['--decal', os.path.join(a.rewards, t['decal'])]
+        if t.get('turn'):
+            cmd += ['--turn', str(t['turn'])]
         views = [png]
         if t['kind'] == 'armour':
             # from the front and from behind (the backpack shows), in one Blender, side by side after

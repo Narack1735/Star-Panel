@@ -26,7 +26,7 @@ MAGIC = b'SPDATA1\n'
 here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 data = lambda n: os.path.join(here, 'data', n)
 FILES = {n: data(n) for n in ('blueprints.tsv', 'missions.json', 'crafting.json', 'names.tsv', 'rides.tsv', 'vtol.tsv', 'map-data.json',
-                              'map-refineries.js', 'scorg_ships.tsv', 'sc-refinery-data.json', 'sc-refinery-prices.json', 'wikelo.json', 'items.json')}
+                              'map-refineries.js', 'scorg_ships.tsv', 'sc-refinery-data.json', 'sc-refinery-prices.json', 'wikelo.json', 'items.json', 'materials.json', 'rs.json', 'contracts.json', 'keybinds.json', 'qt.json')}
 MAP = os.path.join(here, '..', 'harvestables_report', 'harvestable_map.html')
 key = os.environ.get('STAR_PANEL_DATA_KEY') or os.path.expanduser('~/.config/star-panel-release/data-signing.key')
 
