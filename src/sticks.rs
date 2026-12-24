@@ -39,7 +39,7 @@ impl Device {
     pub fn axis_names(&self) -> Vec<String> {
         if self.in_order {
             const ORDER: [&str; 6] = ["x", "y", "z", "rotx", "roty", "rotz"];
-            return (0..self.axes.len()).map(|k| ORDER.get(k).map(|s| s.to_string()).unwrap_or(format!("slider{}", k - 5))).collect();
+            return (0..self.axes.len()).map(|k| ORDER.get(k).map(|s| s.to_string()).unwrap_or_else(|| format!("slider{}", k - 5))).collect();
         }
         self.axes.iter().map(|a| axis_name(a.0, &self.axes)).collect()
     }
