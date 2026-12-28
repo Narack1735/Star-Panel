@@ -385,7 +385,7 @@ mod tests {
     fn the_figures() {
         let f = figures(ship("ANVL_Liberator").unwrap());
         assert_eq!(f[0], ("Cargo", "400".into(), "SCU", "192 + 128 + 80".into()));
-        assert!(f.iter().any(|x| x.0 == "Quantum range" && x.1 == "141"));
+        assert!(f.iter().any(|x| x.0 == "Quantum range" && x.1.starts_with("455")));
         assert_eq!(f.len(), 8);
         // a suit has none of what it isn't known for
         assert!(figures(ship("ARGO_ATLS").unwrap()).iter().all(|x| x.0 != "Quantum range"));

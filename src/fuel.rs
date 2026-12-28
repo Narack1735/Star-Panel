@@ -126,9 +126,19 @@ pub fn rate_from(burns: &[Burn], stock: Option<&Stock>) -> Option<Rate> {
     (s.tank_scu > 0.0 && s.scu_per_gm > 0.0).then(|| Rate { per_gm: s.scu_per_gm / s.tank_scu, source: Source::Stock(s.drive.clone()), avg_jump_m: None })
 }
 
+/// Within half and twice what the stock drive burns (the drives of one size are within a quarter).
+fn believable(b: &Burn, s: &Stock) -> bool {
+    let x = b.qt_used / (b.distance_m / 1.0e9) / (s.scu_per_gm / s.tank_scu);
+    (0.5..=2.0).contains(&x)
+}
+
 /// The rate for the ship you're in (its class name).
 pub fn rate(class: &str) -> Option<Rate> {
-    let burns = history().lock().unwrap().ships.get(class).cloned().unwrap_or_default();
+    let mut burns = history().lock().unwrap().ships.get(class).cloned().unwrap_or_default();
+    // (up to 1.6.0 a jump cut short was kept with the whole way's distance; no drive is that far off stock)
+    if let Some(s) = stock(class).filter(|s| s.tank_scu > 0.0 && s.scu_per_gm > 0.0) {
+        burns.retain(|b| believable(b, s));
+    }
     rate_from(&burns, stock(class))
 }
 
@@ -167,6 +177,19 @@ mod tests {
         let (need, reach) = jump_check(&r, 41.0e9, 0.26);
         assert!((need - 0.41).abs() < 1e-9);
         assert!((reach - 26.0e9).abs() < 1.0);
+    }
+
+    /// Against jumps recorded in the game (fuel used, distance): MISC Hull B 24.5 % for 94.67 Gm, Argo MOLE
+    /// 23.1 % for 75.26 Gm (MIC-L3 to MIC-L5), Drake Marauder 18.36 % for 33.46 Gm.
+    #[test]
+    fn the_stock_rate_is_what_the_game_burns() {
+        for (ship, used, gm) in [("MISC_Hull_B", 0.245, 94.67), ("ARGO_MOLE", 0.231, 75.26), ("DRAK_Marauder", 0.1836, 33.46)] {
+            let r = rate_from(&[], stock(ship)).unwrap();
+            assert!((r.per_gm * gm / used - 1.0).abs() < 0.04, "{ship}: {} for {used}", r.per_gm * gm);
+            assert!(believable(&Burn { distance_m: gm * 1.0e9, qt_used: used }, stock(ship).unwrap()));
+        }
+        // the cut-short jump 1.6.0 kept
+        assert!(!believable(&Burn { distance_m: 6.76e9, qt_used: 0.00132 }, stock("ARGO_MOLE").unwrap()));
     }
 
     #[test]

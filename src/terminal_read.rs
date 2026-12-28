@@ -93,6 +93,8 @@ pub enum Kind {
     Setup,
     /// an order the refinery is working on
     Processing,
+    /// one that's done and waits to be collected
+    Completed,
 }
 
 /// One line of the order. Amounts in cSCU, as the terminal shows them.
@@ -125,8 +127,8 @@ pub struct Reading {
     pub notes: Vec<String>,
     /// when the picture was taken (its file's time)
     pub taken: u64,
-    /// the terminal's own total of what's to be refined (setup)
-    to_refine: Option<u32>,
+    /// the terminal's own total, in cSCU: what's to be refined (setup), what came out (completed)
+    total: Option<u32>,
 }
 
 // ---------------------------------------------------------------- geometry
@@ -247,6 +249,16 @@ const PROCESSING: Labels = &[
     ("STOP", 639.0, 1825.0), ("COLLECT", 811.0, 1825.0),
 ];
 
+const COMPLETED: Labels = &[
+    ("COMPLETED", 763.0, 52.0), ("WORK", 66.0, 131.0), ("ORDER", 171.0, 130.0), ("DETAILS", 124.0, 192.0), ("MATERIALS", 107.0, 259.0), ("YIELDED", 259.0, 261.0),
+    ("CSCU", 379.0, 260.0), ("QUALITY", 640.0, 259.0), ("YIELD", 825.0, 259.0), ("YIELD", 70.0, 1195.0), ("CSCU", 908.0, 1194.0), ("RESULTS", 127.0, 1331.0),
+    ("WORK", 249.0, 1421.0), ("ORDER", 439.0, 1421.0), ("COMPLETE", 686.0, 1421.0), ("SELECT", 96.0, 1676.0), ("STORAGE", 212.0, 1677.0), ("OPTION", 326.0, 1676.0),
+    ("COLLECT", 739.0, 1833.0),
+];
+
+const PANELS: [(Kind, Labels); 3] = [(Kind::Setup, SETUP), (Kind::Processing, PROCESSING), (Kind::Completed, COMPLETED)];
+const NONE: &str = "No refinery order panel found in this picture. The whole SETUP, PROCESSING or COMPLETED panel has to be in view, not too small.";
+
 /// Letters and digits only, with the ones the reader mixes up made the same.
 fn plain(s: &str) -> String {
     s.to_uppercase()
@@ -339,6 +351,20 @@ fn fit(p: &[(P2, P2)], tol: f64, tries: usize) -> Option<(M3, usize)> {
     found
 }
 
+/// How far from a panel (whose place is `h`) another of these labels is, on the same screen, and how many
+/// of them are there.
+fn moved(words: &[(String, P2)], labels: Labels, h: &M3) -> Option<(P2, usize)> {
+    let flat: Vec<(String, P2)> = words.iter().map(|(t, p)| (t.clone(), map(h, *p))).filter(|w| w.1.0.is_finite() && w.1.1.is_finite()).collect();
+    let by: Vec<(P2, P2)> = pairs(&flat, labels, None).into_iter().map(|(p, l)| ((p.0 - l.0, p.1 - l.1), l)).filter(|(d, _)| d.0.abs() > 0.8 * W || d.1.abs() > 0.8 * H).collect();
+    by.iter()
+        .map(|(c, _)| {
+            let with: Vec<(P2, P2)> = by.iter().filter(|(d, _)| (d.0 - c.0).hypot(d.1 - c.1) < 60.0).copied().collect();
+            let n = with.len() as f64;
+            ((with.iter().map(|w| w.0.0).sum::<f64>() / n, with.iter().map(|w| w.0.1).sum::<f64>() / n), covered(&with))
+        })
+        .max_by_key(|m| m.1)
+}
+
 struct Reader {
     any: OcrEngine,
     number: OcrEngine,
@@ -395,23 +421,59 @@ impl Reader {
         Ok(engine.recognize_text(&input, &lines).map_err(|e| e.to_string())?.into_iter().map(|l| l.map(|l| l.to_string().trim().to_string()).unwrap_or_default()).collect())
     }
 
-    fn find(&self, img: &RgbImage) -> Result<(Kind, M3), String> {
-        const NONE: &str = "No refinery order panel found in this picture. The whole SETUP or PROCESSING panel has to be in view, not too small.";
+    /// The panels in a picture, the clearest first, and how many more there are that can't be read.
+    fn find(&self, img: &RgbImage) -> Result<(Vec<(Kind, M3)>, usize), String> {
         let words = self.words(img)?;
-        let mut best: Option<(f64, Kind, Labels, M3, usize)> = None;
-        for (kind, labels) in [(Kind::Setup, SETUP), (Kind::Processing, PROCESSING)] {
-            if let Some((h, n)) = fit(&pairs(&words, labels, None), 25.0, 4000) {
+        let mut best: Option<(f64, (Kind, Labels), M3, usize)> = None;
+        for (kind, labels) in PANELS {
+            if let Some((h, n)) = fit(&pairs(&words, labels, None), 25.0, 12_000) {
                 let share = n as f64 / labels.len() as f64;
                 if best.as_ref().is_none_or(|b| share > b.0) {
-                    best = Some((share, kind, labels, h, n));
+                    best = Some((share, (kind, labels), h, n));
                 }
             }
         }
-        let (_, kind, labels, mut h, n) = best.filter(|b| b.4 >= 6).ok_or(NONE)?;
-        let mut seen = n;
-        for (near, tol) in [(60.0, 14.0), (25.0, 7.0)] {
-            let flat = flatten(img, &h, (0.0, 0.0, W as u32, H as u32)).ok_or(NONE)?;
-            let (g, m) = fit(&pairs(&self.words(&flat)?, labels, Some(near)), tol, 600).ok_or(NONE)?;
+        let (_, panel, h, _) = best.filter(|b| b.3 >= 6).ok_or(NONE)?;
+        let mut found = vec![self.settle(img, panel, h, 60.0)?];
+        // the terminal's other orders are on the same screen, moved along: look for the labels there
+        let mut lost: Vec<M3> = Vec::new();
+        for _ in 0..12 {
+            let taken = |p: P2| {
+                found.iter().map(|f| &f.1).chain(&lost).any(|h| {
+                    let q = map(h, p);
+                    q.0 > -20.0 && q.0 < W + 20.0 && q.1 > -20.0 && q.1 < H + 20.0
+                })
+            };
+            let free: Vec<(String, P2)> = words.iter().filter(|w| !taken(w.1)).cloned().collect();
+            let next = found
+                .iter()
+                .flat_map(|(_, h)| PANELS.iter().filter_map(|p| moved(&free, p.1, h).map(|(by, n)| (n as f64 / p.1.len() as f64, n, *p, mul(&[1.0, 0.0, -by.0, 0.0, 1.0, -by.1, 0.0, 0.0, 1.0], h)))))
+                .filter(|c| c.1 >= 5)
+                .max_by(|a, b| a.0.total_cmp(&b.0));
+            let Some((_, _, panel, h)) = next else { break };
+            match self.settle(img, panel, h, 90.0) {
+                Ok(f) => found.push(f),
+                Err(_) => lost.push(h),
+            }
+        }
+        Ok((found, lost.len()))
+    }
+
+    /// Put a panel that's been found roughly exactly in its place, and see which kind it is.
+    fn settle(&self, img: &RgbImage, (mut kind, mut labels): (Kind, Labels), mut h: M3, near: f64) -> Result<(Kind, M3), String> {
+        let mut seen = 0;
+        for (k, (near, tol)) in [(near, 14.0), (25.0, 7.0)].into_iter().enumerate() {
+            let words = self.words(&flatten(img, &h, (0.0, 0.0, W as u32, H as u32)).ok_or(NONE)?)?;
+            if k == 1 {
+                // (the kinds share many labels: now that it's straight, the rest tell them apart)
+                let share = |l: Labels| covered(&pairs(&words, l, Some(near))) as f64 / l.len() as f64;
+                for (k, l) in PANELS {
+                    if share(l) > share(labels) {
+                        (kind, labels) = (k, l);
+                    }
+                }
+            }
+            let (g, m) = fit(&pairs(&words, labels, Some(near)), tol, 600).ok_or(NONE)?;
             h = mul(&g, &h);
             seen = m;
         }
@@ -618,11 +680,38 @@ fn choose(v: &Votes, check: Option<&dyn Fn(u32) -> bool>) -> (Option<u32>, bool)
 }
 
 impl Reader {
-    fn read(&self, img: &RgbImage, taken: u64) -> Result<Reading, String> {
-        let (kind, h) = self.find(img)?;
+    /// Every order in the picture, from left to right.
+    fn read(&self, img: &RgbImage, taken: u64) -> Result<Orders, String> {
+        let (mut panels, mut unread) = self.find(img)?;
+        let left = |h: &M3| corners(h).map_or(0.0, |c| c[0].0);
+        panels.sort_by(|a, b| left(&a.1).total_cmp(&left(&b.1)));
+        let (mut list, mut why) = (Vec::new(), None);
+        for (kind, h) in panels {
+            match self.read_panel(img, kind, h, taken) {
+                Ok(r) => list.push(r),
+                Err(e) => {
+                    unread += 1;
+                    why = Some(e);
+                }
+            }
+        }
+        if list.is_empty() {
+            return Err(why.unwrap_or(NONE.into()));
+        }
+        // the station and how busy it is are beside the first one only
+        let station = list.iter().find_map(|r| r.station.clone());
+        let usage = list.iter().find_map(|r| r.usage);
+        for r in &mut list {
+            (r.station, r.usage) = (station.clone(), usage);
+            r.check();
+        }
+        Ok(Orders { list, unread })
+    }
+
+    fn read_panel(&self, img: &RgbImage, kind: Kind, h: M3, taken: u64) -> Result<Reading, String> {
         let flat = flatten(img, &h, (0.0, 0.0, W as u32, H as u32)).ok_or("The panel couldn't be straightened.")?;
         let grey = Grey::of(&flat);
-        let setup = kind == Kind::Setup;
+        let (setup, completed) = (kind == Kind::Setup, kind == Kind::Completed);
         let ys = if setup { grey.lines((105, 812, 430, 1490)) } else { grey.lines((115, 296, 470, 1155)) };
         // names, method, station and capacity, in one go each
         let name_x = if setup { (98, 436) } else { (110, 474) };
@@ -635,13 +724,15 @@ impl Reader {
             .collect();
         let read_names = Self::boxes(&self.any, &flat, &names, 3)?;
         // numbers: every column of every line, with three sizes of box
-        let cols: &[(i32, i32)] = if setup { &[(448, 562), (578, 694), (712, 824)] } else { &[(488, 602), (613, 724), (733, 852), (872, 952)] };
+        let cols: &[(i32, i32)] = if setup { &[(448, 562), (578, 694), (712, 824)] } else if completed { &[(582, 700), (764, 888)] } else { &[(488, 602), (613, 724), (733, 852), (872, 952)] };
         let mid = |i: &Ink| (i.y0 + i.y1) / 2;
         let cells: Vec<Cell> = names.iter().flat_map(|i| cols.iter().map(move |c| (c, mid(i)))).map(|(c, y)| grey.cell((c.0, y - 30, c.1, y + 30), true)).collect();
         let mut extra: Vec<Cell> = Vec::new();
         if setup {
             extra.push(grey.cell((650, 318, 850, 380), true)); // TO REFINE
             extra.push(grey.cell((420, 1495, 884, 1575), false)); // total cost
+        } else if completed {
+            extra.push(grey.cell((480, 1168, 866, 1246), true)); // YIELD, all of it
         }
         let inks: Vec<Ink> = cells.iter().chain(&extra).filter_map(|c| if let Cell::Ink(i) = c { Some(*i) } else { None }).collect();
         let mut tries = Vec::new();
@@ -660,17 +751,20 @@ impl Reader {
             })
             .collect();
         let whole = |v: &Option<Vec<String>>| -> Votes { v.iter().flatten().filter_map(|t| t.trim_matches(['.', ',']).parse().ok()).collect() };
-        let (cost, to_refine) = if setup {
+        let (cost, total) = if setup {
             let cost = texts.pop().flatten();
             let to = texts.pop().flatten();
             let c = cost.iter().flatten().find_map(|t| t.replace(',', "").parse::<f64>().ok().filter(|c| *c > 0.0));
             (c, choose(&whole(&to), None).0)
+        } else if completed {
+            let all = texts.pop().flatten().map(|v| v.iter().map(|t| t.replace([',', '.'], "")).collect());
+            (None, choose(&whole(&all), None).0)
         } else {
             (None, None)
         };
         let time_at = if setup { (560, 1650, 990, 1742) } else { (560, 1385, 990, 1472) };
         let seconds = match grey.cell(time_at, false) {
-            Cell::Ink(i) => Self::boxes(&self.time, &flat, &[i], 3)?.first().and_then(|t| seconds_of(t)),
+            Cell::Ink(i) if !completed => Self::boxes(&self.time, &flat, &[i], 3)?.first().and_then(|t| seconds_of(t)),
             _ => None,
         };
         let method = if setup {
@@ -721,6 +815,10 @@ impl Reader {
                     yields = y;
                     doubt |= d && !inert;
                 }
+            } else if completed {
+                let (y, d) = choose(&whole(&texts[at(1)]), None);
+                (amount, yields) = (None, y);
+                doubt |= d;
             } else {
                 // what's still to do and what's done make the yield (each rounded by itself)
                 let (todo, done) = (choose(&whole(&texts[at(2)]), None).0, choose(&whole(&texts[at(3)]), None).0);
@@ -744,13 +842,80 @@ impl Reader {
         if rows.is_empty() {
             return Err("The order panel was found, but no ores could be read on it.".into());
         }
-        let mut r = Reading { kind, station, method, usage, rows, cost, seconds, notes: Vec::new(), taken, to_refine };
+        let mut r = Reading { kind, station, method, usage, rows, cost, seconds, notes: Vec::new(), taken, total };
         r.check();
         Ok(r)
     }
 }
 
+/// The orders on the terminal's screen.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Orders {
+    pub list: Vec<Reading>,
+    /// more that are there, but cut off or too small to read
+    pub unread: usize,
+}
+
+impl From<Reading> for Orders {
+    fn from(r: Reading) -> Self {
+        Orders { list: vec![r], unread: 0 }
+    }
+}
+
+impl Orders {
+    /// Another picture of the terminal: an order that's here already (its list scrolled) gets its other
+    /// lines, the rest are added. Nothing changes if it can't be told which order is which.
+    fn add(&mut self, new: Orders) -> Result<(), String> {
+        let mut out = self.list.clone();
+        let mut used = vec![false; out.len()];
+        for r in &new.list {
+            let fits: Vec<usize> = (0..used.len()).filter(|&k| !used[k] && out[k].clone().join(r.clone())).collect();
+            let most = fits.iter().map(|&k| out[k].shared(r)).max().unwrap_or(0);
+            let fits: Vec<usize> = fits.into_iter().filter(|&k| out[k].shared(r) == most).collect();
+            let Some(&k) = fits.first() else {
+                if (0..used.len()).any(|k| !used[k] && out[k].apart(r)) {
+                    return Err("This looks like the same order, but no line is in both pictures. Scroll its list a little less and read it again.".into());
+                }
+                out.push(r.clone());
+                continue;
+            };
+            // (orders just alike: all of them on screen again are taken in turn)
+            if fits.len() > new.list.iter().filter(|n| self.list[k].clone().join((*n).clone())).count() {
+                return Err("These lines could be of more than one of the orders here. Save or discard one of them, then read it again.".into());
+            }
+            used[k] = true;
+            out[k].join(r.clone());
+        }
+        (self.list, self.unread) = (out, new.unread);
+        Ok(())
+    }
+}
+
+impl Row {
+    fn same(&self, b: &Row) -> bool {
+        self.ore == b.ore && self.inert == b.inert && self.quality == b.quality && self.amount == b.amount && (self.yields == b.yields || self.yields.is_none() || b.yields.is_none())
+    }
+}
+
 impl Reading {
+    /// How many of its lines are here.
+    fn shared(&self, o: &Reading) -> usize {
+        o.rows.iter().filter(|r| self.rows.iter().any(|s| s.same(r))).count()
+    }
+
+    /// Most likely another part of this order, but with no line in both to be sure by.
+    fn apart(&self, o: &Reading) -> bool {
+        let ends = |r: &Reading| r.seconds.map(|s| s + r.taken);
+        self.kind == o.kind
+            && self.station == o.station
+            && self.shared(o) == 0
+            && match self.kind {
+                Kind::Setup => true,
+                Kind::Completed => self.total == o.total && self.short() && o.short(),
+                Kind::Processing => matches!((ends(self), ends(o)), (Some(a), Some(b)) if a.abs_diff(b) < 90),
+            }
+    }
+
     /// (tests) the user's order at MIC-L1, as the terminal has it
     #[cfg(test)]
     pub fn sample(kind: Kind, taken: u64) -> Self {
@@ -760,24 +925,39 @@ impl Reading {
         if setup {
             rows.push(Row { ore: None, name: "INERT MATERIALS".into(), inert: true, quality: None, amount: Some(334), yields: None, refine: false, doubt: false });
         }
-        let mut r = Reading { kind, station: Some("mic-l1".into()), method: setup.then(|| "dinyx".into()), usage: Some(632), rows, cost: None, seconds: Some(16_860), notes: vec![], taken, to_refine: setup.then_some(2705) };
+        let mut r = Reading { kind, station: Some("mic-l1".into()), method: setup.then(|| "dinyx".into()), usage: Some(632), rows, cost: None, seconds: Some(16_860), notes: vec![], taken, total: setup.then_some(2705) };
         r.check();
         r
     }
 
+    /// (tests) the user's order at MIC-L5, done: the ten lines its list shows scrolled down, of eleven
+    #[cfg(test)]
+    pub fn sample_completed(taken: u64) -> Self {
+        let lines = [("corundum", 504, 776), ("corundum", 665, 89), ("gold", 264, 149), ("gold", 553, 27), ("titanium", 516, 44), ("borase", 584, 7), ("aluminium", 511, 61), ("aslarite", 287, 411), ("aslarite", 575, 36), ("agricium", 588, 20)];
+        let rows = lines.iter().map(|(ore, q, y)| Row { ore: Some((*ore).into()), name: (*ore).into(), inert: false, quality: Some(*q), amount: None, yields: Some(*y), refine: true, doubt: false }).collect();
+        let mut r = Reading { kind: Kind::Completed, station: Some("mic-l5".into()), method: None, usage: Some(122), rows, cost: None, seconds: None, notes: vec![], taken, total: Some(1635) };
+        r.check();
+        r
+    }
+
+    /// A finished order with lines still out of view: less than the terminal's total.
+    pub fn short(&self) -> bool {
+        let sum: u32 = self.rows.iter().filter_map(|r| r.yields).sum();
+        self.kind == Kind::Completed && self.total.is_some_and(|t| sum + (self.rows.len() as u32) < t)
+    }
+
     /// Another picture of the same order (a long list, scrolled): its other lines join this one.
     fn join(&mut self, o: Reading) -> bool {
-        let same = |a: &Row, b: &Row| a.ore == b.ore && a.inert == b.inert && a.quality == b.quality && a.amount == b.amount && (a.yields == b.yields || a.yields.is_none() || b.yields.is_none());
         let clash = |a: &Option<String>, b: &Option<String>| matches!((a, b), (Some(a), Some(b)) if a != b);
-        if self.kind != o.kind || clash(&self.station, &o.station) || self.to_refine != o.to_refine && self.kind == Kind::Setup {
+        if self.kind != o.kind || clash(&self.station, &o.station) || self.total != o.total && self.kind != Kind::Processing {
             return false;
         }
-        // a processing order isn't named by anything but its lines: one has to be in both
-        if self.kind == Kind::Processing && !o.rows.iter().any(|r| self.rows.iter().any(|s| same(s, r))) {
+        // these aren't named by anything but their lines: one has to be in both
+        if self.kind != Kind::Setup && self.shared(&o) == 0 {
             return false;
         }
         for r in o.rows {
-            match self.rows.iter_mut().find(|s| same(s, &r)) {
+            match self.rows.iter_mut().find(|s| s.same(&r)) {
                 Some(s) => {
                     s.yields = s.yields.or(r.yields);
                     s.doubt &= r.doubt;
@@ -813,7 +993,7 @@ impl Reading {
         if self.kind == Kind::Setup {
             let on: Vec<&Row> = self.rows.iter().filter(|r| r.refine).collect();
             let sum: u32 = on.iter().filter_map(|r| r.amount).sum();
-            if let Some(t) = self.to_refine {
+            if let Some(t) = self.total {
                 if sum + (on.len() as u32) < t {
                     n.push(format!("The terminal says {t} cSCU to refine; these lines make {sum}. If the list is longer, scroll it and add another screenshot."));
                 } else if sum > t + on.len() as u32 {
@@ -832,6 +1012,15 @@ impl Reading {
                         n.push(format!("The terminal's time is {}; these amounts would take {}. Check them.", rc::format_duration(s as f64), q.duration));
                     }
                 }
+            }
+        } else if self.kind == Kind::Completed {
+            // each line leaves off its part of a cSCU
+            let sum: u32 = self.rows.iter().filter_map(|r| r.yields).sum();
+            match self.total {
+                Some(t) if self.short() => n.push(format!("The terminal says {t} cSCU came out; these lines make {sum}. Scroll its list and read more to get the rest.")),
+                Some(t) if sum > t => n.push(format!("The terminal says {t} cSCU came out; these lines make {sum}. Check the amounts.")),
+                Some(_) => {}
+                None => n.push("The order's total couldn't be read: make sure every line is here.".into()),
             }
         } else if self.seconds.is_none() {
             n.push("The time remaining couldn't be read.".into());
@@ -854,7 +1043,7 @@ pub enum State {
     Idle,
     /// what it's doing
     Busy(&'static str),
-    Done(Box<Reading>),
+    Done(Box<Orders>),
     Failed(String),
 }
 
@@ -872,7 +1061,7 @@ type Last = Option<(String, &'static str, std::time::Instant)>;
 pub struct Job {
     state: Arc<Mutex<State>>,
     /// what the page is showing to be checked: more of the same order adds to it
-    shown: Mutex<Option<Reading>>,
+    shown: Mutex<Option<Orders>>,
     last: Arc<Mutex<Last>>,
 }
 
@@ -882,19 +1071,22 @@ pub fn job() -> &'static Job {
     J.get_or_init(Job::default)
 }
 
-/// "5 ores", and whether there's something to look at.
-fn summary(r: &Reading) -> (String, &'static str) {
-    let n = r.rows.iter().filter(|r| !r.inert).count();
-    (format!("{n} {}", if n == 1 { "ore" } else { "ores" }), if r.notes.is_empty() { "done" } else { "check" })
+/// "5 ores" (or "2 orders"), and whether there's something to look at.
+fn summary(o: &Orders) -> (String, &'static str) {
+    let n = o.list.iter().flat_map(|r| &r.rows).filter(|r| !r.inert).count();
+    let what = if o.list.len() > 1 { format!("{} orders", o.list.len()) } else { format!("{n} {}", if n == 1 { "ore" } else { "ores" }) };
+    (what, if o.unread == 0 && o.list.iter().all(|r| r.notes.is_empty()) { "done" } else { "check" })
 }
 
 /// What to show after a reading asked for from outside, and what to say of it. `before`: what's waiting
 /// to be checked; `waiting`: that too, if the page hasn't got it yet (it isn't lost if this fails).
-fn outside(read: Result<Reading, String>, before: Option<Reading>, waiting: Option<Reading>) -> (Result<Reading, String>, (String, &'static str)) {
+fn outside(read: Result<Orders, String>, before: Option<Orders>, waiting: Option<Orders>) -> (Result<Orders, String>, (String, &'static str)) {
     match read {
         Ok(r) => {
             let r = match before {
-                Some(mut b) => if b.join(r.clone()) { b } else { r },
+                // (none of it is what's waiting: that was looked at, and this is the terminal now)
+                Some(mut b) if b.list.iter().any(|a| r.list.iter().any(|n| a.clone().join(n.clone()))) => if b.add(r.clone()).is_ok() { b } else { r },
+                Some(_) => r,
                 None => r,
             };
             let s = summary(&r);
@@ -905,13 +1097,13 @@ fn outside(read: Result<Reading, String>, before: Option<Reading>, waiting: Opti
 }
 
 /// Read the game's window as it is now.
-fn read_window(folder: &Path, img: &RgbImage, taken: u64, before: Option<Reading>) -> Result<Reading, String> {
+fn read_window(folder: &Path, img: &RgbImage, taken: u64, before: Option<Orders>) -> Result<Orders, String> {
     let r = Reader::load(folder)?.read(img, taken)?;
     let Some(mut b) = before else { return Ok(r) };
-    b.join(r).then_some(b).ok_or("That's another order. Read one order at a time.".into())
+    b.add(r).map(|()| b)
 }
 
-fn read_all(folder: &Path, files: &[PathBuf], before: Option<Reading>) -> Result<Reading, String> {
+fn read_all(folder: &Path, files: &[PathBuf], before: Option<Orders>) -> Result<Orders, String> {
     let reader = Reader::load(folder)?;
     let mut out = before;
     for f in files {
@@ -924,11 +1116,7 @@ fn read_all(folder: &Path, files: &[PathBuf], before: Option<Reading>) -> Result
         let r = reader.read(&img, taken.min(crate::now_secs())).map_err(|e| if files.len() > 1 { format!("{name}: {e}") } else { e })?;
         match &mut out {
             None => out = Some(r),
-            Some(o) => {
-                if !o.join(r) {
-                    return Err(format!("{name} is of another order. Read one order at a time."));
-                }
-            }
+            Some(o) => o.add(r).map_err(|e| format!("{name}: {e}"))?,
         }
     }
     out.ok_or("No picture was given.".into())
@@ -946,7 +1134,7 @@ impl Job {
     }
 
     /// Read these pictures. `before`: a reading they add to.
-    pub fn start(&self, files: Vec<PathBuf>, before: Option<Reading>) {
+    pub fn start(&self, files: Vec<PathBuf>, before: Option<Orders>) {
         self.work(move |set| {
             set(READING);
             read_all(&models_folder(), &files, before)
@@ -954,7 +1142,7 @@ impl Job {
     }
 
     /// Take a picture of the game's window and read it.
-    pub fn start_window(&self, before: Option<Reading>) {
+    pub fn start_window(&self, before: Option<Orders>) {
         self.work(move |set| {
             set(if crate::capture::chosen() { "Taking the picture…" } else { CHOOSE });
             let img = crate::capture::window()?;
@@ -965,7 +1153,7 @@ impl Job {
     }
 
     /// The page keeps this up to date.
-    pub fn showing(&self, r: Option<&Reading>) {
+    pub fn showing(&self, r: Option<&Orders>) {
         if let Ok(mut s) = self.shown.lock() {
             if s.as_ref() != r {
                 *s = r.cloned();
@@ -1019,7 +1207,7 @@ impl Job {
     }
 
     /// Fetch the models if they're missing, then do the work, which says how far it is.
-    fn work(&self, work: impl FnOnce(&dyn Fn(&'static str)) -> Result<Reading, String> + Send + std::panic::UnwindSafe + 'static) {
+    fn work(&self, work: impl FnOnce(&dyn Fn(&'static str)) -> Result<Orders, String> + Send + std::panic::UnwindSafe + 'static) {
         {
             let Ok(mut s) = self.state.lock() else { return };
             if matches!(*s, State::Busy(_)) {
@@ -1096,7 +1284,7 @@ mod tests {
     #[test]
     fn a_long_order_is_joined_and_checked() {
         let setup = |rows: Vec<Row>, to: u32| {
-            let mut r = Reading { kind: Kind::Setup, station: Some("mic-l1".into()), method: Some("dinyx".into()), usage: Some(80), rows, cost: None, seconds: None, notes: vec![], taken: 5, to_refine: Some(to) };
+            let mut r = Reading { kind: Kind::Setup, station: Some("mic-l1".into()), method: Some("dinyx".into()), usage: Some(80), rows, cost: None, seconds: None, notes: vec![], taken: 5, total: Some(to) };
             r.check();
             r
         };
@@ -1107,13 +1295,13 @@ mod tests {
         assert_eq!((a.rows.len(), a.notes.len()), (3, 0), "{:?}", a.notes);
         assert_eq!(a.batches().iter().map(|b| b.scu).sum::<f64>(), 6.0);
         // asked for by voice or the deck: more of the same order adds to it, another takes its place
-        let shot = |k: Kind| Reading::sample(k, 5);
+        let shot = |k: Kind| Orders::from(Reading::sample(k, 5));
         let (s, p) = (shot(Kind::Setup), shot(Kind::Processing));
         let mut part = s.clone();
-        part.rows.truncate(3);
+        part.list[0].rows.truncate(3);
         let (got, said) = outside(Ok(s.clone()), Some(part), None);
-        assert_eq!((got.unwrap().rows.len(), said), (6, ("5 ores".into(), "done")));
-        assert_eq!(outside(Ok(p.clone()), Some(s.clone()), None).0.unwrap().kind, Kind::Processing);
+        assert_eq!((got.unwrap().list[0].rows.len(), said), (6, ("5 ores".into(), "done")));
+        assert_eq!(outside(Ok(p.clone()), Some(s.clone()), None).0.unwrap().list[0].kind, Kind::Processing);
         let (got, said) = outside(Err("no panel".into()), Some(s.clone()), Some(s.clone()));
         assert_eq!((got.unwrap(), said.1), (s.clone(), "no"), "what was read before isn't lost");
         assert!(outside(Err("no panel".into()), Some(s), None).0.is_err(), "the page has it");
@@ -1123,6 +1311,157 @@ mod tests {
         assert_eq!(choose(&vec![], None), (None, true));
     }
 
+    /// The user's picture of a finished order (not in the repository).
+    #[test]
+    fn reads_a_completed_order() {
+        let f = Path::new(env!("CARGO_MANIFEST_DIR")).join("../OCR Test/Screenshot From 2026-12-28 14-11-39.png");
+        if !f.is_file() || !ready() {
+            return;
+        }
+        let all = Reader::load(&models_folder()).unwrap().read(&image::open(f).unwrap().into_rgb8(), 5).unwrap();
+        assert_eq!((all.list.len(), all.unread), (1, 0));
+        let r = &all.list[0];
+        let want = Reading::sample_completed(5);
+        let lines = |r: &Reading| r.rows.iter().map(|x| (x.ore.clone(), x.quality, x.yields, x.doubt)).collect::<Vec<_>>();
+        assert_eq!(lines(r), lines(&want));
+        assert_eq!((r.kind, &r.station, r.usage, r.total, &r.notes), (want.kind, &want.station, want.usage, want.total, &want.notes));
+    }
+
+    /// The user's finished order with two more beside it on the same screen, made from other pictures: one
+    /// still being processed, and a finished one with other amounts. SC_MADE_UP=<file.png> saves it.
+    #[test]
+    fn reads_every_order_on_the_screen() {
+        let shots = Path::new(env!("CARGO_MANIFEST_DIR")).join("../OCR Test");
+        let open = |n: &str| image::open(shots.join(n)).ok().map(|i| i.into_rgb8());
+        let (Some(done), Some(busy), true) = (open("Screenshot From 2026-12-28 14-11-39.png"), open("Screenshot From 2026-12-24 09-10-49.png"), ready()) else { return };
+        let reader = Reader::load(&models_folder()).unwrap();
+        let whole = (0.0, 0.0, W as u32, H as u32);
+        let (h, g) = (reader.find(&done).unwrap().0[0].1, reader.find(&busy).unwrap().0[0].1);
+        let second = flatten(&busy, &g, whole).unwrap();
+        let mut third = flatten(&done, &h, whole).unwrap();
+        // its first line's yield (776) becomes the third's (149)
+        let ys = Grey::of(&third).lines((115, 296, 470, 1155));
+        let cell = image::imageops::crop_imm(&third, 740, ys[2] as u32 - 28, 170, 56).to_image();
+        image::imageops::replace(&mut third, &cell, 740, ys[0] as i64 - 28);
+        let make = |by: f64| {
+            let mut out = done.clone();
+            for (x, y, p) in out.enumerate_pixels_mut() {
+                let q = map(&h, (x as f64 + 0.5, y as f64 + 0.5));
+                for (k, from) in [&second, &third].into_iter().enumerate() {
+                    let (u, v) = (q.0 - by * (k + 1) as f64, q.1);
+                    if (0.0..W - 1.0).contains(&u) && (0.0..H - 1.0).contains(&v) {
+                        *p = image::imageops::interpolate_bilinear(from, (u - 0.5).max(0.0) as f32, (v - 0.5).max(0.0) as f32).unwrap();
+                    }
+                }
+            }
+            out
+        };
+        let img = make(1060.0);
+        if let Some(f) = std::env::var_os("SC_MADE_UP") {
+            img.save(f).unwrap();
+        }
+        let t = std::time::Instant::now();
+        let all = reader.read(&img, 5).unwrap();
+        println!("{:.1?}", t.elapsed());
+        for r in &all.list {
+            println!("{:?} {:?} {:?}% {:?} {:?} {:?}", r.kind, r.station, r.usage, r.seconds, r.total, r.notes);
+            for x in &r.rows {
+                println!("    {:?} q{:?} {:?} {}", x.ore, x.quality, x.yields, x.doubt);
+            }
+        }
+        assert_eq!(all.list.iter().map(|r| r.kind).collect::<Vec<_>>(), [Kind::Completed, Kind::Processing, Kind::Completed]);
+        assert_eq!(all.unread, 0);
+        assert!(all.list.iter().all(|r| r.station.as_deref() == Some("mic-l5") && r.usage == Some(122)));
+        // a line that's wrong has to be marked
+        let fine = |r: &Reading, want: &[(u32, u32)]| {
+            assert_eq!(r.rows.len(), want.len());
+            r.rows.iter().zip(want).filter(|(x, w)| {
+                let ok = (x.quality, x.yields) == (Some(w.0), Some(w.1));
+                assert!(ok || x.doubt, "wrong and not marked: {x:?}");
+                !ok
+            }).count()
+        };
+        let mut mine: Vec<(u32, u32)> = Reading::sample_completed(5).rows.iter().map(|r| (r.quality.unwrap(), r.yields.unwrap())).collect();
+        assert_eq!(fine(&all.list[0], &mine), 0);
+        mine[0].1 = 149;
+        let wrong = fine(&all.list[1], &[(504, 158), (665, 77), (318, 969), (511, 13), (614, 72)]) + fine(&all.list[2], &mine);
+        assert!(wrong <= 1, "{wrong} lines wrong");
+        assert!(all.list[1].seconds.is_some());
+        // the last one half out of the picture: said, not left out in silence
+        let c = corners(&mul(&[1.0, 0.0, -2120.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], &h)).unwrap();
+        let cut = image::imageops::crop_imm(&img, 0, 0, (c[0].0 + (c[1].0 - c[0].0) * 0.75) as u32, img.height()).to_image();
+        let all = reader.read(&cut, 5).unwrap();
+        assert_eq!((all.list.len(), all.unread), (2, 1));
+    }
+
+    #[test]
+    fn pictures_of_several_orders_are_put_together() {
+        let part = |total: u32, rows: std::ops::Range<usize>, more: u32| {
+            let mut r = Reading::sample_completed(5);
+            r.rows = r.rows[rows].to_vec();
+            for x in &mut r.rows {
+                x.yields = x.yields.map(|y| y + more);
+            }
+            r.total = Some(total);
+            r
+        };
+        let of = |list: Vec<Reading>| Orders { list, unread: 0 };
+        let sizes = |o: &Orders| o.list.iter().map(|r| r.rows.len()).collect::<Vec<_>>();
+        // two orders, each scrolled: the lines go to their own, whatever the sequence
+        let mut o = of(vec![part(1635, 0..6, 0), part(1700, 0..6, 7)]);
+        o.add(of(vec![part(1700, 4..10, 7), part(1635, 5..10, 0)])).unwrap();
+        assert_eq!(sizes(&o), [10, 10]);
+        // one that isn't here yet is added
+        o.add(part(400, 0..3, 90).into()).unwrap();
+        assert_eq!(sizes(&o), [10, 10, 3]);
+        // scrolled past every line it had: not taken for another order
+        let mut o = Orders::from(part(1635, 0..4, 0));
+        let was = o.clone();
+        assert!(o.add(part(1635, 6..10, 0).into()).unwrap_err().contains("Scroll"));
+        assert_eq!(o, was);
+        // two just alike: both again is fine, one alone could be either
+        let mut o = of(vec![part(1635, 0..6, 0), part(1635, 0..6, 0)]);
+        o.add(o.clone()).unwrap();
+        assert_eq!(sizes(&o), [6, 6]);
+        assert!(o.add(part(1635, 3..10, 0).into()).unwrap_err().contains("more than one"));
+        assert_eq!(summary(&o).0, "2 orders");
+    }
+
+    #[test]
+    fn a_completed_order_is_held_against_its_total() {
+        let mut r = Reading::sample_completed(5);
+        assert!(r.notes.len() == 1 && r.notes[0].contains("1635") && r.notes[0].contains("1620") && r.notes[0].contains("Scroll"), "{:?}", r.notes);
+        // scrolled up: the first line joins, and then it's all there
+        let mut top = Reading::sample_completed(9);
+        top.rows.insert(0, Row { quality: Some(287), yields: Some(9), ..top.rows[0].clone() });
+        top.rows.pop();
+        assert!(r.join(top));
+        assert_eq!((r.rows.len(), r.notes.len()), (11, 0), "{:?}", r.notes);
+        let mut other = Reading::sample_completed(9);
+        other.total = Some(900);
+        assert!(!r.join(other), "another order");
+        r.rows[0].yields = Some(976);
+        r.check();
+        assert!(r.notes[0].contains("Check the amounts"));
+        assert!(!r.join(Reading::sample(Kind::Processing, 9)));
+    }
+
+    /// For measuring a screen the reader doesn't know yet: SC_FLAT=<picture>, its panel's corners in
+    /// SC_CORNERS="x,y x,y x,y x,y" (clockwise from the top left). Prints its words' places on the flat
+    /// panel and saves that as SC_FLAT_OUT.
+    #[test]
+    #[ignore = "a tool"]
+    fn measure_a_panel() {
+        let img = image::open(std::env::var("SC_FLAT").unwrap()).unwrap().into_rgb8();
+        let c: Vec<P2> = std::env::var("SC_CORNERS").unwrap().split(' ').map(|p| p.split_once(',').map(|(x, y)| (x.parse().unwrap(), y.parse().unwrap())).unwrap()).collect();
+        let h = solve(&c.into_iter().zip([(0.0, 0.0), (W, 0.0), (W, H), (0.0, H)]).collect::<Vec<_>>()).unwrap();
+        let flat = flatten(&img, &h, (0.0, 0.0, W as u32, H as u32)).unwrap();
+        flat.save(std::env::var("SC_FLAT_OUT").unwrap()).unwrap();
+        for (t, p) in Reader::load(&models_folder()).unwrap().words(&flat).unwrap() {
+            println!("{t:>12} {:.0} {:.0}", p.0, p.1);
+        }
+    }
+
     /// The user's own screenshots (not in the repository) and the models, where they are.
     #[test]
     fn reads_real_terminals() {
@@ -1130,7 +1469,7 @@ mod tests {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         let Some(models) = [models_folder(), home.join(".cache/ocrs")].into_iter().find(|f| f.join(RECOGNISE.name).is_file()) else { return };
         let mut files: Vec<PathBuf> = std::fs::read_dir(shots).into_iter().flatten().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "png")).collect();
-        files.sort();
+        files.sort(); // (the first eight are of one order)
         files.truncate(8);
         if files.len() < 8 {
             return;
@@ -1140,8 +1479,10 @@ mod tests {
         for (k, f) in files.iter().enumerate() {
             let img = image::open(f).unwrap().into_rgb8();
             let t = std::time::Instant::now();
-            let r = reader.read(&img, 1).unwrap_or_else(|e| panic!("{}: {e}", k + 1));
-            println!("{} {:.1?} {:?} {:?} {:?} {:?}% cost {:?} time {:?} to refine {:?} {:?}", k + 1, t.elapsed(), r.kind, r.station, r.method, r.usage, r.cost, r.seconds, r.to_refine, r.notes);
+            let all = reader.read(&img, 1).unwrap_or_else(|e| panic!("{}: {e}", k + 1));
+            assert_eq!((all.list.len(), all.unread), (1, 0), "{}", k + 1);
+            let r = &all.list[0];
+            println!("{} {:.1?} {:?} {:?} {:?} {:?}% cost {:?} time {:?} to refine {:?} {:?}", k + 1, t.elapsed(), r.kind, r.station, r.method, r.usage, r.cost, r.seconds, r.total, r.notes);
             for x in &r.rows {
                 println!("    {:?} {} q{:?} in{:?} out{:?} refine {} {}", x.ore, x.name, x.quality, x.amount, x.yields, x.refine, if x.doubt { "?" } else { "" });
             }
@@ -1157,7 +1498,7 @@ mod tests {
             }
             if k < 3 {
                 assert_eq!(r.idle(), 3.34);
-                assert_eq!(r.to_refine, Some(2705));
+                assert_eq!(r.total, Some(2705));
                 assert_eq!(r.method.as_deref(), Some(if k == 0 { "cormack" } else { "dinyx" }));
             }
             assert_eq!(r.seconds, [None, None, Some(16_860), Some(16_860), Some(16_860), Some(16_800), Some(16_800), Some(16_800)][k]);

@@ -2973,9 +2973,10 @@ impl Cockpit {
                     let x = as_frac(h);
                     row(ui, "Hull", x, level_hull(x), String::new());
                 }
-                let h2 = f(v, "/flight/instruments/hydrogen_fuel").clamp(0.0, 1.0);
-                let eta = self.insights.hydrogen.as_ref().map(|e| format!(" · {} left", e.text)).unwrap_or_default();
-                row(ui, "H2", h2, if h2 < 0.2 { BAD } else { BLUE }, eta);
+                if let Some(h2) = v.pointer("/flight/instruments/hydrogen_fuel").and_then(Value::as_f64).map(|x| x.clamp(0.0, 1.0)) {
+                    let eta = self.insights.hydrogen.as_ref().map(|e| format!(" · {} left", e.text)).unwrap_or_default();
+                    row(ui, "H2", h2, if h2 < 0.2 { BAD } else { BLUE }, eta);
+                }
                 if i(v, "/quantum_travel/state") == 4 {
                     let t = f(v, "/quantum_travel/eta_seconds");
                     ui.label(RichText::new(format!("Quantum · {}", crate::session::dur(t))).size(12.5).strong().color(VIOLET));
@@ -3011,12 +3012,13 @@ fn fuel_strip(ui: &mut Ui, v: &Value, ins: &crate::smart::Insights) {
         // two equal columns that never exceed the plate (a wider strip widened the column)
         ui.columns(2, |cols| {
             for (ui, (k, key, col)) in cols.iter_mut().zip([("H2", "hydrogen_fuel", BLUE), ("QT", "quantum_fuel", VIOLET)]) {
-                let x = f(v, &format!("/flight/instruments/{key}")).clamp(0.0, 1.0);
+                let known = v.pointer(&format!("/flight/instruments/{key}")).and_then(Value::as_f64);
+                let x = known.unwrap_or(0.0).clamp(0.0, 1.0);
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.horizontal(|ui| {
                     ui.label(label(k));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(RichText::new(format!("{:.0}%", x * 100.0)).size(12.5).strong());
+                        ui.label(RichText::new(if known.is_some() { format!("{:.0}%", x * 100.0) } else { "—".into() }).size(12.5).strong());
                         if key == "hydrogen_fuel" {
                             if let Some(e) = &ins.hydrogen {
                                 ui.label(RichText::new(format!("{} left", e.text)).size(11.0).strong().color(eta_color(e.level)));
@@ -3024,7 +3026,8 @@ fn fuel_strip(ui: &mut Ui, v: &Value, ins: &crate::smart::Insights) {
                         }
                     });
                 });
-                bar_flashing(ui, x, if x < 0.2 { BAD } else { col }); // flashes at 15 %
+                // (not known with the engines off: empty, no warning)
+                if known.is_some() { bar_flashing(ui, x, if x < 0.2 { BAD } else { col }) } else { bar(ui, 0.0, col) } // flashes at 15 %
             }
         });
     });
@@ -3461,9 +3464,9 @@ fn quantum_panel(ui: &mut Ui, v: Option<&Value>, sess: &crate::session::Session,
             let state = i(v, &format!("{q}/state"));
             let remaining = v.pointer(&format!("{q}/remaining_distance_m")).and_then(Value::as_f64);
             if state == 4 {
-                // progress from the distance the jump started with
-                if let (Some(rem), Some((_, Some(planned)))) = (remaining, sess.jump_now()) {
-                    bar(ui, (1.0 - rem / planned.max(1.0)).clamp(0.0, 1.0), VIOLET);
+                // progress: what's behind you of the whole way
+                if let (Some(rem), Some((_, gone))) = (remaining, sess.jump_now()) {
+                    bar(ui, (gone / (gone + rem).max(1.0)).clamp(0.0, 1.0), VIOLET);
                 }
             } else {
                 for (k, key) in [("Spool", "spool_ratio"), ("Calibration", "calibration_ratio")] {
@@ -3483,6 +3486,9 @@ fn quantum_panel(ui: &mut Ui, v: Option<&Value>, sess: &crate::session::Session,
             }
             if let Some(d) = remaining {
                 items.push(("Remaining", dist(d)));
+            }
+            if let Some((_, gone)) = sess.jump_now().filter(|(_, m)| state == 4 && *m > 0.0) {
+                items.push(("Covered", dist(gone)));
             }
             if !items.is_empty() {
                 grid(ui, 2, &items, |ui, (k, val)| kv(ui, k, big(val.clone(), 15.0, TEXT)));
@@ -3527,7 +3533,7 @@ fn quantum_panel(ui: &mut Ui, v: Option<&Value>, sess: &crate::session::Session,
             ];
             grid(ui, 2, &items, |ui, (k, v)| kv(ui, k, RichText::new(v.clone()).size(13.0).strong()));
             if let Some(j) = sess.jumps.last() {
-                ui.label(RichText::new(format!("Last jump{}: {} · {}{}", if j.to.is_empty() { String::new() } else { format!(" to {}", j.to) }, dur(j.secs), dist(j.distance_m), if j.qt_used > 0.0 { format!(" · QT {:.0}%", j.qt_used * 100.0) } else { String::new() })).size(11.5).color(DIM));
+                ui.label(RichText::new(format!("Last jump{}: {} · {}{}", if j.to.is_empty() { String::new() } else { format!(" to {}", j.to) }, dur(j.secs), if j.estimated { "~" } else { "" }.to_string() + &dist(j.distance_m), if j.qt_used > 0.0 { format!(" · QT {:.0}%", j.qt_used * 100.0) } else { String::new() })).size(11.5).color(DIM));
             }
             if let Some(fl) = sess.flights.last() {
                 ui.label(RichText::new(format!("Last flight: {} · {} · H2 {:.0}%", dur(fl.secs), dist(fl.distance_m), fl.h2_used * 100.0 + 0.0)).size(11.5).color(DIM));
@@ -3562,7 +3568,14 @@ fn fuel_range(ui: &mut Ui, v: &Value, sess: &crate::session::Session, ins: &crat
     let qt = v.pointer("/flight/instruments/quantum_fuel").and_then(Value::as_f64).map(|x| x.clamp(0.0, 1.0));
     let h2 = v.pointer("/flight/instruments/hydrogen_fuel").and_then(Value::as_f64).map(|x| x.clamp(0.0, 1.0));
     if qt.is_none() && h2.is_none() {
+        // parked with the engines off: the game says nothing of the tanks, but a full one is known
+        if let Some(r) = crate::fuel::rate(s(v, "/class_name")) {
+            ui.add(Label::new(RichText::new(format!("A full QT tank gets you ~{:.0} Gm. What's in it shows once the engines are on.", 1.0 / r.per_gm)).size(11.5).color(DIM)).wrap());
+        }
         return;
+    }
+    if b(v, "/flight/instruments/fuel_held") {
+        ui.label(RichText::new("Engines off: as it was when they last ran").size(10.5).color(FAINT));
     }
     let rate = crate::fuel::rate(s(v, "/class_name"));
     ui.add_space(2.0);

@@ -307,9 +307,9 @@ def record(f, suit=False):
         o['h2'] = round(s['h2'], 2)
     qd = next((i['cls'] for _, i, _ in flat(entries(r)) if i['type'] == 'QuantumDrive'), None)
     if qd and s['qt']:
-        m, u = re.search(r'\bdriveSpeed="([^"]+)"', raw[qd]), re.search(r'quantumFuelRequirement="([^"]+)"', raw[qd])
+        m, u = re.search(r'\bdriveSpeed="([^"]+)"', raw[qd]), re.search(r'resource="QuantumFuel">\s*<resourceAmountPerSecond>\s*<SMicroResourceUnit microResourceUnits="([^"]+)"', raw[qd])  # (see gen_qt.py)
         if m and u and float(u[1]) > 0:
-            o['qt'] = {'gm': round(s['qt'] / float(u[1]), 1), 'kms': round(float(m[1]) / 1000), 'scu': round(s['qt'], 2)}
+            o['qt'] = {'gm': round(s['qt'] / float(u[1]) * 1000, 1), 'kms': round(float(m[1]) / 1000), 'scu': round(s['qt'], 2)}
     o['weapons'] = [[n, *k[1:]] for k, n in sorted(w.items(), key=lambda x: (x[0][0], -x[0][3], x[0][1]))]
     o['parts'] = [[n, *k[1:]] for k, n in sorted(comps.items())]
     return o

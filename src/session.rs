@@ -52,6 +52,8 @@ pub struct Jump {
     /// quantum fuel burned, as a fraction of a full tank
     pub qt_used: f64,
     pub distance_m: f64,
+    /// worked out from the fuel: the game didn't say how far it was
+    pub estimated: bool,
     pub to: String,
 }
 
@@ -61,8 +63,20 @@ struct Open {
     qt: Option<f64>,
     dist: f64,
     place: String,
-    planned_m: Option<f64>, // 5.0: distance the game says the jump is
+    /// a jump: on its way (not just aligning), how far it's come, and what the game last said is left and when
+    went: bool,
+    covered: f64,
+    left: Option<(f64, Instant)>,
 }
+
+impl Open {
+    fn new(at: Instant, h2: Option<f64>, qt: Option<f64>, dist: f64, place: String) -> Self {
+        Open { at, h2, qt, dist, place, went: false, covered: 0.0, left: None }
+    }
+}
+
+/// Nothing jumps this fast (m/s): a bigger step in the distance left is another leg or place, not travel.
+const JUMP_TOP: f64 = 1.0e9;
 
 #[derive(Default)]
 pub struct Session {
@@ -94,6 +108,7 @@ pub struct Session {
 
     flight: Option<Open>,
     jump: Option<Open>,
+    last_qt: Option<f64>,
     /// when the last jump ended, until you land (how long landing after a jump takes)
     arrived: Option<Instant>,
     landed: Option<bool>,
@@ -376,9 +391,9 @@ impl Session {
         (self.server_fps.1 > 0).then(|| self.server_fps.0 / self.server_fps.1 as f64)
     }
 
-    /// The jump in progress: (seconds so far, planned distance from the game if known).
-    pub fn jump_now(&self) -> Option<(f64, Option<f64>)> {
-        self.jump.as_ref().map(|o| (o.at.elapsed().as_secs_f64(), o.planned_m))
+    /// The jump in progress: (seconds so far, metres covered so far).
+    pub fn jump_now(&self) -> Option<(f64, f64)> {
+        self.jump.as_ref().map(|o| (o.at.elapsed().as_secs_f64(), o.covered))
     }
 
     pub fn trail(&self) -> &[String] {
@@ -701,7 +716,7 @@ impl Session {
             let landed = ins.landed || v.pointer("/flight/state/is_landed").and_then(Value::as_bool).unwrap_or(false);
             match (self.landed, landed) {
                 (Some(true), false) => {
-                    self.flight = Some(Open { at: now, h2, qt, dist: self.distance_m, place: here.clone(), planned_m: None });
+                    self.flight = Some(Open::new(now, h2, qt, self.distance_m, here.clone()));
                     self.log(if here.is_empty() { "Took off".into() } else { format!("Took off from {here}") });
                 }
                 (Some(false), true) => {
@@ -743,32 +758,67 @@ impl Session {
             self.arrived = None;
         }
         if ins.quantum && !self.quantum {
-            let dest = vs.map(|v| text(v, "/quantum_travel/destination/display_name").to_string()).unwrap_or_default();
-            let planned = vs.and_then(|v| num(v, "/quantum_travel/remaining_distance_m"));
-            self.jump = Some(Open { at: now, h2, qt, dist: self.distance_m, place: dest, planned_m: planned });
+            self.jump = Some(Open::new(now, h2, qt, self.distance_m, String::new()));
+        }
+        if let (true, Some(o), Some(v)) = (ins.quantum, &mut self.jump, vs) {
+            let state = v.pointer("/quantum_travel/state").and_then(Value::as_i64);
+            let going = state.is_none_or(|s| s == 4) || num(v, "/flight/instruments/speed").is_some_and(|s| s.abs() > crate::smart::QUANTUM_SPEED);
+            if going && !o.went {
+                // the jump starts here, not when it began to align
+                (o.went, o.at, o.h2, o.qt, o.dist) = (true, now, h2, qt, self.distance_m);
+            }
+            let dest = text(v, "/quantum_travel/destination/display_name");
+            if !dest.is_empty() {
+                o.place = dest.to_string();
+            }
+            // what the game says is left goes down as you travel. It can come late, start again for
+            // the next leg, or miss out: only the way it goes down counts.
+            if let Some(left) = num(v, "/quantum_travel/remaining_distance_m").filter(|l| l.is_finite() && *l > 0.0) {
+                if let Some((was, at)) = o.left.filter(|_| o.went) {
+                    let step = was - left;
+                    if step > 0.0 && step <= JUMP_TOP * (now.duration_since(at).as_secs_f64() + 0.1) {
+                        o.covered += step;
+                    }
+                }
+                o.left = Some((left, now));
+            }
+            o.qt = o.qt.or(qt);
         } else if !ins.quantum && self.quantum {
-            if let Some(o) = self.jump.take() {
-                let travelled = self.distance_m - o.dist;
+            // (only aligned, then called off: no jump)
+            if let Some(o) = self.jump.take().filter(|o| o.went) {
+                let mut travelled = (self.distance_m - o.dist).max(o.covered);
+                let used = match (o.qt, qt.or(self.last_qt)) { (Some(a), Some(b)) => (a - b).max(0.0), _ => 0.0 };
+                // the fuel says it was much further: the game left the distance out
+                let by_fuel = crate::fuel::rate(&self.vehicle_class).filter(|_| used > 0.0005).map_or(0.0, |r| used / r.per_gm * 1.0e9);
+                let estimated = by_fuel > travelled * 2.0;
+                if estimated {
+                    travelled = by_fuel;
+                }
                 let j = Jump {
                     secs: now.duration_since(o.at).as_secs_f64(),
                     h2_used: match (o.h2, h2) { (Some(a), Some(b)) => (a - b).max(0.0), _ => 0.0 },
-                    qt_used: match (o.qt, qt) { (Some(a), Some(b)) => (a - b).max(0.0), _ => 0.0 },
-                    distance_m: o.planned_m.filter(|p| *p > travelled).unwrap_or(travelled),
+                    qt_used: used,
+                    distance_m: travelled,
+                    estimated,
                     to: o.place,
                 };
                 self.log(format!(
-                    "Quantum jump{}: {}, {}{}",
+                    "Quantum jump{}: {}, {}{}{}",
                     if j.to.is_empty() { String::new() } else { format!(" to {}", j.to) },
                     dur(j.secs),
+                    if j.estimated { "~" } else { "" },
                     dist(j.distance_m),
                     if j.qt_used > 0.0 { format!(", QT {:.0}%", j.qt_used * 100.0) } else { String::new() }
                 ));
-                crate::fuel::record(&self.vehicle_class, crate::fuel::Burn { distance_m: j.distance_m, qt_used: j.qt_used }, self.save);
+                if !j.estimated {
+                    crate::fuel::record(&self.vehicle_class, crate::fuel::Burn { distance_m: j.distance_m, qt_used: j.qt_used }, self.save);
+                }
                 self.arrived = Some(now);
                 self.jumps.push(j);
             }
         }
         self.quantum = ins.quantum;
+        self.last_qt = qt.or(self.last_qt);
     }
 
     /// Minutes of flying left in the H2 tank at the rate it fell over the last 10 minutes of samples
@@ -1043,6 +1093,43 @@ mod tests {
         s.update_at(&live(1_500), &ins, at(1));
         s.awards(&json!({ "awards": [[s.started_unix + 30, 1, 500]] }));
         assert_eq!(s.earnings(), Some(500));
+    }
+
+    /// The game's distance left can be missing at the start, begin again for the next leg, or not be
+    /// sent at all: on 24 Dec 2026 five of six jumps in the MOLE were counted as 0 m.
+    #[test]
+    fn a_jump_is_as_far_as_the_distance_left_goes_down() {
+        let t0 = Instant::now();
+        // runs (seconds, quantum state, distance left in Gm, fuel) and gives the jumps
+        let run = |class: &str, steps: &[(f64, i64, Option<f64>, f64)]| {
+            let mut s = Session::new(false);
+            let mut ins = crate::smart::Insights::default();
+            for (t, state, left, qt) in steps {
+                let v = json!({ "name": "X", "class_name": class, "flight": { "state": { "is_landed": false }, "instruments": { "speed": 0.0, "hydrogen_fuel": 0.9, "quantum_fuel": qt } },
+                    "quantum_travel": { "state": state, "destination": left.map(|_| json!({ "display_name": "MIC-L5" })), "remaining_distance_m": left.map(|g| g * 1.0e9) } });
+                ins.quantum = matches!(state, 3 | 4);
+                s.update_at(&frame(json!({}), Some(v), &[], 0), &ins, t0 + Duration::from_secs_f64(*t));
+            }
+            s.jumps
+        };
+        // nothing said while it starts; then 75 Gm in two legs, the second starting again
+        let mut steps = vec![(0.0, 3, None, 0.80), (4.0, 4, None, 0.80), (5.0, 4, Some(0.0), 0.80)];
+        steps.extend((0..=100).map(|k| (6.0 + k as f64, 4, Some(30.0 - 0.3 * k as f64).filter(|g| *g > 0.0), 0.80 - 0.0009 * k as f64)));
+        steps.extend((0..=150).map(|k| (107.0 + k as f64, 4, Some(45.001 - 0.3 * k as f64), 0.71 - 0.0009 * k as f64)));
+        steps.push((258.0, 2, None, 0.575));
+        let j = run("ARGO_MOLE", &steps);
+        assert_eq!(j.len(), 1);
+        assert!((j[0].distance_m / 1.0e9 - 74.7).abs() < 0.5 && !j[0].estimated, "{:?}", j[0]);
+        assert_eq!((j[0].to.as_str(), j[0].secs.round()), ("MIC-L5", 254.0));
+        // pulled out halfway: only what was flown
+        let j = run("ARGO_MOLE", &[(0.0, 3, Some(6.76), 0.9), (3.0, 4, Some(6.76), 0.9), (4.0, 4, Some(6.5), 0.899), (5.0, 4, Some(6.3), 0.8985), (6.0, 5, None, 0.8985)]);
+        assert!((j[0].distance_m / 1.0e9 - 0.46).abs() < 0.01, "{:?}", j[0]);
+        // no distance all the way: from the fuel, and marked so (16.1 % of a MOLE's tank is about 52 Gm)
+        // (the MOTH has the MOLE's drive and tank, and no jumps of its own from above)
+        let j = run("ARGO_MOTH", &[(0.0, 4, None, 0.616), (100.0, 4, None, 0.55), (211.0, 2, None, 0.455)]);
+        assert!(j[0].estimated && (j[0].distance_m / 1.0e9 - 51.5).abs() < 0.5, "{:?}", j[0]);
+        // aligned and called off: no jump
+        assert!(run("ARGO_MOLE", &[(0.0, 3, Some(40.0), 0.6), (5.0, 3, Some(40.0), 0.6), (9.0, 2, None, 0.6)]).is_empty());
     }
 
     #[test]

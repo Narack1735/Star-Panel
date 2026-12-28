@@ -9,12 +9,16 @@ Where it comes from:
                                    loadout's ports: itemPortName="hardpoint_quantum_drive"
                                    entityClassName="QDRV_JUST_S01_Goliath_SCItem", and the quantum
                                    fuel tank port(s) (hardpoint_quantum_fuel_tank...)
-  entities/scitem/ships/quantumdrive/*.xml   quantumFuelRequirement="0.0058" (SCU per Gm)
+  entities/scitem/ships/quantumdrive/*.xml   <consumption resource="QuantumFuel"> microResourceUnits="5":
+                                   millionths of an SCU per Mm (1,000 km), so thousandths of an SCU per Gm.
+                                   (Measured 2026-12: Hull B 0.26 % of its tank per Gm, MOLE 0.31 %, and the
+                                   game log's "fuel estimate" for a route is this times its length. The
+                                   quantumFuelRequirement beside it isn't used by the game any more.)
   entities/scitem/ships/fueltanks/qtnk_*.xml standardCargoUnits="0.9" (the tank's SCU)
 A port names its item, or (some ships) points to its record by id (entityClassReference).
 The ship's key is its class name, which telemetry sends as vehicle class_name.
 
-Output: {"schema": 1, "ships": {"MISC_Prospector": {"drive": "Goliath", "scu_per_gm": 0.0058, "tank_scu": 0.9}}}
+Output: {"schema": 1, "ships": {"MISC_Prospector": {"drive": "Goliath", "scu_per_gm": 0.005, "tank_scu": 0.9}}}
 """
 import glob, json, os, re, sys
 
@@ -38,11 +42,11 @@ def cls(text):
 drives = {}
 for f in glob.glob(R('entities', 'scitem', 'ships', 'quantumdrive', '*.xml')):
     s = open(f, encoding='utf-8', errors='replace').read()
-    c, m = cls(s), re.search(r'quantumFuelRequirement="([0-9.eE+-]+)"', s)
+    c, m = cls(s), re.search(r'resource="QuantumFuel">\s*<resourceAmountPerSecond>\s*<SMicroResourceUnit microResourceUnits="([0-9.eE+-]+)"', s)
     if c and m and float(m.group(1)) > 0:
         # the drive's name: the last part of the class ("QDRV_JUST_S01_Goliath_SCItem" -> "Goliath")
         name = re.sub(r'_SCItem$', '', c, flags=re.I).split('_')[-1]
-        drives[c.lower()] = (name, float(m.group(1)))
+        drives[c.lower()] = (name, float(m.group(1)) / 1000)
         if ref(s):
             drives[ref(s)] = drives[c.lower()]
 

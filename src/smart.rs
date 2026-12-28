@@ -186,6 +186,8 @@ fn lit(vs: &Value, key: &str) -> bool {
 
 /// After the shields are switched back on, their level is no sign of a fight for this long.
 const SHIELDS_SETTLE: Duration = Duration::from_secs(6);
+/// Shields have to be falling this long to be the sign of a fight.
+const SHIELDS_SURE: Duration = Duration::from_millis(500);
 const COMBAT_HOLD: Duration = Duration::from_secs(60); // "In combat" lasts this long after the last sign
 const SHORT_HOLD: Duration = Duration::from_secs(3);
 const TAKEOFF_WINDOW: Duration = Duration::from_secs(60); // landed this recently
@@ -195,7 +197,7 @@ const SETTLE: Duration = Duration::from_secs(2); // gear down and still this lon
 const NO_AIR: f64 = 1.0e-4; // atmospheric density at or below this: no atmosphere
 /// Radar altitude callout heights, metres, said once each while descending.
 pub const RADAR_CALLOUTS: [u32; 9] = [500, 400, 300, 200, 100, 50, 20, 10, 5];
-const QUANTUM_SPEED: f64 = 20_000.0; // m/s; far above any SCM/NAV speed
+pub const QUANTUM_SPEED: f64 = 20_000.0; // m/s; far above any SCM/NAV speed
 /// "Arriving" this many seconds before the end of a quantum jump (from the game's ETA).
 const ARRIVE_LEAD: f64 = 10.0;
 
@@ -212,6 +214,8 @@ pub struct Insights {
     combat_until: Option<Instant>,
     /// when the shields (or the ship) were last seen switched off: their fall then is no fight
     shields_off_at: Option<Instant>,
+    /// since when they've been falling with nothing switched off
+    shields_fall_at: Option<Instant>,
     landing_until: Option<Instant>,
     quantum_until: Option<Instant>,
     last_landed: Option<Instant>,
@@ -430,11 +434,18 @@ impl Insights {
         // shields switched off on purpose (generators, emitters or the whole ship) fade by
         // themselves: that isn't a sign of a fight, then or for a few seconds after they're back on
         let off = |k: &str| vs.and_then(|v| v.pointer(&format!("/power/{k}"))).and_then(Value::as_bool) == Some(false);
-        if off("shield_generators") || off("shield_emitters") || off("powerplants") {
+        // in NAV (chosen to quantum travel) the ship takes them down itself, whatever the switches say
+        let nav = vs.is_some_and(|v| v.pointer("/master_mode/mode").and_then(Value::as_i64) == Some(1) || matches!(v.pointer("/quantum_travel/state").and_then(Value::as_i64), Some(3 | 4)));
+        if nav || off("shield_generators") || off("shield_emitters") || off("powerplants") {
             self.shields_off_at = Some(now);
         }
         let switched_off = self.shields_off_at.is_some_and(|at| now.duration_since(at) < SHIELDS_SETTLE);
-        let shields_dropping = !switched_off && dropping(&self.shield, shield, 0.03);
+        // (for a moment first: their level can fall a frame or two before the mode or switch is said)
+        let falling = !switched_off && dropping(&self.shield, shield, 0.03);
+        if !falling {
+            self.shields_fall_at = None;
+        }
+        let shields_dropping = falling && now.duration_since(*self.shields_fall_at.get_or_insert(now)) >= SHIELDS_SURE;
         let hull_dropping = dropping(&self.hull, hull, 0.01);
         let hurt = dropping(&self.health, health, 0.02);
         // time until shields / hull are gone, over the last 10 s; kept 5 s after the fall stops
@@ -874,7 +885,32 @@ mod tests {
         let mut hit = Insights::default();
         hit.update_at(&shields(1.0, true), t0);
         hit.update_at(&shields(0.8, true), t0 + Duration::from_secs(1));
+        assert!(!hit.combat, "not on the first look");
+        hit.update_at(&shields(0.7, true), t0 + Duration::from_millis(1600));
         assert!(hit.combat && hit.combat_sign == "shields dropping");
+        // choosing quantum mode takes the shields down (MOLE at MIC-L2, 28 Dec 2026): no fight, not even
+        // if the level falls before the mode changes, or the switches say they're on
+        for switches in [true, false] {
+            let mut nav = Insights::default();
+            let ship = |level: f64, mode: i64, on: bool| frame(json!({}), Some(json!({ "class_name": "ARGO_MOLE", "health": 1.0, "shields": { "level": level, "faces": [level] },
+                "power": { "powerplants": true, "shield_generators": on, "shield_emitters": on }, "master_mode": { "mode": mode, "spooled": false }, "quantum_travel": { "state": 2 } })), None);
+            let at = |ms: u64| t0 + Duration::from_millis(ms);
+            nav.update_at(&ship(1.0, 2, true), at(0));
+            for (ms, level, mode) in [(50, 0.99, 2), (300, 0.96, 2), (350, 0.95, 1), (1300, 0.86, 1), (3300, 0.62, 1), (6400, 0.25, 1), (8400, 0.0, 1), (20_000, 0.0, 1)] {
+                nav.update_at(&ship(level, mode, mode == 2 || switches), at(ms));
+                assert!(!nav.combat && nav.threat == Level::Calm && nav.shields_eta.is_none(), "{ms} ms: {} {}", nav.combat_sign, nav.threat_reason);
+            }
+            // back to SCM: they come up again
+            for (ms, level) in [(21_000, 0.05), (24_000, 0.4), (29_000, 0.9), (31_000, 1.0)] {
+                nav.update_at(&ship(level, 2, true), at(ms));
+                assert!(!nav.combat, "{ms} ms");
+            }
+            // being shot at in NAV still counts
+            let mut v = ship(0.0, 1, false);
+            v["sections"]["vehicle"]["data"]["state"]["annunciators"] = json!({ "hit": 6 });
+            nav.update_at(&v, at(32_000));
+            assert!(nav.combat);
+        }
         // firing your own guns counts as combat
         let firing = frame(json!({}), Some(json!({ "class_name": "ANVL_Arrow" })), Some(json!({ "gunfire": 0.4 })));
         ins.update_at(&firing, t0 + Duration::from_secs(63));

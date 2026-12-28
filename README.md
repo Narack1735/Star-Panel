@@ -95,6 +95,8 @@ fit a 1080p screen without scrolling. **Reset to default** brings back the stand
   window shows the vehicle's picture and name, your vitals and surroundings, and what you can mine
   with it (ROC: ground vehicle mining, ATLS GEO: hand mining).
 - **Quantum**: destination, ETA, spool, master mode, plus a trip log (distance, flights, jumps).
+  Shows how far the fuel in your tank gets you. If the game doesn't say how long a jump was, it's worked
+  out from the fuel it took and marked **~**. With the engines off, the fuel shown is the last reading.
 - **Resources here**: what the harvestable map lists where you are (ship mining, hand mining,
   salvage), with the best refinery for each ore. **Map** opens the map at that place in its own
   window. Among a Lagrange point's rocks the game names only the star, so the place you last left or
@@ -178,9 +180,15 @@ check. Nothing is used until you click:
 - **An order being set up:** **Fill in the job setup** puts in the station, method, ores, idle material and usage.
 - **An order being processed:** **Start its countdown** adds it to your jobs, with its yield and
   qualities ready for storage. Reading the same order again puts its time right.
+- **A completed order:** **Collected: save it to Storage** puts what came out into Storage, and clears its
+  countdown if it was in your jobs. Read it before you collect it in the game. The lines are checked
+  against the terminal's total, so you're told if there's more to scroll to.
+- **Several orders on one screen:** each is read and shown by itself, with its own button, so you save only the
+  ones you pick up. When all of them are finished and nothing needs checking, **Save all to Storage** does them
+  in one go. **Undo** takes them back one at a time. If one is cut off or too small to read, you're told.
 
 The figures are checked against each other and the calculator, and a line that doesn't add up is
-amber: click a figure to correct it. The whole SETUP or PROCESSING panel has to be in view and not too small. For a list longer
+amber: click a figure to correct it. The whole SETUP, PROCESSING or COMPLETED panel has to be in view and not too small. For a list longer
 than the terminal shows, scroll it and click **Read more** (or **Add another…** for a screenshot). The first time,
 it downloads a text reader (12 MB). Pictures are read on your PC and sent nowhere.
 
@@ -194,8 +202,10 @@ to add the rest. On Linux, click **Read the terminal** in the window once first,
 Keep track of the materials you hold, with their quality. It's in the Refinery view and beside
 every recipe in the craft view.
 
-- **Yield to storage**: a job you start keeps its yield. Once it's ready, type each ore's quality
-  (200 to 1000), tick the ones you want and save them.
+- **Refinery jobs**: a job you start keeps its yield. When you've picked it up, press **Collected**, on the
+  Refinery page or the main window's job list: its ores go into Storage. If an ore's quality (200 to
+  1000) isn't known, it asks first. **Discard** clears a job without saving (you sold it, say), and **Undo**
+  brings either back.
 - **Add what you have** by hand: ore, gems (counted in pieces) and anything else a recipe uses.
 - Amounts can be corrected or removed at any time. Star-Panel can't read your inventory from the
   game, so it knows only what you save here.
@@ -593,7 +603,7 @@ How it behaves:
 - **In combat** turns on with RADR / MISL / HIT warnings, shields or hull dropping, or your own
   guns firing, and stays on for 60 s after the last sign. The game's own "combat" operator mode
   isn't a sign: the game is in it for all ordinary flying with guns selected. It's the **Guns mode**
-  state, for a page of its own.
+  state, for a page of its own. Neither are shields that go down because you chose quantum mode (NAV).
 - Press the Auto profile key to pause or resume switching.
 - After you pick the same page by hand three times in the same situation, the key shows
   **rule idea**: one click in its settings adds that rule.

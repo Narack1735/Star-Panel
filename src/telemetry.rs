@@ -215,6 +215,26 @@ fn settle_vtol(class: &str, ship: &str, st: &mut serde_json::Map<String, Value>)
     }
 }
 
+/// With its engines off the game sends no quantum fuel and 0 hydrogen, whatever is in the tanks: keep
+/// what this ship last had ("fuel_held"), or say nothing if that isn't known.
+fn settle_fuel(ship: &str, st: &mut serde_json::Map<String, Value>) {
+    static LAST: Mutex<Option<(String, Value, Value)>> = Mutex::new(None);
+    let engines = st.get("power").and_then(|p| p.get("engines")).and_then(Value::as_bool);
+    let Some(f) = st.get_mut("flight").and_then(|f| f.get_mut("instruments")).and_then(Value::as_object_mut) else { return };
+    let Ok(mut last) = LAST.lock() else { return };
+    let (h2, qt) = (f.get("hydrogen_fuel").cloned().unwrap_or(Value::Null), f.get("quantum_fuel").cloned().unwrap_or(Value::Null));
+    if engines != Some(false) || !qt.is_null() || h2.as_f64().is_some_and(|x| x > 0.0) {
+        if !qt.is_null() || h2.as_f64().is_some_and(|x| x > 0.0) {
+            *last = Some((ship.to_string(), h2, qt));
+        }
+        return;
+    }
+    let (h2, qt) = last.as_ref().filter(|l| l.0 == ship).map_or((Value::Null, Value::Null), |l| (l.1.clone(), l.2.clone()));
+    f.insert("fuel_held".into(), json!(!h2.is_null()));
+    f.insert("hydrogen_fuel".into(), h2);
+    f.insert("quantum_fuel".into(), qt);
+}
+
 fn name_vehicle(v: &mut Value) {
     let Some(st) = v.get_mut("state").and_then(Value::as_object_mut) else { return };
     let raw = st.get("name").and_then(Value::as_str).unwrap_or("").to_string();
@@ -225,6 +245,7 @@ fn name_vehicle(v: &mut Value) {
     let mfr_raw = st.get("manufacturer").and_then(Value::as_str).unwrap_or("").to_string();
     let mfr = if mfr_raw.is_empty() { hit.map(|h| h.1.to_string()).unwrap_or_default() } else { names.manufacturer(&mfr_raw).to_string() };
     settle_vtol(&class, &raw, st);
+    settle_fuel(&raw, st);
     st.insert("name_raw".into(), Value::String(raw));
     st.insert("name".into(), Value::String(display));
     st.insert("manufacturer".into(), Value::String(mfr));
@@ -661,6 +682,91 @@ mod stream50_tests {
             ins.update_at(&slow, at(k));
         }
         assert!(ins.server_degraded);
+    }
+}
+
+#[cfg(test)]
+mod record_tool {
+    use super::*;
+
+    /// Plays such a recording (SC_REPLAY=<file>) through the states and the session, and prints what they made of it.
+    #[test]
+    #[ignore = "a tool"]
+    fn replay_the_ship() {
+        let t0 = Instant::now();
+        let (mut ins, mut s) = (crate::smart::Insights::default(), crate::session::Session::new(false));
+        let (mut combat, mut quantum) = (false, false);
+        for l in std::fs::read_to_string(std::env::var("SC_REPLAY").unwrap()).unwrap().lines() {
+            let r: Value = serde_json::from_str(l).unwrap();
+            let (t, x) = (r["t"].as_f64().unwrap(), &r["s"]);
+            let state = json!({ "name": x["class"], "class_name": x["class"], "quantum_travel": x["q"], "master_mode": x["mode"], "shields": { "level": x["shields"], "faces": [x["shields"]] },
+                "power": x["power"], "annunciators": x["lights"], "health": x["health"], "flight": { "state": x["flight"], "instruments": x["in"] } });
+            let live = json!({ "connected": true, "sections": { "vehicle": { "stale": false, "data": { "state": state } }, "force_feedback": { "stale": x["ff"].is_null(), "data": x["ff"] },
+                "actor": { "stale": false, "data": { "state": { "operator_mode": x["op"], "uec_balance": 1 } } } } });
+            let now = t0 + Duration::from_secs_f64(t);
+            ins.update_at(&live, now);
+            s.update_at(&live, &ins, now);
+            if ins.combat != combat {
+                combat = ins.combat;
+                println!("{t:.2} combat {combat} {}", ins.combat_sign);
+            }
+            if ins.quantum != quantum {
+                quantum = ins.quantum;
+                println!("{t:.2} quantum {quantum}");
+            }
+        }
+        for j in &s.jumps {
+            println!("{j:?}");
+        }
+        println!("{}", s.report());
+    }
+
+    /// Writes what the ship says, each time it changes, to SC_RECORD=<file> for SC_RECORD_SECS seconds.
+    #[test]
+    #[ignore = "a tool"]
+    fn record_the_ship() {
+        use std::io::Write;
+        let secs: u64 = std::env::var("SC_RECORD_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(600);
+        let mut out = std::fs::OpenOptions::new().create(true).append(true).open(std::env::var("SC_RECORD").unwrap()).unwrap();
+        let live = Arc::new(Mutex::new(Live::default()));
+        spawn(Arc::clone(&live), Arc::new(AtomicBool::new(true)));
+        let t0 = Instant::now();
+        let mut last = Value::Null;
+        while t0.elapsed().as_secs() < secs {
+            std::thread::sleep(Duration::from_millis(50));
+            let v = live.lock().unwrap().to_value();
+            let veh = &v["sections"]["vehicle"];
+            let st = &veh["data"]["state"];
+            if veh["stale"].as_bool() != Some(false) || st.is_null() {
+                continue;
+            }
+            let now = json!({ "class": st["class_name"], "q": st["quantum_travel"], "mode": st["master_mode"], "shields": st["shields"]["level"], "power": st["power"], "lights": st["annunciators"],
+                "health": st["health"], "flight": st["flight"]["state"], "in": st["flight"]["instruments"], "ff": v["sections"]["force_feedback"]["data"], "op": v["sections"]["actor"]["data"]["state"]["operator_mode"] });
+            if now != last {
+                writeln!(out, "{}", json!({ "t": t0.elapsed().as_secs_f64(), "s": now })).unwrap();
+                last = now;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod fuel_tests {
+    use super::*;
+
+    #[test]
+    fn a_parked_ship_keeps_its_last_fuel() {
+        let ship = |name: &str, engines: bool, h2: f64, qt: Option<f64>| {
+            let mut st = json!({ "power": { "engines": engines }, "flight": { "instruments": { "hydrogen_fuel": h2, "quantum_fuel": qt } } });
+            settle_fuel(name, st.as_object_mut().unwrap());
+            let i = &st["flight"]["instruments"];
+            (i["hydrogen_fuel"].as_f64(), i["quantum_fuel"].as_f64(), i["fuel_held"].as_bool())
+        };
+        assert_eq!(ship("mole", false, 0.0, None), (None, None, Some(false)), "not known yet: nothing, not 0 %");
+        assert_eq!(ship("mole", true, 0.9, Some(0.6)), (Some(0.9), Some(0.6), None));
+        assert_eq!(ship("mole", false, 0.0, None), (Some(0.9), Some(0.6), Some(true)));
+        assert_eq!(ship("arrow", false, 0.0, None), (None, None, Some(false)), "another ship");
+        assert_eq!(ship("mole", true, 0.0, Some(0.6)), (Some(0.0), Some(0.6), None), "really empty");
     }
 }
 

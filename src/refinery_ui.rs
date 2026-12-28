@@ -81,6 +81,78 @@ fn fill_qualities(yields: &mut [YieldLine], lines: &[rc::Line], read: &mut Vec<(
     read.clear();
 }
 
+/// What an order read from the terminal gives.
+fn read_yields(r: &tr::Reading) -> Vec<YieldLine> {
+    let mut yields: Vec<YieldLine> = Vec::new();
+    for x in &r.rows {
+        let (Some(ore), Some(y)) = (&x.ore, x.yields.filter(|y| *y > 0)) else { continue };
+        let scu = y as f64 / 100.0;
+        match yields.iter_mut().find(|o| scrap(&o.ore) && scrap(ore)) {
+            Some(o) => o.scu += scu,
+            None => yields.push(YieldLine { ore: ore.clone(), scu, quality: x.quality.map(|q| q.to_string()).unwrap_or_default(), pick: true, stored: false }),
+        }
+    }
+    yields
+}
+
+/// The job lines a finished order's lines are, in the order's sequence; None if it's another order. The
+/// list may have been read in another sequence, and the calculator can be a little off. `part`: some of
+/// the order's lines were out of view, so the job may have more.
+fn same_order(job: &[YieldLine], read: &[YieldLine], part: bool) -> Option<Vec<usize>> {
+    if read.is_empty() || job.len() < read.len() || job.len() > read.len() && !part {
+        return None;
+    }
+    let mut free: Vec<usize> = (0..job.len()).collect();
+    read.iter()
+        .map(|r| {
+            let fits = |j: &YieldLine| (j.ore == r.ore || scrap(&j.ore) && scrap(&r.ore)) && (j.scu - r.scu).abs() < (r.scu * 0.03).max(0.025) && (j.quality.is_empty() || r.quality.is_empty() || j.quality == r.quality);
+            // (the nearest amount: two lines of one ore can be alike)
+            let k = (0..free.len()).filter(|&k| fits(&job[free[k]])).min_by(|&a, &b| (job[free[a]].scu - r.scu).abs().total_cmp(&(job[free[b]].scu - r.scu).abs()))?;
+            Some(free.remove(k))
+        })
+        .collect()
+}
+
+fn kind_name(k: tr::Kind) -> &'static str {
+    match k {
+        tr::Kind::Setup => "Setup",
+        tr::Kind::Processing => "Processing",
+        tr::Kind::Completed => "Completed",
+    }
+}
+
+/// Nothing's missing that's needed before a reading can be used.
+fn usable(r: &tr::Reading) -> bool {
+    let (setup, completed) = (r.kind == tr::Kind::Setup, r.kind == tr::Kind::Completed);
+    let whole = r.rows.iter().filter(|x| !x.inert && x.refine).all(|x| x.ore.is_some() && if setup { x.amount.is_some() } else { x.yields.is_some() && (!completed || x.quality.is_some()) });
+    whole && if setup { !r.batches().is_empty() } else { completed || r.seconds.is_some() }
+}
+
+/// What a finished job's buttons do.
+#[derive(Clone, Copy)]
+enum Act {
+    Collect,
+    Discard,
+}
+
+/// A job that was collected or discarded, for Undo.
+struct Gone {
+    job: RunningJob,
+    stored: Vec<st::Stack>, // what went into storage
+    at: u64,
+    read: Option<u64>, // saved from this reading
+}
+
+/// How long the live window shows what was just collected (the Refinery page keeps it).
+const SHOW_GONE: u64 = 60;
+
+impl RunningJob {
+    /// The ores that go into storage when it's collected.
+    fn saving(&self) -> usize {
+        self.yields.iter().filter(|l| l.open() && l.pick).count()
+    }
+}
+
 /// The ticked ores as storage lines, or what's wrong.
 fn to_store(lines: &[YieldLine]) -> Result<Vec<st::Stack>, String> {
     let picked: Vec<&YieldLine> = lines.iter().filter(|l| l.open() && l.pick).collect();
@@ -153,11 +225,14 @@ pub struct RefineryUi {
     prices: Arc<Mutex<PriceState>>,
     saved: Option<String>, // last written file text (write only on change)
     no_save: bool,         // demo mode: never touch the real settings
-    store_note: Option<(String, Color32)>, // what the last save to storage did
+    store_note: Option<(String, Color32)>, // what the last Collected, Discard or Undo did
+    gone: Vec<Gone>, // the last one last
+    asking: Option<(String, u64)>, // the job (station, ready_at) Collected needs a quality for
     storage: storage_ui::StorageUi,
     /// reading a screenshot of the terminal: the work, what came out (to check), and the file window
     reader: &'static tr::Job,
-    read: Option<tr::Reading>,
+    read: Option<tr::Orders>,
+    reads: u64, // how many times something was read
     read_note: Option<(String, Color32)>,
     choosing: Option<Arc<Mutex<Option<Vec<std::path::PathBuf>>>>>,
     /// the qualities of a job filled in from a screenshot: (ore, SCU in, quality), for its yield
@@ -201,9 +276,12 @@ impl RefineryUi {
             saved: None,
             no_save: false,
             store_note: None,
+            gone: Vec::new(),
+            asking: None,
             storage: Default::default(),
             reader: tr::job(),
             read: None,
+            reads: 0,
             read_note: None,
             choosing: None,
             qualities: Vec::new(),
@@ -232,7 +310,13 @@ impl RefineryUi {
                 RunningJob { station: "ARC-L1".into(), ready_at: now + 4320, announced: false, yields: vec![line("aluminium", 4.33, "", true), line("construction-rubble", 3.1, "", true)] },
             ];
             // SC_NETMON_REFINERY_VIEW=0: the same jobs, with the live window showing (Jobs card)
-            ui.open = std::env::var("SC_NETMON_REFINERY_VIEW").map(|v| v != "0").unwrap_or(true);
+            // (=collected, =asked: after pressing Collected, with all its qualities or without)
+            let view = std::env::var("SC_NETMON_REFINERY_VIEW").unwrap_or_default();
+            ui.open = !matches!(view.as_str(), "0" | "collected" | "asked");
+            if matches!(view.as_str(), "collected" | "asked") {
+                ui.jobs[0].yields[2].pick = view == "asked";
+                ui.act(0, Act::Collect);
+            }
         }
         ui
     }
@@ -257,6 +341,61 @@ impl RefineryUi {
             let _ = crate::dirs::save(&file(), &text);
             self.saved = Some(text);
         }
+    }
+
+    /// A finished job's button. Collected puts its ticked ores into storage and clears it; without a
+    /// quality it needs, nothing is saved and the job stays.
+    fn act(&mut self, k: usize, act: Act) {
+        self.asking = None;
+        let stored = match act {
+            Act::Collect if self.jobs[k].saving() > 0 => match to_store(&self.jobs[k].yields).and_then(|s| st::add(&s).map(|_| s)) {
+                Ok(s) => s,
+                Err(e) => {
+                    self.asking = Some((self.jobs[k].station.clone(), self.jobs[k].ready_at));
+                    self.store_note = Some((e, BAD));
+                    return;
+                }
+            },
+            _ => Vec::new(),
+        };
+        let job = self.jobs.remove(k);
+        let n = stored.len();
+        self.store_note = Some(match act {
+            Act::Collect if n > 0 => (format!("{}: {n} {} saved to Storage.", job.station, ores(n)), OK),
+            Act::Collect => (format!("{} cleared.", job.station), DIM),
+            Act::Discard => (format!("{} discarded, nothing saved.", job.station), DIM),
+        });
+        self.gone.push(Gone { job, stored, at: crate::now_secs(), read: None });
+        if self.gone.len() > 20 {
+            self.gone.remove(0);
+        }
+    }
+
+    /// Bring the last collected or discarded job back, and take what it saved out of storage again.
+    fn undo(&mut self) {
+        let Some(g) = self.gone.pop() else { return };
+        if !g.stored.is_empty() {
+            if let Err(e) = st::take(&g.stored) {
+                self.store_note = Some((format!("Can't undo, some of it has been used. {e}"), BAD));
+                self.gone.push(g);
+                return;
+            }
+        }
+        self.store_note = Some((format!("{} is back.", g.job.station), DIM));
+        self.jobs.push(g.job);
+        self.jobs.sort_by_key(|j| j.ready_at);
+    }
+
+    /// What the last button did, with Undo.
+    fn note_line(&mut self, ui: &mut Ui) {
+        let Some((t, c)) = self.store_note.clone() else { return };
+        ui.horizontal_wrapped(|ui| {
+            ui.add(Label::new(RichText::new(t).size(12.0).color(c)).wrap());
+            let Some(g) = self.gone.last().filter(|_| self.asking.is_none()) else { return };
+            if ui.small_button("Undo").on_hover_text(format!("Bring the last job from {} back, and take what it saved out of Storage", g.job.station)).clicked() {
+                self.undo();
+            }
+        });
     }
 
     /// Jobs that just finished (for the voice callout); marks them announced.
@@ -493,15 +632,7 @@ impl RefineryUi {
     /// put right, and what's been saved of it stays saved).
     fn use_processing(&mut self, r: &tr::Reading) -> bool {
         let Some(secs) = r.seconds else { return false };
-        let mut yields: Vec<YieldLine> = Vec::new();
-        for x in &r.rows {
-            let (Some(ore), Some(y)) = (&x.ore, x.yields.filter(|y| *y > 0)) else { continue };
-            let scu = y as f64 / 100.0;
-            match yields.iter_mut().find(|o| scrap(&o.ore) && scrap(ore)) {
-                Some(o) => o.scu += scu,
-                None => yields.push(YieldLine { ore: ore.clone(), scu, quality: x.quality.map(|q| q.to_string()).unwrap_or_default(), pick: true, stored: false }),
-            }
-        }
+        let yields = read_yields(r);
         let station = r.station.as_deref().or(self.station.as_deref()).map(station_name).unwrap_or_else(|| "Refinery".into());
         let ready_at = r.taken + secs;
         let announced = ready_at <= crate::now_secs();
@@ -519,6 +650,50 @@ impl RefineryUi {
         }
         self.jobs.sort_by_key(|j| j.ready_at);
         known.is_some()
+    }
+
+    /// A finished order, collected: what the terminal says came out goes into storage. If its countdown is
+    /// here, that job is the one collected, so it isn't saved twice.
+    fn use_completed(&mut self, r: &tr::Reading) -> (String, Color32) {
+        let read = read_yields(r);
+        let station = r.station.as_deref().or(self.station.as_deref()).map(station_name).unwrap_or_else(|| "Refinery".into());
+        // (saved before with lines out of view, it's still the same order)
+        // (two just alike in one reading are two orders)
+        if self.gone.iter().any(|g| !g.stored.is_empty() && g.read != Some(self.reads) && g.job.station == station && (same_order(&g.job.yields, &read, r.short()).is_some() || same_order(&read, &g.job.yields, true).is_some())) {
+            return ("This order has just been saved to Storage: it isn't saved again. If lines were missing, press Undo first.".into(), WARN);
+        }
+        let now = crate::now_secs();
+        // (of several that could be it, the nearest in amount)
+        let sum = |l: &[YieldLine]| l.iter().map(|l| l.scu).sum::<f64>();
+        let off = |k: usize| (sum(&self.jobs[k].yields) - sum(&read)).abs();
+        let known = self.jobs.iter().enumerate().filter(|(_, j)| j.station == station && j.ready_at < now + 1800).filter_map(|(k, j)| Some((k, same_order(&j.yields, &read, r.short())?))).min_by(|a, b| off(a.0).total_cmp(&off(b.0)));
+        let k = match known {
+            Some((k, lines)) => {
+                let j = &mut self.jobs[k];
+                (j.ready_at, j.announced) = (j.ready_at.min(now), true);
+                for (at, y) in lines.into_iter().zip(read) {
+                    let l = &mut j.yields[at];
+                    if l.stored {
+                        continue;
+                    }
+                    l.scu = y.scu;
+                    if !y.quality.is_empty() {
+                        l.quality = y.quality;
+                    }
+                }
+                k
+            }
+            None => {
+                self.jobs.push(RunningJob { station, ready_at: r.taken.min(now), announced: true, yields: read });
+                self.jobs.len() - 1
+            }
+        };
+        let before = self.jobs.len();
+        self.act(k, Act::Collect);
+        if let Some(g) = self.gone.last_mut().filter(|_| self.jobs.len() < before) {
+            g.read = Some(self.reads);
+        }
+        self.store_note.clone().unwrap_or_default()
     }
 
     /// "Read a screenshot": choose or drop pictures of the terminal, check what was read, use it.
@@ -540,6 +715,7 @@ impl RefineryUi {
         match self.reader.state() {
             tr::State::Done(r) => {
                 self.read = Some(*r);
+                self.reads += 1;
                 self.reader.clear();
             }
             tr::State::Failed(e) => {
@@ -552,8 +728,9 @@ impl RefineryUi {
         self.reader.showing(self.read.as_ref());
         card(ui, |ui| {
             header(ui, if crate::capture::available() { "From the terminal" } else { "From a screenshot" }, |ui| {
-                if let Some(r) = &self.read {
-                    pill(ui, if r.kind == tr::Kind::Setup { "Setup" } else { "Processing" }, BLUE_TXT, LINE2);
+                let t = self.read.as_ref().map(|o| if let [r] = &o.list[..] { kind_name(r.kind).to_string() } else { format!("{} orders", o.list.len()) });
+                if let Some(t) = t {
+                    pill(ui, &t, BLUE_TXT, LINE2);
                 }
             });
             let waiting = busy.or(self.choosing.is_some().then_some("Choose the picture in the window that opened…"));
@@ -571,7 +748,7 @@ impl RefineryUi {
                 } else if waiting.is_none() {
                     choose = ui.add(egui::Button::new(RichText::new("Read a screenshot…").size(14.0).color(BLUE_TXT)).min_size(Vec2::new(ui.available_width(), 28.0))).clicked();
                     let first = if tr::ready() { "" } else { " The first time, this gets a text reader (12 MB) from its maker's site; pictures are read on this PC and sent nowhere." };
-                    ui.add(Label::new(RichText::new(format!("Of the refinery terminal, setting up an order or processing one. Or drop it on this window.{first}")).size(11.0).color(DIM)).wrap());
+                    ui.add(Label::new(RichText::new(format!("Of the refinery terminal, with an order being set up, processed or completed. Or drop it on this window.{first}")).size(11.0).color(DIM)).wrap());
                 }
             } else {
                 choose = self.review(ui, waiting.is_some());
@@ -601,7 +778,7 @@ impl RefineryUi {
         if ui.add(b).on_hover_text("Takes one picture of the Star Citizen window and reads the refinery order on it. The picture stays in memory: it isn't saved or sent.").clicked() {
             self.read_window(false);
         }
-        let mut t = String::from("With the refinery terminal open in the game, setting up an order or processing one.");
+        let mut t = String::from("With the refinery terminal open in the game, on an order being set up, processed or completed.");
         if !chosen {
             t += " The first time, your desktop asks which window to share: choose Star Citizen, and let it remember.";
         }
@@ -618,10 +795,74 @@ impl RefineryUi {
         });
     }
 
-    /// What was read, to check and correct. True: another picture is wanted (more of a long list).
+    /// What was read, one order after the other. True: another picture is wanted (more of a long list).
     fn review(&mut self, ui: &mut Ui, busy: bool) -> bool {
-        let Some(mut r) = self.read.take() else { return false };
-        let setup = r.kind == tr::Kind::Setup;
+        let Some(mut all) = self.read.take() else { return false };
+        const AMBER: Color32 = Color32::from_rgb(0xf5, 0xb0, 0x41);
+        let n = all.list.len();
+        let mut done = Vec::new();
+        for (k, r) in all.list.iter_mut().enumerate() {
+            ui.push_id(("read-order", k), |ui| {
+                let mut drop = false;
+                if n > 1 {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(format!("Order {} of {n}", k + 1)).size(13.0).strong().color(BLUE_TXT));
+                        pill(ui, kind_name(r.kind), BLUE_TXT, LINE2);
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            drop = ui.add_enabled(!busy, egui::Button::new(RichText::new("Leave out").size(11.0))).on_hover_text("Forget this one: nothing is saved").clicked();
+                        });
+                    });
+                }
+                if self.review_order(ui, r, busy) || drop {
+                    done.push(k);
+                }
+                if n > 1 {
+                    ui.separator();
+                }
+            });
+        }
+        // everything on the screen is finished, and nothing's left to check
+        let all_fine = n > 1 && all.unread == 0 && done.is_empty() && all.list.iter().all(|r| r.kind == tr::Kind::Completed && r.notes.is_empty() && usable(r));
+        if all_fine && ui.add_enabled(!busy, egui::Button::new(RichText::new(format!("Save all {n} to Storage")).size(14.0).color(OK)).fill(Color32::from_rgb(0x10, 0x34, 0x28)).min_size(Vec2::new(ui.available_width(), 28.0))).on_hover_text("If you've collected every one of them").clicked() {
+            self.read_note = Some(self.save_all(&all.list));
+            done = (0..n).collect();
+        }
+        if all.unread > 0 {
+            let t = if all.unread == 1 { "Another order is on the screen, but it couldn't be read: it's cut off or too small.".into() } else { format!("{} more orders are on the screen, but they couldn't be read: they're cut off or too small.", all.unread) };
+            ui.add(Label::new(RichText::new(t).size(11.5).color(AMBER)).wrap());
+        }
+        let (mut more, mut drop, mut again) = (false, false, false);
+        ui.horizontal(|ui| {
+            if crate::capture::available() {
+                again = ui.add_enabled(!busy, egui::Button::new(RichText::new("Read more").size(12.0))).on_hover_text("For an order longer than the terminal shows: scroll its list, then click this. New lines are added, and so are other orders.").clicked();
+            }
+            more = ui.add_enabled(!busy, egui::Button::new(RichText::new("Add another…").size(12.0))).on_hover_text("For an order longer than the terminal shows: scroll its list, take another screenshot and add it. Other orders are added too.").clicked();
+            drop = ui.add_enabled(!busy, egui::Button::new(RichText::new(if n > 1 { "Discard all" } else { "Discard" }).size(12.0))).clicked();
+        });
+        for k in done.into_iter().rev() {
+            all.list.remove(k);
+        }
+        if !drop && !all.list.is_empty() {
+            self.read = Some(all);
+        }
+        if again && self.read.is_some() {
+            self.read_window(true);
+        }
+        more
+    }
+
+    /// Every order on the screen was collected.
+    fn save_all(&mut self, list: &[tr::Reading]) -> (String, Color32) {
+        let said: Vec<(String, Color32)> = list.iter().map(|r| self.use_completed(r)).collect();
+        let saved = said.iter().filter(|s| s.1 == OK).count();
+        let mut text = vec![format!("{saved} orders saved to Storage.")];
+        text.extend(said.iter().filter(|s| s.1 != OK).map(|s| s.0.clone()));
+        (text.join(" "), if saved == list.len() { OK } else { WARN })
+    }
+
+    /// One order, to check and correct. True: it's been used.
+    fn review_order(&mut self, ui: &mut Ui, r: &mut tr::Reading, busy: bool) -> bool {
+        let (setup, completed) = (r.kind == tr::Kind::Setup, r.kind == tr::Kind::Completed);
         // station · method · time · cost
         let mut head = vec![r.station.as_deref().map(station_name).unwrap_or_else(|| "Station not read".into())];
         head.extend(r.method.as_deref().and_then(rc::method).map(|m| m.name.clone()));
@@ -718,39 +959,24 @@ impl RefineryUi {
             ui.add(Label::new(RichText::new(n).size(11.5).color(AMBER)).wrap());
         }
         ui.add_space(4.0);
-        // what's needed before it can be used
-        let whole = r.rows.iter().filter(|x| !x.inert && x.refine).all(|x| x.ore.is_some() && if setup { x.amount.is_some() } else { x.yields.is_some() });
-        let ok = !busy && whole && if setup { !r.batches().is_empty() } else { r.seconds.is_some() };
-        let text = if setup { "Fill in the job setup" } else { "Start its countdown" };
+        let ok = !busy && usable(r);
+        let text = if setup { "Fill in the job setup" } else if completed { "Collected: save it to Storage" } else { "Start its countdown" };
         let b = egui::Button::new(RichText::new(text).size(14.0).color(if ok { OK } else { DIM })).fill(if ok { Color32::from_rgb(0x10, 0x34, 0x28) } else { INSET }).min_size(Vec2::new(w, 28.0));
-        let hint = if setup { "Puts the station, method, ores, idle material and usage into the job setup below; the qualities go with the job's yield" } else { "Adds this order to your jobs, with its yield and qualities ready for storage" };
+        let hint = if setup { "Puts the station, method, ores, idle material and usage into the job setup below; the qualities go with the job's yield" } else if completed { "Puts these ores into Storage, and clears this order's countdown if it's in your jobs" } else { "Adds this order to your jobs, with its yield and qualities ready for storage" };
         let used = ui.add_enabled(ok, b).on_hover_text(hint).on_disabled_hover_text("Fill in what's missing first").clicked();
-        let (mut more, mut drop, mut again) = (false, false, false);
-        ui.horizontal(|ui| {
-            if crate::capture::available() {
-                again = ui.add_enabled(!busy, egui::Button::new(RichText::new("Read more").size(12.0))).on_hover_text("For an order longer than the terminal shows: scroll its list, then click this. New lines are added.").clicked();
-            }
-            more = ui.add_enabled(!busy, egui::Button::new(RichText::new("Add another…").size(12.0))).on_hover_text("For an order longer than the terminal shows: scroll its list, take another screenshot and add it").clicked();
-            drop = ui.add_enabled(!busy, egui::Button::new(RichText::new("Discard").size(12.0))).clicked();
-        });
         if used {
-            let done = if setup {
-                self.use_setup(&r);
-                "Filled in below. Start job starts its countdown."
-            } else if self.use_processing(&r) {
-                "That job was already running: its time is put right."
+            self.read_note = Some(if setup {
+                self.use_setup(r);
+                ("Filled in below. Start job starts its countdown.".into(), OK)
+            } else if completed {
+                self.use_completed(r)
+            } else if self.use_processing(r) {
+                ("That job was already running: its time is put right.".into(), OK)
             } else {
-                "Countdown started."
-            };
-            self.read_note = Some((done.into(), OK));
+                ("Countdown started.".into(), OK)
+            });
         }
-        if !used && !drop {
-            self.read = Some(r);
-        }
-        if again && self.read.is_some() {
-            self.read_window(true);
-        }
-        more
+        used
     }
 
     fn setup_card(&mut self, ui: &mut Ui, live: &Value, here_tag: &dyn Fn(&str) -> &'static str) {
@@ -879,7 +1105,7 @@ impl RefineryUi {
             let job = rc::Job { batches: &self.batches, inert_scu: inert, refinery: station.as_deref(), usage };
             let q = rc::quote(&job, &self.method).filter(|_| !self.batches.is_empty());
             let start = ui.add_enabled(q.is_some(), egui::Button::new(RichText::new("Start job").size(15.0).color(OK)).fill(Color32::from_rgb(0x10, 0x34, 0x28)).min_size(Vec2::new(ui.available_width(), 30.0)));
-            if start.on_hover_text("Starts a countdown for this job and keeps its yield for storage; the next job starts empty").clicked() {
+            if start.on_hover_text("Starts a countdown for this job and keeps its yield for Storage; the next job starts empty").clicked() {
                 if let Some(q) = q {
                     let name = station.as_deref().map(station_name).unwrap_or_else(|| "Refinery".into());
                     let mut yields = YieldLine::of(&q);
@@ -906,7 +1132,7 @@ impl RefineryUi {
         });
     }
 
-    /// Below the job setup: each job's yield with a quality, to save to storage once it's ready.
+    /// Below the job setup: each job's yield with a quality; Collected puts it into storage once it's ready.
     fn yield_card(&mut self, ui: &mut Ui) {
         card(ui, |ui| {
             header(ui, "Yield to storage", |_| {});
@@ -931,7 +1157,7 @@ impl RefineryUi {
                     }
                 });
             };
-            let mut clear = None;
+            let mut act = None;
             let mut shown = false;
             for (k, j) in self.jobs.iter_mut().enumerate().filter(|(_, j)| !j.yields.is_empty()) {
                 let ready = j.ready_at <= now;
@@ -944,8 +1170,8 @@ impl RefineryUi {
                     ui.label(RichText::new(left_text(j.ready_at)).size(12.0).color(if ready { OK } else { DIM }));
                     if ready {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui.add(egui::Button::new(RichText::new("×").size(15.0).color(DIM)).frame(false)).on_hover_text(if j.yields.iter().any(YieldLine::open) { "Clear this job; what isn't saved is dropped" } else { "Clear this job" }).clicked() {
-                                clear = Some(k);
+                            if discard_button(ui) {
+                                act = Some((k, Act::Discard));
                             }
                         });
                     }
@@ -984,38 +1210,25 @@ impl RefineryUi {
                         }
                     });
                 }
-                // the save button, once there's something to collect
-                let open = j.yields.iter().filter(|l| l.open()).count();
-                if open == 0 {
+                let n = j.saving();
+                if !ready {
+                    let t = if n > 0 { "Goes into Storage when you press Collected, once it's ready." } else { "Nothing ticked: none of it goes into Storage." };
+                    ui.add(Label::new(RichText::new(t).size(12.0).color(DIM)).wrap());
                     continue;
                 }
-                let n = j.yields.iter().filter(|l| l.open() && l.pick).count();
-                let text = match (ready, n) {
-                    (false, _) => format!("Save when ready · {}", left_text(j.ready_at)),
-                    (true, 0) => "Tick an ore to save".into(),
-                    (true, n) => format!("Save {n} {} to storage", if n == 1 { "ore" } else { "ores" }),
-                };
-                let button = egui::Button::new(RichText::new(text).size(14.0).color(if ready { OK } else { DIM })).fill(if ready { Color32::from_rgb(0x10, 0x34, 0x28) } else { INSET }).min_size(Vec2::new(w, 28.0));
-                if ui.add_enabled(ready, button).clicked() {
-                    self.store_note = Some(match to_store(&j.yields).and_then(|s| st::add(&s)) {
-                        Ok(()) => {
-                            j.yields.iter_mut().filter(|l| l.open() && l.pick).for_each(|l| l.stored = true);
-                            (format!("Saved {n} {} to storage.", if n == 1 { "ore" } else { "ores" }), OK)
-                        }
-                        Err(e) => (e, BAD),
-                    });
+                let text = if n > 0 { format!("Collected: save {n} {} to Storage", ores(n)) } else { "Collected: nothing to save".into() };
+                let button = egui::Button::new(RichText::new(text).size(14.0).color(OK)).fill(Color32::from_rgb(0x10, 0x34, 0x28)).min_size(Vec2::new(w, 28.0));
+                if ui.add(button).clicked() {
+                    act = Some((k, Act::Collect));
                 }
             }
-            if let Some(k) = clear {
-                self.jobs.remove(k);
-                self.store_note = None;
+            if let Some((k, a)) = act {
+                self.act(k, a);
             }
             if !shown {
-                ui.add(Label::new(RichText::new("Start a job: its yield waits here to be saved with a quality, for the craft view.").size(12.0).color(DIM)).wrap());
+                ui.add(Label::new(RichText::new("Start a job: its yield waits here, and goes into Storage when you've collected it.").size(12.0).color(DIM)).wrap());
             }
-            if let Some((t, c)) = &self.store_note {
-                ui.add(Label::new(RichText::new(t).size(12.0).color(*c)).wrap());
-            }
+            self.note_line(ui);
         });
     }
 
@@ -1245,7 +1458,7 @@ impl RefineryUi {
             if !self.jobs.is_empty() {
                 ui.add_space(6.0);
                 ui.label(label("Jobs"));
-                jobs_list(ui, &mut self.jobs);
+                self.job_rows(ui);
             }
         });
     }
@@ -1344,34 +1557,74 @@ fn left_text(ready_at: u64) -> String {
     if s >= 3600 { format!("{}h {:02}m", s / 3600, s % 3600 / 60) } else if s >= 60 { format!("{}m {:02}s", s / 60, s % 60) } else { format!("{s}s") }
 }
 
-fn jobs_list(ui: &mut Ui, jobs: &mut Vec<RunningJob>) {
-    let mut clear = None;
-    for (k, j) in jobs.iter().enumerate() {
-        let ready = j.ready_at <= crate::now_secs();
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(&j.station).size(14.0).color(TEXT));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ready && ui.add(egui::Button::new(RichText::new("×").size(15.0).color(DIM)).frame(false)).on_hover_text(if j.yields.iter().any(YieldLine::open) { "Clear (its yield isn't all in storage)" } else { "Clear" }).clicked() {
-                    clear = Some(k);
-                }
-                ui.label(RichText::new(left_text(j.ready_at)).size(14.0).color(if ready { OK } else { TEXT }));
-            });
-        });
-    }
-    if let Some(k) = clear {
-        jobs.remove(k);
-    }
+fn ores(n: usize) -> &'static str {
+    if n == 1 { "ore" } else { "ores" }
+}
+
+fn discard_button(ui: &mut Ui) -> bool {
+    ui.add(egui::Button::new(RichText::new("Discard").size(12.0).color(DIM)).frame(false)).on_hover_text("Clear this job without saving anything to Storage (you sold it, say)").clicked()
 }
 
 impl RefineryUi {
+    /// Each job with its time; a finished one with Collected and Discard.
+    fn job_rows(&mut self, ui: &mut Ui) {
+        let now = crate::now_secs();
+        let mut act = None;
+        for (k, j) in self.jobs.iter_mut().enumerate() {
+            let ready = j.ready_at <= now;
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(&j.station).size(14.0).color(TEXT));
+                if !ready {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(RichText::new(left_text(j.ready_at)).size(14.0).color(TEXT)));
+                    return;
+                }
+                ui.label(RichText::new("ready").size(13.0).color(OK));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if discard_button(ui) {
+                        act = Some((k, Act::Discard));
+                    }
+                    let n = j.saving();
+                    let tip = if n > 0 { format!("Saves {n} {} to Storage and clears the job", ores(n)) } else { "Clears the job (it has nothing to save to Storage)".into() };
+                    if ui.add(egui::Button::new(RichText::new("Collected").size(13.0).color(OK)).fill(Color32::from_rgb(0x10, 0x34, 0x28))).on_hover_text(tip).clicked() {
+                        act = Some((k, Act::Collect));
+                    }
+                });
+            });
+            // Collected, but an ore has no quality yet: ask for it here
+            if self.asking.as_ref().is_some_and(|(s, r)| *s == j.station && *r == j.ready_at) {
+                for l in j.yields.iter_mut().filter(|l| l.open() && l.pick) {
+                    let Some(range) = st::material_of(&l.ore).and_then(|m| st::qualities(&m)) else { continue };
+                    ui.horizontal(|ui| {
+                        ui.add_space(10.0);
+                        ui.label(RichText::new(format!("{} · {:.2} SCU", l.name(), l.scu)).size(12.5).color(DIM));
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let edit = egui::TextEdit::singleline(&mut l.quality).desired_width(40.0).char_limit(4).hint_text("quality");
+                            if ui.add(edit).on_hover_text(format!("{} quality, {} to {}", l.name(), range.start(), range.end())).changed() {
+                                l.quality.retain(|c| c.is_ascii_digit());
+                            }
+                        });
+                    });
+                }
+            }
+        }
+        if let Some((k, a)) = act {
+            self.act(k, a);
+        }
+    }
+
     /// The live window's Jobs card (top of the right column), while jobs run or wait.
     pub fn jobs_card(&mut self, ui: &mut Ui) {
-        if self.jobs.is_empty() {
+        let now = crate::now_secs();
+        let just = self.gone.last().is_some_and(|g| now < g.at + SHOW_GONE);
+        if self.jobs.is_empty() && !just {
             return;
         }
         card(ui, |ui| {
             header(ui, "Refinery jobs", |_| {});
-            jobs_list(ui, &mut self.jobs);
+            self.job_rows(ui);
+            if just || self.asking.is_some() {
+                self.note_line(ui);
+            }
         });
         self.save();
     }
@@ -1408,6 +1661,89 @@ mod tests {
         // the same load again, hours later, is another job
         assert!(!r.use_processing(&tr::Reading::sample(tr::Kind::Processing, now - 540 - 20_000)));
         assert_eq!(r.jobs.len(), 2);
+    }
+
+    #[test]
+    fn a_completed_order_goes_to_storage_once() {
+        let mut r = RefineryUi::load();
+        (r.no_save, r.live_prices) = (true, false);
+        r.jobs.clear();
+        let held = |m: &str, q| st::held(&st::stacks(), m, q);
+        let shot = tr::Reading::sample_completed(5);
+        // not among the jobs: it goes in as the terminal has it
+        let (said, _) = r.use_completed(&shot);
+        assert_eq!(said, "MIC-L5: 10 ores saved to Storage.");
+        assert_eq!((held("Corundum", 504), held("Aslarite", 287), held("Agricium", 588), r.jobs.len()), (7.76, 4.11, 0.2, 0));
+        // the same picture again isn't another load
+        r.reads += 1;
+        assert!(r.use_completed(&shot).0.contains("isn't saved again"));
+        assert_eq!(held("Corundum", 504), 7.76);
+        // undone, its countdown is back; reading it again collects that one, with the terminal's amounts
+        r.undo();
+        assert_eq!((held("Corundum", 504), r.jobs.len()), (0.0, 1));
+        r.jobs[0].yields.reverse();
+        r.jobs[0].yields[9].scu = 7.75;
+        r.jobs[0].yields[9].quality.clear();
+        r.jobs.push(RunningJob { station: "MIC-L1".into(), ..r.jobs[0].clone() });
+        r.use_completed(&shot);
+        assert_eq!((held("Corundum", 504), r.jobs.len(), r.jobs[0].station.as_str()), (7.76, 1, "MIC-L1"));
+        r.undo();
+        // a countdown with the line that's out of view: that's the job, and the line is saved with it
+        let mut hidden = r.jobs[1].yields[0].clone();
+        (hidden.ore, hidden.scu, hidden.quality, hidden.stored) = ("quartz".into(), 0.15, "431".into(), false);
+        r.jobs[1].yields.insert(0, hidden);
+        r.use_completed(&shot);
+        assert_eq!((held("Quartz", 431), held("Corundum", 504), r.jobs.len()), (0.15, 7.76, 1));
+        r.undo();
+        let at = r.jobs.iter().position(|j| j.yields.len() == 11).unwrap();
+        r.jobs[at].yields.remove(0);
+        // saved without that line, then read whole: not saved twice
+        r.use_completed(&shot);
+        r.reads += 1;
+        let mut whole = shot.clone();
+        whole.rows.insert(0, tr::Row { quality: Some(287), yields: Some(9), ..shot.rows[0].clone() });
+        assert!(r.use_completed(&whole).0.contains("Undo first"));
+        assert_eq!(held("Corundum", 504), 7.76);
+        r.undo();
+        // the same ores in other amounts are another order
+        r.jobs[0].yields[0].scu += 3.0;
+        r.jobs[1].yields[0].scu += 3.0;
+        r.use_completed(&shot);
+        assert_eq!(r.jobs.len(), 2);
+        r.undo();
+    }
+
+    #[test]
+    fn several_orders_are_saved_each_to_its_own_job() {
+        let mut r = RefineryUi::load();
+        (r.no_save, r.live_prices) = (true, false);
+        r.jobs.clear();
+        let held = |m: &str, q| st::held(&st::stacks(), m, q);
+        let was = (held("Corundum", 604), held("Agricium", 688));
+        // two orders just alike and a third a little smaller, on one screen; two of them have countdowns
+        let mut a = tr::Reading::sample_completed(5);
+        // (the tests share one storage: these qualities are this one's own)
+        a.rows.iter_mut().for_each(|x| x.quality = x.quality.map(|q| q + 100));
+        let mut b = a.clone();
+        b.rows[0].yields = Some(770);
+        let job = |x: &tr::Reading| RunningJob { station: "MIC-L5".into(), ready_at: 5, announced: true, yields: read_yields(x) };
+        r.jobs = vec![job(&a), job(&b), RunningJob { station: "MIC-L1".into(), ..job(&a) }];
+        r.reads = 1;
+        let list = [b.clone(), a.clone(), a.clone()];
+        let (said, _) = r.save_all(&list);
+        assert_eq!(said, "3 orders saved to Storage.");
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+        assert!(near(held("Corundum", 604) - was.0, 7.70 + 7.76 * 2.0), "{}", held("Corundum", 604));
+        assert_eq!(r.jobs.iter().map(|j| j.station.as_str()).collect::<Vec<_>>(), ["MIC-L1"]);
+        // read again: none of them a second time
+        r.reads = 2;
+        assert!(r.save_all(&list).0.starts_with("0 orders saved"));
+        // Undo takes them back one by one
+        for left in [15.46, 7.70, 0.0] {
+            r.undo();
+            assert!(near(held("Corundum", 604) - was.0, left), "{left}");
+        }
+        assert!(near(held("Agricium", 688), was.1));
     }
 
     #[test]
@@ -1472,20 +1808,57 @@ mod tests {
         let job = |ready_at, yields| RunningJob { station: "MIC-L1".into(), ready_at, announced: true, yields };
         let held = |m: &str| st::held(&st::stacks(), m, 1000);
         let screen = super::super::clicks::Screen::new();
-        // still refining: the button waits
+        // still refining: nothing to press yet
         r.jobs = vec![job(crate::now_secs() + 500, vec![line("tin", "1000", true), line("torite", "1000", false)])];
-        screen.click("Save when ready", &mut |u| r.yield_card(u));
-        assert_eq!(held("Tin"), 0.0);
-        // ready: only the ticked ore goes in, once
-        r.jobs[0].ready_at = 5;
-        screen.click("Save 1 ore to storage", &mut |u| r.yield_card(u));
-        assert_eq!((held("Tin"), held("Torite")), (1.5, 0.0));
         let seen = screen.read(&mut |u| r.yield_card(u));
-        assert!(seen.iter().any(|t| t == "saved") && seen.iter().any(|t| t == "Tick an ore to save"), "{seen:?}");
-        // the other one later
-        r.jobs[0].yields[1].pick = true;
-        screen.click("Save 1 ore to storage", &mut |u| r.yield_card(u));
-        assert_eq!((held("Tin"), held("Torite")), (1.5, 1.5));
+        assert!(!seen.iter().any(|t| t.starts_with("Collected") || t == "Discard"), "{seen:?}");
+        // ready: Collected saves the ticked ore and clears the job
+        r.jobs[0].ready_at = 5;
+        screen.click("Collected: save 1 ore to Storage", &mut |u| r.yield_card(u));
+        assert_eq!((held("Tin"), held("Torite"), r.jobs.len()), (1.5, 0.0, 0));
+        // Undo brings the job back and takes the ore out again
+        screen.click("Undo", &mut |u| r.yield_card(u));
+        assert_eq!((held("Tin"), r.jobs.len(), r.jobs[0].saving()), (0.0, 1, 1));
+        assert!(!screen.read(&mut |u| r.yield_card(u)).iter().any(|t| t == "Undo"), "once");
+    }
+
+    /// The live window's card, where a finished job's x used to drop its yield.
+    #[test]
+    fn collected_in_the_live_window_saves_the_yield() {
+        let mut r = RefineryUi::load();
+        r.no_save = true;
+        let line = |ore: &str, quality: &str| YieldLine { ore: ore.into(), scu: 2.5, quality: quality.into(), pick: true, stored: false };
+        let held = |m: &str| st::held(&st::stacks(), m, 900);
+        let screen = super::super::clicks::Screen::new();
+        // a quality is missing: nothing saved, the job stays and asks
+        r.jobs = vec![RunningJob { station: "MIC-L2".into(), ready_at: 5, announced: true, yields: vec![line("titanium", "900"), line("tungsten", ""), line("construction-rubble", "")] }];
+        screen.click("Collected", &mut |u| r.jobs_card(u));
+        assert_eq!((r.jobs.len(), held("Titanium"), held("Tungsten")), (1, 0.0, 0.0));
+        let seen = screen.read(&mut |u| r.jobs_card(u));
+        assert!(seen.iter().any(|t| t.starts_with("Enter a quality") && t.contains("Tungsten")) && seen.iter().any(|t| t == "Tungsten · 2.50 SCU"), "{seen:?}");
+        r.jobs[0].yields[1].quality = "900".into();
+        screen.click("Collected", &mut |u| r.jobs_card(u));
+        assert_eq!((r.jobs.len(), held("Titanium"), held("Tungsten")), (0, 2.5, 2.5));
+        // the card stays a while to say so, with Undo
+        assert!(screen.read(&mut |u| r.jobs_card(u)).iter().any(|t| t == "MIC-L2: 2 ores saved to Storage."));
+        // some of it used meanwhile: Undo takes nothing
+        st::take(&[st::stack("Tungsten", 900, 1.0)]).unwrap();
+        screen.click("Undo", &mut |u| r.jobs_card(u));
+        assert_eq!((r.jobs.len(), held("Titanium"), held("Tungsten")), (0, 2.5, 1.5));
+        st::add(&[st::stack("Tungsten", 900, 1.0)]).unwrap();
+        screen.click("Undo", &mut |u| r.jobs_card(u));
+        assert_eq!((r.jobs.len(), held("Titanium"), held("Tungsten")), (1, 0.0, 0.0));
+        // Discard saves nothing, and can be undone too
+        screen.click("Discard", &mut |u| r.jobs_card(u));
+        assert_eq!((r.jobs.len(), held("Titanium")), (0, 0.0));
+        screen.click("Undo", &mut |u| r.jobs_card(u));
+        assert_eq!((r.jobs.len(), held("Titanium")), (1, 0.0));
+        // a job from before yields were kept just clears
+        r.jobs[0].yields.clear();
+        screen.click("Collected", &mut |u| r.jobs_card(u));
+        assert!(r.jobs.is_empty());
+        r.gone.last_mut().unwrap().at = 5;
+        assert!(screen.read(&mut |u| r.jobs_card(u)).is_empty(), "gone after a minute");
     }
 
     #[test]

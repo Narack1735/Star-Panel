@@ -1587,7 +1587,7 @@ fn info_face(action: &str, which: &str, gauge: bool, st: &State) -> Face {
             let qt = which == "quantum";
             let name = if qt { "QT FUEL" } else { "HYDROGEN" };
             let Some(v) = st.section("vehicle") else { return none(name) };
-            let x = f(v, &format!("/state/flight/instruments/{}", if qt { "quantum_fuel" } else { "hydrogen_fuel" })).clamp(0.0, 1.0);
+            let Some(x) = v.pointer(&format!("/state/flight/instruments/{}", if qt { "quantum_fuel" } else { "hydrogen_fuel" })).and_then(Value::as_f64).map(|x| x.clamp(0.0, 1.0)) else { return none(name) };
             let e = st.ins.hydrogen.as_ref().filter(|_| !qt);
             let state = worse(by(x < 0.2, x < 0.35), e);
             let ring = if state == ALERT { RED } else if qt { VIOLET } else if state == NOTE { AMBER } else { BLUE };
