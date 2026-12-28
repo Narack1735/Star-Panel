@@ -86,6 +86,11 @@ fit a 1080p screen without scrolling. **Reset to default** brings back the stand
 - **Turret view**: in a turret the centre of the window switches to your guns: how many are ready,
   each weapon's state, decoys and noise, light amplification, the threat level and the ship's
   shields, hull and warning lights. The picture is the same turret on every ship.
+  The MOLE's mining turrets and the MOTH's salvage turrets have a view of their own, with the
+  laser's or salvage head's state when the game sends it, beside what there is to mine or salvage.
+- **About this ship**: the **?** beside the ship's name opens its cargo, quantum range, shields, hull,
+  speeds, gun damage and hydrogen tank, with the weapons and components it's sold with (size, class and
+  grade). It's always the stock equipment: the game doesn't say which parts you've changed.
 - **Ground vehicles and ATLS suits**: the game only tells Star-Panel which seat you're in, so the
   window shows the vehicle's picture and name, your vitals and surroundings, and what you can mine
   with it (ROC: ground vehicle mining, ATLS GEO: hand mining).
@@ -204,6 +209,8 @@ Every crafting blueprint you've been rewarded, kept for good. The **Blueprints**
 - Read from your **LIVE** `Game.log` and `logbackups`, then watched while you play: a new reward
   shows up within seconds.
 - Saved in Star-Panel's own list, so nothing is lost when the game deletes old logs.
+- Works with **community language packs** in English that colour the notification or rename items. One
+  that translates the words "Received Blueprint" isn't read yet.
 - Browse by group and type with owned / total counts, or search everything at once.
 - **Missing** shows what you don't have yet. Mark one with **I own this**, or tick several and
   **Add selected**, with an optional month and year.

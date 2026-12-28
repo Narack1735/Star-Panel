@@ -19,6 +19,8 @@ Output rows (tab-separated):
   time      craft time in seconds
   recipe    what it takes, slot by slot: "Frame=Iron 0.64 SCU;Emitter=Sadaryx x13" (a slot that
             accepts alternatives lists them with " or ")
+  key       the name's key in the game's language file (global.ini), lower case: a language pack changes
+            the name but not the key
 """
 import os, re, sys
 import xml.etree.ElementTree as ET
@@ -87,8 +89,8 @@ def official_name(said, common=()):
             return n
     return said.strip()
 
-# items: every entity class, by reference -> (class, name, maker)
-items, told = {}, []
+# items: every entity class, by reference -> (class, name, maker); and its name's language key
+items, told, name_key = {}, [], {}
 for root, _, files in os.walk(os.path.join(records, 'entities')):
     for fn in files:
         if not fn.endswith('.xml'):
@@ -101,6 +103,7 @@ for root, _, files in os.walk(os.path.join(records, 'entities')):
         for m in LOCN.finditer(s):
             name = text(m.group(1))
             if name:
+                name_key[r.group(1)] = m.group(1)[1:].lower()
                 break
         mf = MFR.search(s)
         made = maker.get(mf.group(1), '') if mf else ''
@@ -216,7 +219,8 @@ for root, _, files in os.walk(bp_root):
         t = os.path.relpath(root, bp_root).replace(os.sep, '/').replace('$templates/', '')
         cls, name, mk = items.get(e.group(1), ('', '', '')) if e else ('', '', '')
         secs, rec = recipe(os.path.join(root, fn))
-        rows.append((r.group(1), h.group(2), group(t, h.group(2)), t if t != 'vehiclegear' else 'vehiclegear/mining', cls, name, mk, '|'.join(sorted(set(pools.get(r.group(1), [])))), str(secs), rec))
+        rows.append((r.group(1), h.group(2), group(t, h.group(2)), t if t != 'vehiclegear' else 'vehiclegear/mining', cls, name, mk, '|'.join(sorted(set(pools.get(r.group(1), [])))), str(secs), rec,
+                     name_key.get(e.group(1), '') if e else ''))
 
 rows.sort(key=lambda x: (x[2], x[5].lower(), x[1]))
 with open(out, 'w', encoding='utf-8') as fh:

@@ -692,6 +692,12 @@ pub fn nameplate(ui: &mut Ui, text: &str) {
     draw_nameplate(ui.painter(), r, galley);
 }
 
+/// The same, its top centre at a position.
+pub fn nameplate_centred(ui: &Ui, top: Pos2, text: &str) {
+    let w = ui.painter().layout_no_wrap(text.to_uppercase(), FontId::monospace(10.5), Color32::WHITE).size().x + 14.0;
+    nameplate_at(ui, pos2(top.x - w / 2.0, top.y), text);
+}
+
 /// A nameplate drawn at a position without taking layout space (e.g. over the character bay).
 pub fn nameplate_at(ui: &Ui, at: Pos2, text: &str) {
     let galley = ui.painter().layout_no_wrap(text.to_uppercase(), FontId::monospace(10.5), Color32::from_rgb(0x26, 0x2b, 0x31));

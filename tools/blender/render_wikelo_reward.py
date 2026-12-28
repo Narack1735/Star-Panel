@@ -244,6 +244,7 @@ def neutral_palette(root):
         print("[materials] no neutral palette:", e)
         return None
 
+HOLO = 0  # Wikelo's cubes: their hologram, rebuilt here (the add-on can't), with its own light and view
 try:
     import addon_utils
     addon_utils.enable("starbreaker_addon", default_set=True, persistent=False)
@@ -268,6 +269,16 @@ try:
         new_side = mtl[:-4] + "_TEX2.materials.json"
         if new_side.lower() == old_side.lower() or not os.path.exists(os.path.join(base_dir, new_side)):
             continue
+        # a newer StarBreaker paints some variants itself (the ATLS suits): the base file then repeats the
+        # variant's material names after its own, and the parts use those; swapping would lose them
+        def names(f):
+            return [x.get("submaterial_name") for x in json.load(open(os.path.join(base_dir, f)))["submaterials"]]
+        try:
+            base_names, variant_names = names(old_side), names(new_side)
+        except Exception:
+            continue
+        if set(base_names[len(variant_names):]) & set(variant_names):
+            continue
         moved = 0
         for x in list(bpy.data.objects) + list(bpy.data.materials):
             if str(x.get("starbreaker_material_sidecar", "")).lower() == old_side.lower():
@@ -278,11 +289,15 @@ try:
         pal = r.get("starbreaker_palette_id", "") or scene_palette(r) or neutral_palette(r)
         refresh_materials_for_package_root(bpy.context, r, pal if isinstance(pal, str) else None)
     print(f"[materials] rebuilt for {len(roots)} package(s)")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.dont_write_bytecode = True
+    from wikelo_hologram import holo
+    HOLO = holo()
     # what the add-on can't build would show the missing-data pink (a sight's lens and the Wikelo Favor's
     # glowing faces read values the game sets while you play; some exports lack a layer): a plain stand-in,
     # clear glass for glass, else a neutral grey (near black where the material is named black)
     for m in bpy.data.materials:
-        if m.get("starbreaker_material_source") != "missing_data":
+        if m.get("starbreaker_material_source") != "missing_data" or m.get("wikelo_hologram"):
             continue
         glass = "glass" in str(m.get("starbreaker_shader_family", "")).lower() or "glass" in m.name.lower()
         dark = "black" in m.name.lower()
@@ -397,8 +412,8 @@ def shoot(view_turn, target_file):
     # a 3/4 view from the front left, a little above
     # Star Citizen ships face +Y; an upright model (armour, a suit) is taller than it is long
     upright = extent.z > max(extent.x, extent.y) * 1.2
-    az, el = (math.radians(-35), math.radians(8)) if upright else (math.radians(-38), math.radians(22))
-    az += math.radians(view_turn)
+    az, el = (math.radians(-35), math.radians(8)) if upright else (math.radians(-38), math.radians(30 if HOLO else 22))
+    az += math.radians(view_turn + (18 if HOLO else 0))
     d = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
     cam_data = cam.data
     cam_data.lens, cam_data.shift_x, cam_data.shift_y = 70, 0.0, 0.0
@@ -412,9 +427,9 @@ def shoot(view_turn, target_file):
     # studio light, scaled to the model
     def area(name, direction, power, colour, scale):
         ld = bpy.data.lights.new(name, "AREA")
-        ld.energy = power * radius * radius
+        ld.energy = power * radius * radius * (4 if HOLO else 1)
         ld.size = radius * scale
-        ld.color = colour
+        ld.color = (1.0, 0.93, 0.85) if HOLO else colour
         o = bpy.data.objects.new(name, ld)
         scene.collection.objects.link(o)
         lamps.append(o)
@@ -446,12 +461,14 @@ def shoot(view_turn, target_file):
             break
 
     # exposure: a dark model (black guns) brightened towards a median of 0.2, at most 2 stops; a bright one left
-    if seen.get("light"):
+    if seen.get("light") and not HOLO:
         scene.view_settings.exposure = max(0.0, min(2.0, math.log2(0.20 / max(seen["light"], 1e-3))))
         print(f"[light] median {seen['light']:.3f}, exposure {scene.view_settings.exposure:+.2f}")
 
     r.filepath = target
     bpy.ops.render.render(write_still=True)
+    if HOLO:
+        print("[hologram]", flush=True)  # render_wikelo_rewards.py adds its glow
     print(f"[done] {target}  ({meshes} meshes, {extent.x:.1f} x {extent.y:.1f} x {extent.z:.1f} m)", flush=True)
 
 
@@ -474,6 +491,9 @@ scene.cycles.samples = samples
 scene.cycles.use_denoising = True
 scene.view_settings.view_transform = "AgX"
 scene.view_settings.look = "AgX - Medium High Contrast"
+if HOLO:  # the hologram's own colours, not toned down
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
 try:
     prefs = bpy.context.preferences.addons["cycles"].preferences
     prefs.compute_device_type = "OPTIX"

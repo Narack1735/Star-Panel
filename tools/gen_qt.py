@@ -63,10 +63,12 @@ for f in sorted(glob.glob(R('entities', 'spaceships', '*.xml'))):
         continue
     drive = None
     tank = 0.0
+    # the ports' names vary: hardpoint_quantum_drive, hardpoint_rear_quantum_drive, hardpoint_fuel_tank_quantum,
+    # hardpoint_quantum_tank, Hardpoint_Quantum_Fuel_Tank
     # a port names its item (entityClassName) or points to it by record id (entityClassReference)
-    for port, name, uid in re.findall(r'itemPortName="(hardpoint_quantum[a-z0-9_]*)"[^>]*?entityClassName="([^"]*)"(?:\s+entityClassReference="([0-9a-f-]*)")?', s):
+    for port, name, uid in re.findall(r'itemPortName="((?i:hardpoint_[a-z0-9_]*quantum[a-z0-9_]*))"[^>]*?entityClassName="([^"]*)"(?:\s+entityClassReference="([0-9a-f-]*)")?', s):
         item = name or uid
-        if 'fuel' in port:
+        if re.search('fuel|tank', port, re.I):
             tank += tanks.get(item.lower(), 0.0)
         elif drive is None and item.lower() in drives:
             drive = drives[item.lower()]

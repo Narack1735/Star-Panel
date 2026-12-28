@@ -4,6 +4,7 @@
 //! link state. The monitor thread still runs in the background, because it decides when
 //! the game's port is open; its network details are not shown here (use --gui for those).
 
+use crate::names::Tool;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -36,15 +37,15 @@ const BG: Color32 = Color32::from_rgb(0x07, 0x0b, 0x11);
 const CARD: Color32 = Color32::from_rgb(0x11, 0x1a, 0x25);
 const INSET: Color32 = Color32::from_rgb(0x0e, 0x15, 0x1e);
 const TRACK: Color32 = Color32::from_rgb(0x0a, 0x10, 0x18);
-const LINE: Color32 = Color32::from_rgb(0x1e, 0x2b, 0x3b);
-const LINE2: Color32 = Color32::from_rgb(0x2a, 0x3a, 0x4e);
+pub(crate) const LINE: Color32 = Color32::from_rgb(0x1e, 0x2b, 0x3b);
+pub(crate) const LINE2: Color32 = Color32::from_rgb(0x2a, 0x3a, 0x4e);
 pub(crate) const TEXT: Color32 = Color32::from_rgb(0xd8, 0xe1, 0xec);
 pub(crate) const DIM: Color32 = Color32::from_rgb(0x7d, 0x8c, 0xa0);
 const FAINT: Color32 = Color32::from_rgb(0x56, 0x65, 0x7a);
 pub(crate) const BLUE: Color32 = Color32::from_rgb(0x3a, 0xa8, 0xe8);
-const BLUE_TXT: Color32 = Color32::from_rgb(0x7f, 0xd0, 0xff);
-const BLUE_BG: Color32 = Color32::from_rgb(0x0f, 0x24, 0x33);
-const BLUE_LINE: Color32 = Color32::from_rgb(0x23, 0x50, 0x6e);
+pub(crate) const BLUE_TXT: Color32 = Color32::from_rgb(0x7f, 0xd0, 0xff);
+pub(crate) const BLUE_BG: Color32 = Color32::from_rgb(0x0f, 0x24, 0x33);
+pub(crate) const BLUE_LINE: Color32 = Color32::from_rgb(0x23, 0x50, 0x6e);
 pub(crate) const OK: Color32 = Color32::from_rgb(0x3d, 0xdc, 0x97);
 const OK_LINE: Color32 = Color32::from_rgb(0x1f, 0x5a, 0x43);
 pub(crate) const WARN: Color32 = Color32::from_rgb(0xf5, 0xb9, 0x42);
@@ -177,6 +178,8 @@ struct Cockpit {
     ship_images: crate::ships::ShipImages,
     character: Option<egui::TextureHandle>,
     turret_pic: Option<egui::TextureHandle>,
+    mining_turret_pic: Option<egui::TextureHandle>,
+    salvage_turret_pic: Option<egui::TextureHandle>,
     /// RADR light was lit on the previous frame (beep only when it comes on)
     radr_lit: bool,
     /// RADR light on since (the alert waits until it has been on for LIGHT_HOLD)
@@ -234,6 +237,10 @@ struct Cockpit {
     web_open: bool,
     /// the ship whose picture the web page has
     web_ship: String,
+    /// the About this ship popup
+    about_open: bool,
+    /// where the top bar's buttons begin (last frame), so a long ship name stops short of them
+    pills_left: f32,
 }
 
 /// Arrange mode: moving panels between columns, hiding them, columns 1 or 2 wide.
@@ -461,6 +468,10 @@ const CHARACTER_PNG: &[u8] = include_bytes!("../data/character.png");
 /// The turret view's picture, the same for every ship: the Hammerhead's upper turret, rendered from
 /// the game's model in plain steel (data/turret.png).
 const TURRET_PNG: &[u8] = include_bytes!("../data/turret.png");
+/// The same for the tool turrets, each the ship's front one with its stock tool: the MOLE's for mining,
+/// the MOTH's for salvage (SCFORGE Data/ship_renders/render_turret.py). No other ship has any.
+const MINING_TURRET_PNG: &[u8] = include_bytes!("../data/turret_mining.png");
+const SALVAGE_TURRET_PNG: &[u8] = include_bytes!("../data/turret_salvage.png");
 
 fn load_png(ctx: &egui::Context, name: &str, png: &[u8]) -> Option<egui::TextureHandle> {
     let img = image::load_from_memory_with_format(png, image::ImageFormat::Png).ok()?.to_rgba8();
@@ -510,6 +521,8 @@ pub fn run(m: Monitor, interval: u64, overlay: bool) -> eframe::Result<()> {
                 ship_images: crate::ships::ShipImages::new(),
                 character: load_png(&cc.egui_ctx, "character", CHARACTER_PNG),
                 turret_pic: load_png(&cc.egui_ctx, "turret", TURRET_PNG),
+                mining_turret_pic: load_png(&cc.egui_ctx, "turret-mining", MINING_TURRET_PNG),
+                salvage_turret_pic: load_png(&cc.egui_ctx, "turret-salvage", SALVAGE_TURRET_PNG),
                 radr_lit: false,
                 radr_since: None,
                 pending_alert: None,
@@ -547,6 +560,8 @@ pub fn run(m: Monitor, interval: u64, overlay: bool) -> eframe::Result<()> {
                 web: crate::web::Web::new(),
                 web_open: std::env::var_os("SC_NETMON_WEB").is_some(), // (pictures)
                 web_ship: String::new(),
+                about_open: std::env::var("SC_NETMON_VIEW").is_ok_and(|v| v == "about"),
+                pills_left: f32::INFINITY,
                 blueprints: blueprints_ui::BlueprintsUi::new(),
                 wikelo: wikelo_ui::WikeloUi::load(),
                 store: storage_ui::StorageUi::page_ui(),
@@ -666,6 +681,12 @@ impl Cockpit {
                 v["sections"]["vehicle"]["data"]["state"]["quantum_travel"]["state"] = serde_json::json!(2);
                 crate::resources::follow(&v);
             }
+            // SC_NETMON_SHIP=<class>~<name> (screenshots): another ship than the sample's
+            if let Ok(ship) = std::env::var("SC_NETMON_SHIP") {
+                let (class, name) = ship.split_once('~').unwrap_or((&ship, &ship));
+                v["sections"]["vehicle"]["data"]["state"]["class_name"] = serde_json::json!(class);
+                v["sections"]["vehicle"]["data"]["state"]["name"] = serde_json::json!(name);
+            }
             // SC_NETMON_DEMO=spool: drive selected and spooling up (aligning, not travelling yet)
             if mode == "spool" {
                 let st = &mut v["sections"]["vehicle"]["data"]["state"];
@@ -736,15 +757,25 @@ impl Cockpit {
                 }
             }
             // the MOLE, whose lasers are in crewed turrets: its pilot, or the left turret's miner
-            if mode == "molepilot" || mode == "moleturret" {
-                let (seat, role, op) = if mode == "molepilot" { ("ARGO_MOLE_SCItem_SeatAccess_970500544743", 1, 2) } else { ("ARGO_MOLE_TurretLeft_SeatAccess_970500544743", 2, 7) };
+            // (=mothturret...: the MOTH's left salvage turret; =moleturretbare: its ship sends no data; =moleturrettool: the laser sent as a weapon)
+            let mode = mode.to_str().unwrap_or("");
+            if mode == "molepilot" || mode.starts_with("moleturret") || mode.starts_with("mothturret") {
+                let moth = mode.starts_with("moth");
+                let (seat, role, op) = if mode == "molepilot" { ("ARGO_MOLE_SCItem_SeatAccess_970500544743", 1, 2) } else if moth { ("ARGO_MOTH_TurretLeft_SeatAccess_970500544743", 2, 11) } else { ("ARGO_MOLE_TurretLeft_SeatAccess_970500544743", 2, 7) };
                 let st = &mut v["sections"]["actor"]["data"]["state"];
                 st["seat_name_raw"] = serde_json::json!(seat);
                 st["crew_role"] = serde_json::json!(role);
                 st["operator_mode"] = serde_json::json!(op);
                 let ship = &mut v["sections"]["vehicle"]["data"]["state"];
-                ship["class_name"] = serde_json::json!("ARGO_MOLE");
-                ship["name"] = serde_json::json!("Argo MOLE");
+                ship["class_name"] = serde_json::json!(if moth { "ARGO_MOTH" } else { "ARGO_MOLE" });
+                ship["name"] = serde_json::json!(if moth { "Argo MOTH" } else { "Argo MOLE" });
+                if mode.ends_with("bare") {
+                    v["sections"]["vehicle"]["stale"] = serde_json::json!(true);
+                }
+                if mode.ends_with("tool") {
+                    v["sections"]["turret"] = serde_json::json!({ "stale": false, "data": { "light_amplification": false } });
+                    v["sections"]["weapons"] = serde_json::json!({ "stale": false, "data": { "weapons": [{ "name": if moth { "Baler Salvage Head" } else { "Arbor MH2 Mining Laser" }, "is_powered": true, "ready_to_fire": true }] } });
+                }
             }
             if mode == "refinery" {
                 let st = &mut v["sections"]["vehicle"]["data"]["state"];
@@ -921,7 +952,7 @@ impl Cockpit {
         let ship_tex = match (data.vehicle, ride) {
             (Some(v), _) => self.ship_images.get(ctx, s(v, "/class_name")),
             (None, Some(r)) => self.ship_images.get(ctx, r.class),
-            _ => None,
+            _ => tool_turret(data.actor).and_then(|(_, (class, _))| self.ship_images.get(ctx, class)),
         };
 
         // overlay mode: apply window changes when it switches, then draw only the overlay
@@ -951,6 +982,11 @@ impl Cockpit {
         self.web_dialog(ctx);
         self.voice_dialog(ctx);
         self.update_dialog(ctx);
+        if self.about_open {
+            let class = data.vehicle.map(|v| s(v, "/class_name")).or(ride.map(|r| r.class)).or(tool_turret(data.actor).map(|(_, (class, _))| class)).unwrap_or("");
+            // closes by itself when you leave the seat
+            self.about_open = crate::about::ship(class).is_some_and(|ship| crate::about::popup(ctx, ship, ship_tex.as_ref()));
+        }
 
         let top = egui::TopBottomPanel::top("top")
             .frame(Frame::new().fill(BG).inner_margin(Margin { left: 18, right: 18, top: 14, bottom: 6 }))
@@ -1380,6 +1416,25 @@ fn grid<T>(ui: &mut Ui, cols: usize, items: &[T], mut cell: impl FnMut(&mut Ui, 
 // ---------------------------------------------------------------- top bar, waiting
 
 impl Cockpit {
+    /// The ship's name at the top left, with the ? that opens About this ship when it's one we know.
+    fn title(&mut self, ui: &mut Ui, title: String, class: &str) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 9.0;
+            if crate::about::ship(class).is_none() {
+                ui.label(big(title, 20.0, TEXT));
+                return;
+            }
+            let room = (self.pills_left - ui.cursor().left() - 40.0).max(60.0);
+            let mut job = egui::text::LayoutJob::simple_singleline(title, egui::FontId::proportional(20.0), TEXT);
+            job.wrap = egui::text::TextWrapping::truncate_at_width(room);
+            let name = ui.fonts(|f| f.layout_job(job)); // laid out here: a label would use its own width
+            ui.label(name); // cut short, it's whole on hover
+            if crate::about::button(ui) {
+                self.about_open = true;
+            }
+        });
+    }
+
     fn top_bar(&mut self, ui: &mut Ui, live: &Value, d: &Data) {
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
@@ -1392,16 +1447,23 @@ impl Cockpit {
                 match d.vehicle {
                     Some(v) => {
                         let title = if s(v, "/name").is_empty() { "Vehicle" } else { s(v, "/name") };
-                        ui.label(big(title.to_uppercase(), 20.0, TEXT));
+                        self.title(ui, title.to_uppercase(), s(v, "/class_name"));
                         let mfr = s(v, "/manufacturer");
                         let ty = name(VTYPE, i(v, "/type"));
                         ui.label(RichText::new(if mfr.is_empty() { ty.to_string() } else { format!("{mfr} · {ty}") }).size(12.5).color(DIM));
                     }
                     None => {
                         let loco = d.actor.map(|a| i(a, "/state/locomotion")).unwrap_or(0);
-                        let ride = d.actor.and_then(|a| crate::names::ride(s(a, "/state/seat_name_raw")));
+                        let seat = d.actor.map(|a| s(a, "/state/seat_name_raw")).unwrap_or("");
+                        let ride = crate::names::ride(seat);
+                        if let Some((_, (class, ship))) = tool_turret(d.actor) {
+                            // its ship may send nothing: the seat says which it is
+                            self.title(ui, ship.to_uppercase(), class);
+                            ui.label(RichText::new(crate::names::turret(seat)).size(12.5).color(DIM));
+                            return;
+                        }
                         let title = if let Some(r) = ride { r.name.to_uppercase() } else if d.actor.is_some() { name(LOCOMOTION, loco).to_uppercase() } else { "STAR-PANEL".into() };
-                        ui.label(big(title, 20.0, TEXT));
+                        self.title(ui, title, ride.map(|r| r.class).unwrap_or(""));
                         ui.label(RichText::new(match ride {
                             Some(r) if r.is_suit() => "Power suit · the game sends no vehicle data",
                             Some(_) => "Ground vehicle · the game sends no vehicle data",
@@ -1510,6 +1572,7 @@ impl Cockpit {
                         }
                     }
                 }
+                self.pills_left = ui.cursor().right();
             });
         });
     }
@@ -3762,13 +3825,32 @@ fn ride_view(ui: &mut Ui, r: crate::names::Ride, picture: Option<&egui::TextureH
 /// sending turret data (the pilot's own turret data, if any, doesn't count).
 fn in_turret(actor: Option<&Value>, turret: Option<&Value>) -> bool {
     let Some(a) = actor else { return false };
-    // a mining turret or salvage seat has no guns to show: the ship's own view, with the mining card
+    // a mining or salvage turret has a view like a gunner's
+    if tool_turret(actor).is_some() {
+        return true;
+    }
+    // the Reclaimer's salvage seats have no guns to show: the ship's own view
     if crate::names::tool_seat(s(a, "/state/seat_name_raw")).is_some() {
         return false;
     }
     s(a, "/state/seat_name_raw").to_lowercase().contains("turret")
         || i(a, "/state/operator_mode") == 4
         || (turret.is_some() && i(a, "/state/crew_role") == 2)
+}
+
+/// Sitting in one of the MOLE's mining turrets or the MOTH's salvage turrets: the tool, and the ship's
+/// class and name.
+fn tool_turret(actor: Option<&Value>) -> Option<(Tool, (&'static str, &'static str))> {
+    crate::names::tool_turret(s(actor?, "/state/seat_name_raw"))
+}
+
+/// The mining laser or salvage head among what the game sends as weapons, if it does.
+fn turret_tool(weapons: &[Value]) -> Option<&Value> {
+    let named = |w: &&Value| {
+        let n = s(w, "/name").to_lowercase();
+        ["mining", "laser", "salvage"].iter().any(|k| n.contains(k))
+    };
+    weapons.iter().find(named).or(if let [one] = weapons { Some(one) } else { None })
 }
 
 /// The centre column in a turret: turret picture with guns, light amp, threat and ship speed in the
@@ -3783,11 +3865,24 @@ fn turret_view(ui: &mut Ui, v: &Value, weapons: Option<&Value>, turret: Option<&
         let img = Rect::from_center_size(area.center() + Vec2::new(16.0, 8.0), size * (area.width() / size.x).min(area.height() / size.y));
         ui.painter_at(rect).image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
     }
-    crate::steel::nameplate_at(ui, rect.left_top() + Vec2::new(rect.width() / 2.0 - 45.0, 26.0), &crate::names::turret(seat));
+    let tool = crate::names::tool_turret(seat).map(|(t, _)| t);
+    crate::steel::nameplate_centred(ui, pos2(rect.center().x, rect.top() + 26.0), &crate::names::turret(seat));
     let (bh, m) = (70.0, 26.0);
     let (left, right, top, bottom) = (rect.left() + m, rect.right() - m, rect.top() + m, rect.bottom() - m);
     let guns = weapons.map(|w| arr(w, "/weapons")).unwrap_or(&[]);
-    if !guns.is_empty() {
+    if let Some(tool) = tool {
+        if let Some(l) = turret_tool(guns) {
+            let (word, col) = if b(l, "/ready_to_fire") {
+                ("Ready", OK)
+            } else if b(l, "/is_powered") {
+                ("Powered", BLUE_TXT)
+            } else {
+                ("Off", DIM)
+            };
+            let title = if tool == Tool::Mining { "Laser" } else { "Salvage head" };
+            status_box(ui, Rect::from_min_size(pos2(left, top), Vec2::new(116.0, 54.0)), title, word, "", col, false);
+        }
+    } else if !guns.is_empty() {
         let ready = guns.iter().filter(|g| b(g, "/ready_to_fire")).count();
         let (word, col) = if ready == guns.len() {
             ("Ready".to_string(), OK)
@@ -4201,7 +4296,7 @@ fn body_figure(ui: &mut Ui, color: Color32, height: f32) {
 
 #[cfg(test)]
 mod turret_tests {
-    use super::{gun_light, in_turret, BAD, WARN};
+    use super::{gun_light, in_turret, tool_turret, turret_tool, Tool, BAD, WARN};
     use serde_json::json;
 
     #[test]
@@ -4220,6 +4315,26 @@ mod turret_tests {
         assert!(!in_turret(Some(&a("ANVL_Arrow_Seat_Pilot", 2, 1)), Some(&t)));
         assert!(!in_turret(Some(&a("", 0, 2)), None));
         assert!(!in_turret(None, Some(&t)));
+        // the MOLE's miners and the MOTH's salvagers have a view like a gunner's; their pilots and the
+        // Reclaimer's salvage seats don't
+        for (ship, op, tool) in [("MOLE", 7, Tool::Mining), ("MOTH", 11, Tool::Salvage)] {
+            for side in ["Front", "Left", "Right"] {
+                let seat = a(&format!("ARGO_{ship}_Turret{side}_SeatAccess_970500544743"), op, 2);
+                assert!(in_turret(Some(&seat), None) && tool_turret(Some(&seat)).is_some_and(|t| t.0 == tool), "{ship} {side}");
+            }
+        }
+        for seat in ["ARGO_MOLE_SCItem_SeatAccess_1", "ARGO_MOTH_SCItem_SeatAccess_1", "AEGS_Reclaimer_SCItem_SeatAccess_CoPilot_1"] {
+            assert!(!in_turret(Some(&a(seat, 0, 2)), None), "{seat}");
+        }
+        assert!(tool_turret(Some(&a("RSI_Polaris_SCItem_SeatAccess_Turret_Side_Left", 0, 0))).is_none());
+    }
+
+    #[test]
+    fn the_tool_among_the_weapons() {
+        let w = json!([{ "name": "Decoy" }, { "name": "Arbor MH2 Mining Laser", "is_powered": true }]);
+        assert_eq!(turret_tool(w.as_array().unwrap()).unwrap()["is_powered"], true);
+        assert!(turret_tool(&[json!({ "name": "GRIN_Arbor_S2" })]).is_some(), "the only one there");
+        assert!(turret_tool(&[json!({ "name": "a" }), json!({ "name": "b" })]).is_none() && turret_tool(&[]).is_none());
     }
 }
 
@@ -4597,7 +4712,12 @@ impl Cockpit {
             "turret" => {
                 if cx.situation == "turret" {
                     let seat = d.actor.map(|a| s(a, "/state/seat_name_raw")).unwrap_or("");
-                    turret_view(ui, veh, d.weapons, d.turret, seat, self.turret_pic.as_ref(), &self.insights);
+                    let pic = match tool_turret(d.actor) {
+                        Some((Tool::Mining, _)) => &self.mining_turret_pic,
+                        Some((Tool::Salvage, _)) => &self.salvage_turret_pic,
+                        None => &self.turret_pic,
+                    };
+                    turret_view(ui, veh, d.weapons, d.turret, seat, pic.as_ref(), &self.insights);
                 }
             }
             "ride" => {
@@ -4653,7 +4773,7 @@ impl Cockpit {
                 }
             }
             "turret_weapons" => {
-                if let Some(w) = d.weapons.filter(|_| cx.situation == "turret") {
+                if let Some(w) = d.weapons.filter(|_| cx.situation == "turret" && tool_turret(d.actor).is_none()) {
                     card(ui, |ui| turret_weapons(ui, w));
                 }
             }

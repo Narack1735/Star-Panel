@@ -350,6 +350,13 @@ pub fn category(live: &Value) -> Option<(&'static str, &'static str)> {
         let x = live.pointer(&format!("/sections/{k}"))?;
         (!x["stale"].as_bool().unwrap_or(true)).then(|| &x["data"])
     };
+    // a mining or salvage turret is for that, whether or not the game sends its ship
+    let seat = sec("actor").and_then(|a| a.pointer("/state/seat_name_raw")).and_then(Value::as_str).unwrap_or("");
+    match crate::names::tool_turret(seat) {
+        Some((crate::names::Tool::Mining, _)) => return Some(("ship", "Ship mining")),
+        Some((crate::names::Tool::Salvage, _)) => return Some(("salvage", "Salvage")),
+        None => {}
+    }
     if let Some(v) = sec("vehicle").map(|v| &v["state"]) {
         let class = v.pointer("/class_name").and_then(Value::as_str).unwrap_or("");
         let names = crate::names::get();
@@ -772,6 +779,10 @@ mod tests {
         assert_eq!(category(&ship("DRAK_Vulture", 1)).map(|c| c.0), Some("salvage"));
         assert_eq!(category(&ship("GRIN_ROC", 2)).map(|c| c.0), Some("vehicle"));
         assert_eq!(category(&ship("ANVL_Arrow", 1)), None);
+        // a MOLE's or MOTH's turret, by the seat alone
+        let turret = |seat: &str| json!({ "sections": { "actor": { "stale": false, "data": { "state": { "seat_name_raw": seat, "locomotion": 3 } } } } });
+        assert_eq!(category(&turret("ARGO_MOLE_TurretLeft_SeatAccess_1")).map(|c| c.0), Some("ship"));
+        assert_eq!(category(&turret("ARGO_MOTH_TurretFront_SeatAccess_1")).map(|c| c.0), Some("salvage"));
         // in ground vehicles the game sends only the seat
         let seat = |raw: &str| json!({ "sections": { "actor": { "stale": false, "data": { "state": { "locomotion": 3, "seat_name_raw": raw } } } } });
         assert_eq!(category(&seat("ARGO_ATLS_GEO_SCItem_Seat_Driver_1")).map(|c| c.0), Some("hand"));

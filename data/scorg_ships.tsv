@@ -180,6 +180,7 @@ anvl_arrow_unmanned_salvage	173	Anvil Arrow
 anvl_asgard	299	Anvil Asgard
 anvl_asgard_pu_ai_civ	299	Anvil Asgard
 anvl_asgard_pu_ai_crim	299	Anvil Asgard
+anvl_auxilia	323	Anvil HM6 Auxilia
 anvl_ballista	183	Anvil HM6 Ballista
 anvl_ballista_ea_outlaw	183	Anvil HM6 Ballista
 anvl_ballista_ea_uee	183	Anvil HM6 Ballista
@@ -584,6 +585,7 @@ glsn_shiv_temp_cosa	304	Shiv
 glsn_shiv_temp_cosb	304	Shiv
 glsn_shiv_temp_cosc	304	Shiv
 grin_mdc	306	Greycat MDC
+grin_mfc	324	Greycat MFC
 grin_mtc	297	Greycat MTC
 grin_ptv	215	Greycat PTV
 grin_ptv_nocrimesagainst	215	Greycat PTV

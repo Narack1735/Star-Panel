@@ -108,12 +108,19 @@ fn cache_dir() -> PathBuf {
     crate::dirs::cache().join("ships")
 }
 
+/// Whether the site said "no picture" within the last day. New ships are listed there before their
+/// picture is, so it's worth asking again later.
+fn asked_lately(missing: &std::path::Path) -> bool {
+    let Ok(at) = std::fs::metadata(missing).and_then(|m| m.modified()) else { return false };
+    at.elapsed().map_or(true, |t| t < std::time::Duration::from_secs(24 * 3600))
+}
+
 /// Cached file, downloading it the first time. None if the site has no picture.
 fn load(id: u32) -> Option<ColorImage> {
     let dir = cache_dir();
     let file = dir.join(format!("{id}-{VIEW}-{SIZE}.webp"));
     let missing = dir.join(format!("{id}-{VIEW}-{SIZE}.missing"));
-    if missing.exists() {
+    if !file.exists() && asked_lately(&missing) {
         return None;
     }
     if !file.exists() {
@@ -128,7 +135,7 @@ fn load(id: u32) -> Option<ColorImage> {
             .ok()?;
         let code = String::from_utf8_lossy(&out.stdout).trim().to_string();
         if code == "404" {
-            // the site has no picture for this ship; don't ask again
+            // the site has no picture for this ship yet; don't ask again for a day
             let _ = std::fs::write(&missing, b"");
             let _ = std::fs::remove_file(&tmp);
             return None;
@@ -138,9 +145,28 @@ fn load(id: u32) -> Option<ColorImage> {
             return None; // network trouble: try again next time the window opens
         }
         std::fs::rename(&tmp, &file).ok()?;
+        let _ = std::fs::remove_file(&missing);
     }
     let bytes = std::fs::read(&file).ok()?;
     let img = image::load_from_memory_with_format(&bytes, image::ImageFormat::WebP).ok()?.to_rgba8();
     let size = [img.width() as usize, img.height() as usize];
     Some(ColorImage::from_rgba_unmultiplied(size, img.as_raw()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_picture_is_asked_for_again_after_a_day() {
+        let file = std::env::temp_dir().join(format!("star-panel-missing-{}", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        assert!(!asked_lately(&file), "never asked");
+        let f = std::fs::File::create(&file).unwrap();
+        assert!(asked_lately(&file), "just asked");
+        f.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(25 * 3600)).unwrap();
+        assert!(!asked_lately(&file), "asked yesterday");
+        drop(f);
+        let _ = std::fs::remove_file(&file);
+    }
 }

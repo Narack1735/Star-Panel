@@ -64,7 +64,8 @@ command -v update-desktop-database >/dev/null && update-desktop-database "$data/
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q "$data/icons/hicolor" >/dev/null 2>&1 || true
 echo "  program:      $app/star-panel"
 # the map window's library: present on most desktops; say how to add it if it's missing
-if [ -f "$app/star-panel-map" ] && ! ldconfig -p 2>/dev/null | grep -q 'libwebkit2gtk-4.1.so.0'; then
+# (not grep -q: it stops reading early, and pipefail takes that for "not found")
+if [ -f "$app/star-panel-map" ] && ! ldconfig -p 2>/dev/null | grep 'libwebkit2gtk-4.1.so.0' >/dev/null; then
     echo "  map window:   needs WebKitGTK 4.1 (until then the map opens in your browser):"
     echo "                sudo apt install libwebkit2gtk-4.1-0"
 fi

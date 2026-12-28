@@ -89,6 +89,25 @@ def side_by_side(files, png, size):
     out.save(png)
 
 
+def glow(png):
+    """A soft glow round a bright hologram (Wikelo's cubes), as the game's bloom."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    m = np.asarray(Image.open(png).convert('RGBA')).astype(float) / 255
+    a, c = m[..., 3:], m[..., :3] * m[..., 3:]
+    top = c.max(-1, keepdims=True)
+    colourful = (top - c.min(-1, keepdims=True)) / np.maximum(top, 1e-3)
+    g = c * np.clip((top - .45) / .4, 0, 1) * np.clip(colourful * 1.6, 0, 1)
+    def blur(r):
+        return np.stack([np.asarray(Image.fromarray((g[..., i] * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(r)))
+                         for i in range(3)], -1) / 255
+    b = .30 * blur(4) + .28 * blur(14)
+    c = 1 - (1 - np.clip(c, 0, 1)) * (1 - np.clip(b, 0, 1))
+    a = np.maximum(a, 1 - (1 - a) * (1 - b.max(-1, keepdims=True)))
+    out = np.concatenate([np.clip(c / np.maximum(a, 1e-3), 0, 1), a], -1)
+    Image.fromarray((out * 255).round().astype('uint8')).save(png)
+
+
 def save_index():
     with open(index_path, 'w', encoding='utf-8') as fh:
         json.dump(index, fh, ensure_ascii=False, indent=1)
@@ -138,6 +157,8 @@ def render(job):
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
         ok = r.returncode == 0 and all(os.path.exists(v) for v in views)
+        if ok and '[hologram]' in r.stdout:
+            glow(png)
         why = '' if ok else ' | '.join([l for l in (r.stdout + r.stderr).splitlines() if 'rror' in l or l.startswith('nothing')][-3:])
     except subprocess.TimeoutExpired:
         ok, why = False, 'took over 30 minutes'

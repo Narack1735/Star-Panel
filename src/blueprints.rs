@@ -6,7 +6,8 @@
 //!   game-data export (so blueprints reaching LIVE with the next patch are already known).
 //! * Own list: `<config>/blueprints.json` (owned, hidden, and how far each log was read).
 //! * Log line used: `Added notification "Received Blueprint: <name>: " [n] to queue` only (the
-//!   same reward is logged two other ways). Names can contain quotes.
+//!   same reward is logged two other ways). Names can contain quotes. A community language pack may
+//!   colour the line ("<EM4>...</EM4>"), mark it "[BP]" and rename the item: see "matching log names".
 //!
 //! Local files only: no network, nothing sent to the game.
 
@@ -30,6 +31,8 @@ pub struct Bp {
     pub pools: Vec<String>,
     pub seconds: u32,
     pub recipe: String, // "Frame=Iron 0.36 SCU;Emitter=Sadaryx x7"
+    /// its name's key in the game's language file, lower case ("" in a data pack from before it was kept)
+    pub key: String,
 }
 
 /// What a crafted item is (data/items.json, from tools/gen_items.py): only some groups have it yet.
@@ -102,7 +105,17 @@ pub const GROUPS: &[&str] = &[
 
 pub fn catalog() -> &'static [Bp] {
     static C: OnceLock<Vec<Bp>> = OnceLock::new();
-    C.get_or_init(|| parse_catalog(crate::datapack::text("blueprints.tsv", crate::built_in!("blueprints.tsv"))))
+    C.get_or_init(|| {
+        let mut c = parse_catalog(crate::datapack::text("blueprints.tsv", crate::built_in!("blueprints.tsv")));
+        if c.iter().all(|b| b.key.is_empty()) {
+            // an older data pack without the keys: the program's own copy has them
+            let own: HashMap<String, String> = parse_catalog(crate::built_in!("blueprints.tsv")).into_iter().map(|b| (b.id, b.key)).collect();
+            for b in &mut c {
+                b.key = own.get(&b.id).cloned().unwrap_or_default();
+            }
+        }
+        c
+    })
 }
 
 /// Does this text load as the catalog / the missions? (datapack.rs)
@@ -133,6 +146,7 @@ fn parse_catalog(t: &str) -> Vec<Bp> {
                 pools: c[7].split('|').filter(|p| !p.is_empty()).map(String::from).collect(),
                 seconds: c[8].parse().unwrap_or(0),
                 recipe: c[9].into(),
+                key: c.get(10).copied().unwrap_or("").into(),
             })
         })
         .collect()
@@ -378,6 +392,35 @@ pub fn normalize(raw: &str) -> String {
     name.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
+/// A log name without a language pack's marks: "<EM4>Mirage [BP]</EM4>" -> "Mirage".
+fn unmarked(raw: &str) -> String {
+    let mut t = String::with_capacity(raw.len());
+    let mut rest = raw;
+    while let Some(at) = rest.find('<') {
+        t.push_str(&rest[..at]);
+        let tail = &rest[at..];
+        // only the game's own <EMn> and </EMn>
+        let tag = tail.find('>').filter(|&c| {
+            let i = tail[1..c].trim_start_matches('/');
+            i.len() > 2 && i.is_char_boundary(2) && i[..2].eq_ignore_ascii_case("em") && i[2..].bytes().all(|b| b.is_ascii_digit())
+        });
+        match tag {
+            Some(c) => rest = &tail[c + 1..],
+            None => {
+                t.push('<');
+                rest = &tail[1..];
+            }
+        }
+    }
+    t.push_str(rest);
+    t.replace("[BP]*", "").replace("[BP]", "").trim().to_string()
+}
+
+/// The one to take when several blueprints share a name: a receivable one first.
+fn pick(c: &[usize]) -> Option<&'static Bp> {
+    c.iter().find(|&&k| catalog()[k].receivable).or(c.first()).map(|&k| &catalog()[k])
+}
+
 /// The catalog blueprint a log name stands for (a receivable one first if several share it).
 pub fn match_name(raw: &str) -> Option<&'static Bp> {
     static M: OnceLock<HashMap<String, Vec<usize>>> = OnceLock::new();
@@ -388,23 +431,143 @@ pub fn match_name(raw: &str) -> Option<&'static Bp> {
         }
         m
     });
-    let c = m.get(&normalize(raw))?;
-    let k = c.iter().find(|&&k| catalog()[k].receivable).or(c.first())?;
-    Some(&catalog()[*k])
+    let raw = unmarked(raw);
+    m.get(&normalize(&raw)).and_then(|c| pick(c)).or_else(|| match_described(&raw))
 }
 
-/// (timestamp, raw name) of a "Received Blueprint" line, or None.
-pub fn parse_line(line: &str) -> Option<(&str, &str)> {
-    const KEY: &str = "Added notification \"Received Blueprint: ";
-    let at = line.find(KEY)?;
-    let rest = &line[at + KEY.len()..];
+/// A component a language pack named with its class, size and grade ("Mirage Stealth A",
+/// "Sth/1/A Mirage", "\"Mirage\"-SHLDSTH 1 A"): what's left beside the name must be that component's own.
+/// For logs written with a pack that isn't installed any more (the installed one: `pack_names`).
+fn match_described(raw: &str) -> Option<&'static Bp> {
+    let raw = raw.to_lowercase();
+    let mut hits: Vec<usize> = Vec::new();
+    for (k, b) in catalog().iter().enumerate().filter(|(_, b)| b.group == "Ship components") {
+        let name = normalize(&b.name);
+        let Some(at) = raw.find(&name).filter(|_| !name.is_empty()) else { continue };
+        let (before, after) = (&raw[..at], &raw[at + name.len()..]);
+        if before.ends_with(char::is_alphanumeric) || after.starts_with(char::is_alphanumeric) {
+            continue; // part of a longer word
+        }
+        if item_info(&b.item).is_some_and(|i| describes(before, after, i)) {
+            hits.push(k);
+        }
+    }
+    let first = normalize(&catalog()[*hits.first()?].name);
+    hits.iter().all(|&k| normalize(&catalog()[k].name) == first).then(|| pick(&hits)).flatten()
+}
+
+/// Are the words round a name just this item's class, size, grade and type? The grade and one more must be there.
+fn describes(before: &str, after: &str, i: &ItemInfo) -> bool {
+    let (Some(size), Some(grade), Some(class)) = (i.size, &i.grade, &i.class) else { return false };
+    let class = class.to_lowercase();
+    let short: &[&str] = match class.as_str() {
+        "stealth" => &["sth", "stl", "ste"],
+        "military" => &["mil"],
+        "industrial" => &["ind"],
+        "civilian" => &["civ"],
+        "competition" => &["cmp", "com", "comp"],
+        _ => &[],
+    };
+    let grade = grade.to_lowercase();
+    let (mut graded, mut more) = (false, false);
+    for word in before.split(|c: char| !c.is_alphanumeric()).chain(after.split(|c: char| !c.is_alphanumeric())) {
+        // the parts can be run together: "shldsth", "stl1a", "s1"
+        let mut w = word;
+        for t in ["shld", "qdrv", "powr", "cool", "radr"] {
+            w = w.strip_prefix(t).unwrap_or(w);
+        }
+        if let Some(r) = std::iter::once(class.as_str()).chain(short.iter().copied()).find_map(|c| w.strip_prefix(c)) {
+            w = r;
+            more = true;
+        }
+        if let Some(r) = [format!("size{size}"), format!("s0{size}"), format!("s{size}"), size.to_string()].iter().find_map(|s| w.strip_prefix(s.as_str())) {
+            w = r;
+            more = true;
+        }
+        if w == grade {
+            w = "";
+            graded = true;
+        }
+        if !w.is_empty() && w != "grade" && w != "size" {
+            return false;
+        }
+    }
+    graded && more
+}
+
+// The names a language pack gives, by what the log writes.
+type PackNames = HashMap<String, Vec<usize>>;
+
+/// An entry of a folder whatever its letters' case ("english", "English").
+fn entry(dir: &Path, name: &str) -> Option<PathBuf> {
+    let p = dir.join(name);
+    if p.exists() {
+        return Some(p);
+    }
+    std::fs::read_dir(dir).ok()?.flatten().find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(name)).map(|e| e.path())
+}
+
+/// The player's own language file, if a language pack is installed (`g_language` in user.cfg, else English).
+fn pack_file(live: &Path) -> Option<PathBuf> {
+    let cfg = entry(live, "user.cfg").and_then(|p| std::fs::read(p).ok()).unwrap_or_default();
+    let language = String::from_utf8_lossy(&cfg)
+        .lines()
+        .filter_map(|l| l.split_once('='))
+        .filter(|(k, _)| k.trim().eq_ignore_ascii_case("g_language"))
+        .map(|(_, v)| v.trim().trim_matches('"').to_string())
+        .next_back()
+        .filter(|l| !l.is_empty())
+        .unwrap_or_else(|| "english".into());
+    ["Data", "Localization", language.as_str(), "global.ini"].iter().try_fold(live.to_path_buf(), |d, n| entry(&d, n))
+}
+
+/// What the installed language pack calls each blueprint's item, through the name's key, which a pack
+/// doesn't change. Read again only when the file changes.
+fn pack_names(live: &Path) -> Option<Arc<PackNames>> {
+    type Seen = Option<(PathBuf, std::time::SystemTime, Arc<PackNames>)>;
+    static LAST: Mutex<Seen> = Mutex::new(None);
+    let file = pack_file(live)?;
+    let when = std::fs::metadata(&file).and_then(|m| m.modified()).ok()?;
+    let mut last = LAST.lock().unwrap();
+    if let Some((f, w, n)) = last.as_ref() {
+        if *f == file && *w == when {
+            return Some(n.clone());
+        }
+    }
+    let names = Arc::new(parse_pack(&String::from_utf8_lossy(&std::fs::read(&file).ok()?)));
+    *last = Some((file, when, names.clone()));
+    Some(names)
+}
+
+fn parse_pack(ini: &str) -> PackNames {
+    let mut by_key: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (k, b) in catalog().iter().enumerate().filter(|(_, b)| !b.key.is_empty()) {
+        by_key.entry(&b.key).or_default().push(k);
+    }
+    let mut names = PackNames::new();
+    for (key, value) in ini.trim_start_matches('\u{feff}').lines().filter_map(|l| l.split_once('=')) {
+        let key = key.split(',').next().unwrap_or("").trim().to_lowercase();
+        if let Some(ks) = by_key.get(key.as_str()) {
+            let name = normalize(&unmarked(value));
+            if !name.is_empty() {
+                names.entry(name).or_default().extend(ks);
+            }
+        }
+    }
+    names
+}
+
+/// (timestamp, item name) of a "Received Blueprint" line, or None.
+pub fn parse_line(line: &str) -> Option<(&str, String)> {
+    let (_, rest) = line.split_once("Added notification \"")?;
     // up to the final `: " [n] to queue` (names can contain quotes)
     let end = rest.rfind(": \" [")?;
-    if !rest[end..].contains("] to queue") {
+    if !rest[end..].contains("] to queue") || !rest[..end].contains("Received Blueprint:") {
         return None;
     }
+    let name = unmarked(&rest[..end]).strip_prefix("Received Blueprint:")?.trim().to_string();
     let ts = line.strip_prefix('<').and_then(|l| l.split_once('>')).map(|(t, _)| t).unwrap_or("");
-    Some((ts, &rest[..end]))
+    Some((ts, name))
 }
 
 // ---------------------------------------------------------------- own list
@@ -440,6 +603,10 @@ struct Read {
     head: String, // the file's first line, to notice a new Game.log
 }
 
+/// How the logs are read. One more when a change finds blueprints older versions passed over: every log
+/// is then read once more. (1: language packs' lines and names.)
+const LOG_RULES: u32 = 1;
+
 #[derive(Serialize, Deserialize, Default)]
 pub struct Store {
     #[serde(default)]
@@ -449,6 +616,9 @@ pub struct Store {
     pub hidden: BTreeSet<String>,
     #[serde(default)]
     read: BTreeMap<String, Read>,
+    /// the LOG_RULES the logs were read with
+    #[serde(default)]
+    rules: u32,
     /// where the logs were last read from (shown in the view)
     #[serde(skip)]
     pub live_dir: Option<PathBuf>,
@@ -472,8 +642,17 @@ impl Store {
             }
             Err(_) => Store::default(),
         };
-        s.rematch();
+        s.renew_rules();
+        s.rematch(None);
         s
+    }
+
+    /// Logs read by an older version's rules: from the start again (the list itself is kept).
+    fn renew_rules(&mut self) {
+        if self.rules < LOG_RULES {
+            self.read.clear();
+            self.rules = LOG_RULES;
+        }
     }
 
     pub fn save(&self) {
@@ -482,16 +661,34 @@ impl Store {
         }
     }
 
-    /// Names the catalog didn't know: try again (after a catalog update).
-    fn rematch(&mut self) {
-        let raw: Vec<Owned> = self.owned.iter().filter(|o| o.id.is_none()).cloned().collect();
-        if raw.iter().all(|o| match_name(&o.name).is_none()) {
-            return;
+    /// Names the catalog didn't know: try again (after a catalog update, or by the installed language
+    /// pack's names). Returns how many it knows now.
+    fn rematch(&mut self, pack: Option<&PackNames>) -> usize {
+        let find = |name: &str| match_name(name).or_else(|| pack?.get(&normalize(&unmarked(name))).and_then(|c| pick(c)));
+        let mut known = Vec::new();
+        self.owned.retain(|o| match o.id.is_none().then(|| find(&o.name)).flatten() {
+            Some(b) => {
+                known.push((o.key(), b, o.clone()));
+                false
+            }
+            None => true,
+        });
+        let n = known.len();
+        for (key, b, o) in known {
+            if self.hidden.remove(&key) {
+                self.hidden.insert(b.id.clone()); // hidden under its raw name: still hidden
+            }
+            self.merge(Owned { id: Some(b.id.clone()), name: b.name.clone(), ..o });
         }
-        self.owned.retain(|o| o.id.is_some());
-        for o in raw {
-            self.merge(o);
+        n
+    }
+
+    /// Names only the installed language pack explains (its file is read only when there are any).
+    fn rematch_by_pack(&mut self, live: &Path) -> usize {
+        if self.owned.iter().all(|o| o.id.is_some()) {
+            return 0;
         }
+        pack_names(live).map_or(0, |p| self.rematch(Some(&p)))
     }
 
     /// Add or update one: a log record beats one added by hand, and the earliest log date wins.
@@ -566,7 +763,7 @@ impl Store {
         let mut n = 0;
         for line in text.lines() {
             if let Some((ts, name)) = parse_line(line) {
-                n += usize::from(self.merge(Owned { id: None, name: name.to_string(), date: ts.to_string(), source: "log".into() }));
+                n += usize::from(self.merge(Owned { id: None, name, date: ts.to_string(), source: "log".into() }));
             }
         }
         self.read.insert(key.to_string(), Read { offset: start + end as u64, head });
@@ -584,7 +781,7 @@ impl Store {
                 n += self.read_file(&p, &key);
             }
         }
-        n
+        n + self.rematch_by_pack(live)
     }
 
     // ------------------------------------------------------------ export / import
@@ -655,7 +852,7 @@ pub fn start() -> Arc<Mutex<Store>> {
         let mut work = {
             let mut g = w.lock().unwrap();
             g.scanning = true;
-            Store { owned: g.owned.clone(), hidden: g.hidden.clone(), read: g.read.clone(), live_dir: None, scanning: true }
+            Store { owned: g.owned.clone(), hidden: g.hidden.clone(), read: g.read.clone(), rules: g.rules, live_dir: None, scanning: true }
         };
         let n = work.scan(&live);
         {
@@ -667,6 +864,7 @@ pub fn start() -> Arc<Mutex<Store>> {
                         g.merge(o);
                     }
                 }
+                g.rematch_by_pack(&live); // its own copies of the names just explained
             }
             g.read = work.read;
             g.live_dir = Some(live);
@@ -778,12 +976,121 @@ mod tests {
     #[test]
     fn log_lines() {
         let l = r#"<2026-11-14T01:57:13.261Z> [Notice] <SHUDEvent_OnNotification> Added notification "Received Blueprint: Pulse "Rouge" Pistol: " [110] to queue. New queue size: 1"#;
-        assert_eq!(parse_line(l), Some(("2026-11-14T01:57:13.261Z", r#"Pulse "Rouge" Pistol"#)));
+        assert_eq!(parse_line(l), Some(("2026-11-14T01:57:13.261Z", r#"Pulse "Rouge" Pistol"#.to_string())));
         let other = r#"<2026-11-14T01:57:13.261Z> [Notice] <SHUDEvent_OnNotification> Action: Next notification "Received Blueprint: Marlin: " [110]"#;
         assert_eq!(parse_line(other), None);
         assert_eq!(normalize("QDRV_ _IND1B_ _Colossus "), "colossus");
         assert_eq!(normalize("QDRV_STL_2A_Spicule"), "spicule");
         assert_eq!(normalize("  BUL-H4   Helmet "), "bul-h4 helmet");
+    }
+
+    fn note(day: u32, text: &str) -> String {
+        format!("<2026-12-{day:02}T01:00:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"{text}: \" [99] to queue. New queue size: 1\n")
+    }
+
+    fn component(name: &str) -> &'static Bp {
+        catalog().iter().find(|b| b.name == name && b.group == "Ship components").unwrap()
+    }
+
+    /// Language packs' ways of writing the line and the name (GitHub issue 4).
+    #[test]
+    fn language_pack_lines() {
+        let name = |t: &str| parse_line(&note(1, t)).map(|(_, n)| n);
+        assert_eq!(name("<EM4>Received Blueprint: Mirage Stealth A [BP]</EM4>").as_deref(), Some("Mirage Stealth A"));
+        assert_eq!(name("Received Blueprint: <EM2>Pulse \"Rouge\" Pistol</EM2> [BP]*").as_deref(), Some("Pulse \"Rouge\" Pistol"));
+        assert_eq!(name("<EM4>Contract Complete: Received Blueprint: x</EM4>"), None);
+        assert_eq!(unmarked("a <b> c < d"), "a <b> c < d", "only the game's own tags");
+        let id = Some(component("Mirage").id.as_str());
+        for n in ["Mirage", "Mirage Stealth A", "Sth/1/A Mirage", "\"Mirage\"-SHLDSTH 1 A", "SHLD_ _STL1A_ _Mirage", "Mirage (S1 Stealth Grade A)"] {
+            assert_eq!(match_name(n).map(|b| b.id.as_str()), id, "{n}");
+        }
+        // another class, size or grade than the Mirage's, or words that say something else: not guessed
+        for n in ["Mirage Military A", "Mirage Stealth B", "Sth/2/A Mirage", "Mirage A", "Mirage Mk II", "Mirages Stealth A", "Stealth A"] {
+            assert!(match_name(n).is_none(), "{n}");
+        }
+    }
+
+    /// Every component is found again by its own class, size and grade, and never as another one.
+    #[test]
+    fn described_names_find_their_own_component() {
+        let mut n = 0;
+        for b in catalog().iter().filter(|b| b.group == "Ship components") {
+            let Some(i) = item_info(&b.item) else { continue };
+            let (Some(s), Some(g), Some(c)) = (i.size, &i.grade, &i.class) else { continue };
+            for t in [format!("{} {c} {g}", b.name), format!("{}/{s}/{g} {}", &c[..3], b.name)] {
+                let m = match_name(&t).unwrap_or_else(|| panic!("{t}"));
+                assert_eq!(normalize(&m.name), normalize(&b.name), "{t}");
+            }
+            n += 1;
+        }
+        assert!(n > 100, "{n}");
+    }
+
+    /// A name only the installed pack explains, a hidden one, and logs read before the rules changed.
+    #[test]
+    fn installed_language_pack() {
+        let tmp = std::env::temp_dir().join(format!("scn-bp-pack-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let ini = tmp.join("data/Localization/English");
+        std::fs::create_dir_all(&ini).unwrap();
+        let (a, b) = (component("Mirage"), component("Agni"));
+        assert!(!a.key.is_empty() && !b.key.is_empty());
+        std::fs::write(ini.join("global.ini"), format!("\u{feff}x=y\r\n{},P=<EM3>Shiny One</EM3> [BP]\r\n{}=Fast Thing\r\n", a.key, b.key)).unwrap();
+        std::fs::write(tmp.join("Game.log"), note(2, "<EM4>Received Blueprint: Shiny One [BP]</EM4>") + &note(1, "Received Blueprint: Fast Thing") + &note(1, "Received Blueprint: Nobody Knows")).unwrap();
+        // read to the end by an older version, which passed the first line over and kept the second raw
+        let mut s = Store::default();
+        s.scan(&tmp);
+        s.rules = 0;
+        s.owned = vec![Owned { id: None, name: "Fast Thing".into(), date: "2026-12-01T01:00:00.000Z".into(), source: "log".into() }];
+        s.hidden.insert("raw:fast thing".into());
+        let mut s: Store = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        s.renew_rules();
+        assert!(s.scan(&tmp) > 0);
+        assert!(s.owns(&a.id));
+        assert!(!s.owns(&b.id) && s.hidden.contains(&b.id), "still hidden, now by its id");
+        assert_eq!(s.owned.len(), 3, "each once, the unknown one kept as it is");
+        assert_eq!(s.scan(&tmp), 0);
+        s.renew_rules();
+        assert!(!s.read.is_empty(), "read again only once");
+        // another language chosen, and its pack not there: no names, no failure
+        std::fs::write(tmp.join("user.cfg"), "g_language = french_(france)\n").unwrap();
+        assert!(pack_file(&tmp).is_none());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// Your own logs (SC_LIVE=<LIVE folder>), read into an empty list: the same blueprints as the saved list has from them.
+    #[test]
+    #[ignore = "needs the game's logs"]
+    fn reads_the_real_logs() {
+        let mut s = Store::default();
+        s.scan(Path::new(&std::env::var("SC_LIVE").unwrap()));
+        let saved: Store = serde_json::from_str(&std::fs::read_to_string(store_path()).unwrap()).unwrap();
+        let ids = |s: &Store| s.owned.iter().filter(|o| o.from_log()).map(|o| o.key()).collect::<BTreeSet<_>>();
+        let (now, before) = (ids(&s), ids(&saved));
+        println!("read now {}, saved {}; only now {:?}; only saved {}", now.len(), before.len(), now.difference(&before).collect::<Vec<_>>(), before.difference(&now).count());
+    }
+
+    /// A real language pack (SC_PACK=<global.ini>): how many receivable blueprints its names lead back to.
+    #[test]
+    #[ignore = "needs a language pack"]
+    fn reads_a_real_pack() {
+        let ini = String::from_utf8_lossy(&std::fs::read(std::env::var("SC_PACK").unwrap()).unwrap()).into_owned();
+        let pack = parse_pack(&ini);
+        let by_key: HashMap<String, &str> = ini.lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.split(',').next().unwrap().trim().to_lowercase(), v)).collect();
+        let (mut old, mut names, mut all, mut wrong, mut of) = (0, 0, 0, Vec::new(), 0);
+        for b in catalog().iter().filter(|b| b.receivable) {
+            let Some(shown) = by_key.get(&b.key) else { continue };
+            of += 1;
+            let Some((_, raw)) = parse_line(&note(1, &format!("<EM4>Received Blueprint: {shown} [BP]</EM4>"))) else { continue };
+            old += usize::from(catalog().iter().any(|c| normalize(&c.name) == normalize(&raw)));
+            names += usize::from(match_name(&raw).is_some());
+            let m = match_name(&raw).or_else(|| pick(pack.get(&normalize(&raw))?));
+            all += usize::from(m.is_some());
+            if m.is_none_or(|m| normalize(&m.name) != normalize(&b.name)) {
+                wrong.push(format!("{} -> {raw} -> {:?}", b.name, m.map(|m| &m.name)));
+            }
+        }
+        println!("{of} receivable in the pack; by name alone {old}, and by class and grade {names}, and by the pack {all}; wrong or none {}: {wrong:#?}", wrong.len());
     }
 
     /// The sketch's fixture log (real lines plus noise) gives the same blueprints as its

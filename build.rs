@@ -23,7 +23,7 @@ fn packed_data() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&out)?;
     // the harvestable map's page (tools/build_map.py puts it there)
     let mut files = vec![("map/harvestable_map.html".to_string(), "harvestable_map.html")];
-    files.extend(["names.tsv", "map-data.json", "scorg_ships.tsv", "crafting.json", "sc-refinery-prices.json", "sc-refinery-data.json", "vtol.tsv", "blueprints.tsv", "missions.json", "map-refineries.js", "rides.tsv", "wikelo.json", "items.json", "materials.json", "rs.json", "contracts.json", "keybinds.json", "qt.json"].map(|n| (format!("data/{n}"), n)));
+    files.extend(["names.tsv", "map-data.json", "scorg_ships.tsv", "crafting.json", "sc-refinery-prices.json", "sc-refinery-data.json", "vtol.tsv", "blueprints.tsv", "missions.json", "map-refineries.js", "rides.tsv", "wikelo.json", "items.json", "materials.json", "rs.json", "contracts.json", "keybinds.json", "qt.json", "ships.json"].map(|n| (format!("data/{n}"), n)));
     for (from, name) in files {
         println!("cargo:rerun-if-changed={from}");
         let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());

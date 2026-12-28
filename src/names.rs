@@ -224,7 +224,11 @@ pub fn turret(raw: &str) -> String {
             words.push(word);
         }
     }
-    words.push("turret");
+    words.push(match tool_turret(raw).map(|(t, _)| t) {
+        Some(Tool::Mining) => "mining turret",
+        Some(Tool::Salvage) => "salvage turret",
+        None => "turret",
+    });
     let out = words.join(" ");
     out[..1].to_uppercase() + &out[1..]
 }
@@ -258,6 +262,17 @@ pub fn tool_seat(seat_raw: &str) -> Option<Tool> {
     } else {
         None
     }
+}
+
+/// The tool of a mining or salvage turret (the MOLE's and the MOTH's, the only ships with any), and the
+/// ship's class and name: the game may send only the seat.
+pub fn tool_turret(seat_raw: &str) -> Option<(Tool, (&'static str, &'static str))> {
+    let ship = match seat_raw.to_lowercase() {
+        s if s.starts_with("argo_mole") => ("argo_mole", "Argo MOLE"),
+        s if s.starts_with("argo_moth") => ("argo_moth", "Argo MOTH"),
+        _ => return None,
+    };
+    tool_seat(seat_raw).map(|t| (t, ship))
 }
 
 /// Ships whose pilot has none of their tools (the MOTH's pilot does work its tool arm). `ship`: class
@@ -313,5 +328,9 @@ mod tests {
         assert_eq!(turret("AEGS_Redeemer_SCItem_SeatAccess_Front_Remote_Turret"), "Remote front turret");
         assert_eq!(turret("DRAK_Cutlass_SeatAccess_MannedTurret"), "Turret");
         assert_eq!(turret(""), "Turret");
+        assert_eq!(turret("ARGO_MOLE_TurretFront_SeatAccess_970500544743"), "Front mining turret");
+        assert_eq!(turret("ARGO_MOLE_TurretRight_SeatAccess_970500544743"), "Right mining turret");
+        assert_eq!(turret("ARGO_MOTH_TurretLeft_SeatAccess_970500544743"), "Left salvage turret");
+        assert!(tool_turret("AEGS_Reclaimer_SCItem_SeatAccess_CoPilot_1").is_none(), "a salvage seat, not a turret");
     }
 }

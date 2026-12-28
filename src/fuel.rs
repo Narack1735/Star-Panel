@@ -175,5 +175,9 @@ mod tests {
         assert!(p.scu_per_gm > 0.0 && p.tank_scu > 0.0);
         assert!(stock("RSI_Constellation_Andromeda").is_some(), "found by the start of its name");
         assert!(stock("").is_none() && stock("NOPE_Nothing").is_none());
+        // ships whose quantum slots have other names in the game data
+        for ship in ["RSI_Aurora_GS_MR", "MISC_Hull_C", "DRAK_Golem", "DRAK_Cutter_Scout", "ANVL_Paladin"] {
+            assert!(stock(ship).is_some_and(|p| p.scu_per_gm > 0.0 && p.tank_scu > 0.0), "{ship}");
+        }
     }
 }

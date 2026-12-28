@@ -26,6 +26,7 @@ mod stick_pack;
 mod terminal_read;
 mod read_link;
 mod capture;
+mod about;
 mod fuel;
 mod landing;
 mod datapack;

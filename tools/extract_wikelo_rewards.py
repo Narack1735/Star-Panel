@@ -181,10 +181,12 @@ for m in re.finditer(r'<Contract id=.*?</Contract>', gen, re.S):
                 p = ents.get(g)
                 if p and kind_of(p) == 'armour' and os.path.basename(p)[:-4] not in have:
                     have.add(os.path.basename(p)[:-4])
+                    i['brings'] = True  # exported bare: a newer StarBreaker adds the fitted pieces to it, and they'd show twice
                     subject.append({'guid': g, 'class': os.path.basename(p)[:-4], 'kind': 'armour', 'name': item_name(p),
                                     'record': os.path.relpath(p, records), 'fitted': True})
     name = subject[0]['name'] if kind != 'armour' or len(subject) == 1 else re.sub(r'\s+', ' ', re.sub(r'\b(Arms|Legs|Core|Helmet|Backpack)\b', '', subject[0]['name'])).strip() + ' set'
-    trades.append({'id': head['id'], 'title': title, 'name': name, 'kind': kind, 'classes': [i['class'] for i in subject], 'gives': items})
+    trades.append({'id': head['id'], 'title': title, 'name': name, 'kind': kind, 'classes': [i['class'] for i in subject], 'gives': items,
+                   'bare': [i['class'] for i in subject if i.get('brings')]})
 
 # a paint variant (a weapon's geometryTags, "engraved01"): exported with that tag, so it has its own paint
 for t in trades:
@@ -235,8 +237,8 @@ def made(folder):
         return got if got and all(isinstance(g, str) for g in got) else None
     return None
 
-def piece_command(cls, folder, tag=True):
-    t = ['--geometry-tag', 'Male'] if tag else []
+def piece_command(cls, folder, tag=True, bare=False):
+    t = (['--geometry-tag', 'Male'] if tag else []) + (['--no-attachments'] if bare else [])
     if a.glb:
         return [sb, 'entity', 'export', cls, os.path.join(folder, 'reward.glb'), '--p4k', a.p4k, '--mip', '2', '--lod', '0', *t]
     return [sb, 'entity', 'export', cls, folder, '--p4k', a.p4k, '--kind', 'decomposed', '--format', 'blend', '--mip', '2', '--lod', '0', *t]
@@ -274,11 +276,11 @@ for k, t in enumerate(trades, 1):
             for c in t['classes']:
                 pf = os.path.join(folder, 'pieces', c)
                 os.makedirs(pf, exist_ok=True)
-                r = subprocess.run(piece_command(c, pf), env=env, capture_output=True, text=True)
+                r = subprocess.run(piece_command(c, pf, bare=c in t['bare']), env=env, capture_output=True, text=True)
                 if r.returncode != 0 or not made(pf):
                     shutil.rmtree(pf)
                     os.makedirs(pf)
-                    r = subprocess.run(piece_command(c, pf, tag=False), env=env, capture_output=True, text=True)
+                    r = subprocess.run(piece_command(c, pf, tag=False, bare=c in t['bare']), env=env, capture_output=True, text=True)
                 if r.returncode != 0:
                     break
             t['pieces'] = True
