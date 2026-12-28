@@ -1,13 +1,13 @@
 {
   "app": {
-    "version": "1.6.0",
-    "notes": "Blueprints are found with a community language pack installed, and ones missed before are added. A ? by the ship's name shows its figures and stock equipment. MOLE and MOTH turret seats have a view of their own. New pictures of Wikelo's rewards, holograms included."
+    "version": "1.6.1",
+    "notes": "Refinery: a finished job's Collected saves it to Storage (the × lost it), and completed orders can be read, several at once. Quantum: jump distance and range are right, and quantum mode is no longer taken for combat."
   },
   "data2": {
-    "pack": 9,
+    "pack": 10,
     "format": 2,
     "game": "LIVE 5.0.205.51942",
-    "size": 623263
+    "size": 622803
   },
   "sticks": {
     "pack": 1,
@@ -16,9 +16,9 @@
     "size": 11149160
   },
   "data": {
-    "pack": 9,
+    "pack": 10,
     "format": 1,
     "game": "LIVE 5.0.205.51942",
-    "size": 5020443
+    "size": 5019965
   }
 }
