@@ -1,7 +1,7 @@
 {
   "app": {
-    "version": "1.6.1",
-    "notes": "Refinery: a finished job's Collected saves it to Storage (the × lost it), and completed orders can be read, several at once. Quantum: jump distance and range are right, and quantum mode is no longer taken for combat."
+    "version": "1.6.2",
+    "notes": "Blueprints: ones the game logs under an internal key (@item_Name…) are shown by their real name and counted as owned. Already in your list? They're put right at the next start."
   },
   "data2": {
     "pack": 10,
