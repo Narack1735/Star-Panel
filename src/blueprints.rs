@@ -432,7 +432,18 @@ pub fn match_name(raw: &str) -> Option<&'static Bp> {
         m
     });
     let raw = unmarked(raw);
+    if let Some(key) = raw.strip_prefix('@') {
+        return match_key(key);
+    }
     m.get(&normalize(&raw)).and_then(|c| pick(c)).or_else(|| match_described(&raw))
+}
+
+/// The blueprint of a name's key. The game logs "@item_Name..." itself when the language file it runs
+/// with has no text for it (an older language pack).
+fn match_key(key: &str) -> Option<&'static Bp> {
+    let key = key.split(',').next().unwrap_or("").trim().to_lowercase();
+    let c: Vec<usize> = catalog().iter().enumerate().filter(|(_, b)| !b.key.is_empty() && b.key == key).map(|(k, _)| k).collect();
+    pick(&c)
 }
 
 /// A component a language pack named with its class, size and grade ("Mirage Stealth A",
@@ -990,6 +1001,26 @@ mod tests {
 
     fn component(name: &str) -> &'static Bp {
         catalog().iter().find(|b| b.name == name && b.group == "Ship components").unwrap()
+    }
+
+    /// A name the game had no text for is logged as its key.
+    #[test]
+    fn a_name_logged_as_its_key_is_found() {
+        let l = r#"<2026-12-29T03:58:27.639Z> [Notice] <SHUDEvent_OnNotification> Added notification "Received Blueprint: @item_Nameasad_rifle_energy_01_lr03: " [160] to queue. New queue size: 7"#;
+        let (ts, name) = parse_line(l).unwrap();
+        assert_eq!(match_name(&name).map(|b| b.name.as_str()), Some("Model-K2 \"Dire Camo\" Rifle"));
+        assert_eq!(match_name("@item_Nameksar_pistol_energy_01").map(|b| b.name.as_str()), Some("Hellion Pistol"));
+        assert!(match_name("@item_Name_nobody_knows").is_none() && match_name("@").is_none());
+        // one saved under its key by an older version: named at the next start, date and hiding kept
+        let raw = Owned { id: None, name, date: ts.into(), source: "log".into() };
+        let mut s = Store { hidden: [raw.key()].into(), owned: vec![raw], ..Default::default() };
+        assert_eq!(s.rematch(None), 1);
+        assert_eq!((s.owned.len(), s.owned[0].name.as_str(), s.owned[0].date.as_str()), (1, "Model-K2 \"Dire Camo\" Rifle", ts));
+        assert!(s.hidden.contains(s.owned[0].id.as_deref().unwrap()));
+        // every blueprint with a key is found by it (or one of the same key)
+        for b in catalog().iter().filter(|b| !b.key.is_empty()) {
+            assert_eq!(match_name(&format!("@{}", b.key)).map(|f| &f.key), Some(&b.key));
+        }
     }
 
     /// Language packs' ways of writing the line and the name (GitHub issue 4).
