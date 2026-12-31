@@ -1,13 +1,13 @@
 {
   "app": {
-    "version": "1.6.2",
-    "notes": "Blueprints: ones the game logs under an internal key (@item_Name…) are shown by their real name and counted as owned. Already in your list? They're put right at the next start."
+    "version": "1.7.0",
+    "notes": "Blueprints: what you can craft now, what's one material short, and a craft list. Storage knows which station your materials are at. Flight Ready: one press or a voice command powers up and starts the engines. Better crafting and Wikelo pictures."
   },
   "data2": {
-    "pack": 10,
+    "pack": 11,
     "format": 2,
     "game": "LIVE 5.0.205.51942",
-    "size": 622803
+    "size": 622804
   },
   "sticks": {
     "pack": 1,
@@ -16,9 +16,9 @@
     "size": 11149160
   },
   "data": {
-    "pack": 10,
+    "pack": 11,
     "format": 1,
     "game": "LIVE 5.0.205.51942",
-    "size": 5019965
+    "size": 5020431
   }
 }
