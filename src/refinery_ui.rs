@@ -153,8 +153,8 @@ impl RunningJob {
     }
 }
 
-/// The ticked ores as storage lines, or what's wrong.
-fn to_store(lines: &[YieldLine]) -> Result<Vec<st::Stack>, String> {
+/// The ticked ores as storage lines at the job's station, or what's wrong.
+fn to_store(lines: &[YieldLine], station: &str) -> Result<Vec<st::Stack>, String> {
     let picked: Vec<&YieldLine> = lines.iter().filter(|l| l.open() && l.pick).collect();
     if picked.is_empty() {
         return Err("Tick at least one ore.".into());
@@ -162,7 +162,7 @@ fn to_store(lines: &[YieldLine]) -> Result<Vec<st::Stack>, String> {
     let mut out = Vec::new();
     for l in picked {
         let Some(m) = st::material_of(&l.ore) else { continue };
-        out.push(st::stack(&m, st::quality_of(&m, &l.quality)?, l.scu));
+        out.push(st::stack(&m, st::quality_of(&m, &l.quality)?, l.scu).at(st::station_place(station)));
     }
     Ok(out)
 }
@@ -348,7 +348,7 @@ impl RefineryUi {
     fn act(&mut self, k: usize, act: Act) {
         self.asking = None;
         let stored = match act {
-            Act::Collect if self.jobs[k].saving() > 0 => match to_store(&self.jobs[k].yields).and_then(|s| st::add(&s).map(|_| s)) {
+            Act::Collect if self.jobs[k].saving() > 0 => match to_store(&self.jobs[k].yields, &self.jobs[k].station).and_then(|s| st::add(&s).map(|_| s)) {
                 Ok(s) => s,
                 Err(e) => {
                     self.asking = Some((self.jobs[k].station.clone(), self.jobs[k].ready_at));
@@ -376,7 +376,7 @@ impl RefineryUi {
         let Some(g) = self.gone.pop() else { return };
         if !g.stored.is_empty() {
             if let Err(e) = st::take(&g.stored) {
-                self.store_note = Some((format!("Can't undo, some of it has been used. {e}"), BAD));
+                self.store_note = Some((format!("Can't undo, some of it has been used or moved. {e}"), BAD));
                 self.gone.push(g);
                 return;
             }
@@ -1773,21 +1773,21 @@ mod tests {
         let q = rc::quote(&rc::Job { batches: &batches, inert_scu: 0.0, refinery: None, usage: None }, "cormack").unwrap();
         let mut y = YieldLine::of(&q);
         // every open ore needs a quality from 200 to 1000
-        assert_eq!(to_store(&y).unwrap_err(), "Enter a quality from 200 to 1000 for Aluminum.");
+        assert_eq!(to_store(&y, "Refinery").unwrap_err(), "Enter a quality from 200 to 1000 for Aluminum.");
         y[0].quality = "1001".into();
-        assert!(to_store(&y).is_err());
+        assert!(to_store(&y, "Refinery").is_err());
         y[0].quality = "1000".into();
         y[1].quality = "199".into();
-        assert!(to_store(&y).is_err());
+        assert!(to_store(&y, "Refinery").is_err());
         // an unticked one doesn't; the rubble is never asked about
         y[1].pick = false;
-        assert_eq!(to_store(&y).unwrap(), [st::stack("Aluminum", 1000, q.lines[0].yield_scu)]);
+        assert_eq!(to_store(&y, "MIC-L1").unwrap(), [st::stack("Aluminum", 1000, q.lines[0].yield_scu).at("MIC-L1")]);
         // once saved it can't be saved again, and the other one still can
         y[0].stored = true;
-        assert_eq!(to_store(&y).unwrap_err(), "Tick at least one ore.");
+        assert_eq!(to_store(&y, "Refinery").unwrap_err(), "Tick at least one ore.");
         y[1].pick = true;
         y[1].quality = "200".into();
-        assert_eq!(to_store(&y).unwrap(), [st::stack("Iron", 200, q.lines[1].yield_scu)]);
+        assert_eq!(to_store(&y, "Refinery").unwrap(), [st::stack("Iron", 200, q.lines[1].yield_scu)]);
     }
 
     #[test]
@@ -1839,13 +1839,14 @@ mod tests {
         r.jobs[0].yields[1].quality = "900".into();
         screen.click("Collected", &mut |u| r.jobs_card(u));
         assert_eq!((r.jobs.len(), held("Titanium"), held("Tungsten")), (0, 2.5, 2.5));
+        assert!(st::stacks().iter().any(|s| s.material == "Titanium" && s.quality == 900 && s.place == "MIC-L2"), "where the job was");
         // the card stays a while to say so, with Undo
         assert!(screen.read(&mut |u| r.jobs_card(u)).iter().any(|t| t == "MIC-L2: 2 ores saved to Storage."));
         // some of it used meanwhile: Undo takes nothing
         st::take(&[st::stack("Tungsten", 900, 1.0)]).unwrap();
         screen.click("Undo", &mut |u| r.jobs_card(u));
         assert_eq!((r.jobs.len(), held("Titanium"), held("Tungsten")), (0, 2.5, 1.5));
-        st::add(&[st::stack("Tungsten", 900, 1.0)]).unwrap();
+        st::add(&[st::stack("Tungsten", 900, 1.0).at("MIC-L2")]).unwrap();
         screen.click("Undo", &mut |u| r.jobs_card(u));
         assert_eq!((r.jobs.len(), held("Titanium"), held("Tungsten")), (1, 0.0, 0.0));
         // Discard saves nothing, and can be undone too

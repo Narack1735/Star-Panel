@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use super::*;
 use crate::voice_get;
 use crate::keys::{Bindings, KeySink, Keyboard};
+use crate::opendeck::FLIGHT_READY;
 use crate::voice::{self, Command, Event, Set, Settings, Take, Verdict, STATES, TAP, WAKES};
 
 /// What the listening thread and the window share.
@@ -220,9 +221,74 @@ struct Hands {
     /// not listening until then: "Please confirm" from a loudspeaker would confirm itself
     deaf: Option<Instant>,
     keys: mpsc::Sender<Order>,
+    /// "flight ready": the engines, once the power is on
+    ready: voice::Follow,
 }
 
 impl Hands {
+    /// Send a command to the game. What became of it, its colour, how it went, and whether anything was sent.
+    fn send(&mut self, c: &voice::Command, live: &Value, set: &Set, shared: &Shared) -> (String, Color32, &'static str, bool) {
+        let game = crate::actions::shared();
+        match voice::judge(c, live, &mut self.bindings, &|a| game.offers(a).is_some()) {
+            Verdict::Game(action, ms, keys_too) => {
+                // no key: the game needn't be the window in front, nor on this PC
+                let running = crate::find_game().is_some() || crate::telemetry::game_pc().is_some();
+                match voice::may_press(set.settings.press, running, None) {
+                    Ok(()) => {
+                        let keys = self.bindings.combo(&c.action).filter(|_| keys_too);
+                        let _ = self.keys.send(Order::Game(c.name.clone(), action, ms, keys));
+                        ("done by the game".into(), OK, "done", true)
+                    }
+                    Err(_) if !set.settings.press => ("the game would do it".into(), OK, "done", false),
+                    Err(why) => (format!("not done: {why}"), WARN, "no", false),
+                }
+            }
+            Verdict::Press(k, ms) => {
+                let held = if ms > 100 { format!(" for {:.1} s", ms as f32 / 1000.0) } else { String::new() };
+                let k = format!("{}{held}", k.to_uppercase());
+                let may = voice::may_press(set.settings.press, crate::find_game().is_some(), if !set.settings.press { None } else if shared.front.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_millis(1200)) { Some(false) } else { voice::game_in_front() });
+                match (may, self.bindings.combo(&c.action)) {
+                    (Ok(()), Some(codes)) => {
+                        let _ = self.keys.send(Order::Keys(codes, ms));
+                        (format!("pressed {k}"), OK, "done", true)
+                    }
+                    (Err(_), _) if !set.settings.press => (format!("would press {k}"), OK, "done", false),
+                    (Err(why), _) => (format!("not pressed: {why}"), WARN, "no", false),
+                    _ => ("no key bound in the game".into(), WARN, "no", false),
+                }
+            }
+            // (it says itself how it went, once it's done)
+            Verdict::Ours => match crate::read_link::read() {
+                Ok(()) => ("reading it".into(), OK, "ours", false),
+                Err(why) => (format!("not done: {why}"), WARN, "no", false),
+            },
+            Verdict::Already => ("already so: no key".into(), BLUE, "done", false),
+            Verdict::Unsure => ("not pressed: the game doesn't say if it's on or off".into(), WARN, "no", false),
+            Verdict::Elsewhere(why) => (format!("not pressed: {why}"), WARN, "no", false),
+            Verdict::Unbound => ("no key bound in the game".into(), WARN, "no", false),
+        }
+    }
+
+    /// The second half of "flight ready", when the ship reports its power. Called all the time.
+    fn follow(&mut self, set: &Set, shared: &Shared) {
+        if !self.ready.waiting() {
+            return;
+        }
+        let live = self.live.lock().map(|l| l.to_value()).unwrap_or(Value::Null);
+        let Some(c) = self.ready.due(&live) else { return };
+        let (text, col, how, _) = self.send(&c, &live, set, shared);
+        if how == "no" {
+            crate::alerts::voice_no();
+        }
+        let result = format!("engines: {text}");
+        log(&c.name, &result);
+        let mut show = shared.show.lock().unwrap();
+        if how == "no" {
+            show.last = Some((c.name.clone(), how, Instant::now()));
+        }
+        show.rows.push_back(Row { at: crate::session::clock(crate::now_secs()), heard: c.name, result, col, kind: "", mark: Mark::None });
+    }
+
     fn act(&mut self, e: Event, set: &Set, shared: &Shared) {
         let name = |i: usize| set.settings.commands[i].name.clone();
         let (heard, result, col, kind, how) = match e {
@@ -237,44 +303,16 @@ impl Hands {
                 }
                 let live = self.live.lock().map(|l| l.to_value()).unwrap_or(Value::Null);
                 let c = &set.settings.commands[i];
-                let game = crate::actions::shared();
-                let (text, col, how) = match voice::judge(c, &live, &mut self.bindings, &|a| game.offers(a).is_some()) {
-                    Verdict::Game(action, ms, keys_too) => {
-                        // no key: the game needn't be the window in front, nor on this PC
-                        let running = crate::find_game().is_some() || crate::telemetry::game_pc().is_some();
-                        match voice::may_press(set.settings.press, running, None) {
-                            Ok(()) => {
-                                let keys = self.bindings.combo(&c.action).filter(|_| keys_too);
-                                let _ = self.keys.send(Order::Game(c.name.clone(), action, ms, keys));
-                                ("done by the game".into(), OK, "done")
-                            }
-                            Err(_) if !set.settings.press => ("the game would do it".into(), OK, "done"),
-                            Err(why) => (format!("not done: {why}"), WARN, "no"),
+                let own = self.bindings.combo(FLIGHT_READY).is_some() || crate::actions::shared().offers(FLIGHT_READY).is_some();
+                let (text, col, how) = match self.ready.said(c, &live, own) {
+                    Some(step) => {
+                        let (mut text, col, how, sent) = self.send(&step, &live, set, shared);
+                        if sent && self.ready.went(c, &step, &live) {
+                            text += ", engines next";
                         }
+                        (text, col, how)
                     }
-                    Verdict::Press(k, ms) => {
-                        let held = if ms > 100 { format!(" for {:.1} s", ms as f32 / 1000.0) } else { String::new() };
-                        let k = format!("{}{held}", k.to_uppercase());
-                        let may = voice::may_press(set.settings.press, crate::find_game().is_some(), if !set.settings.press { None } else if shared.front.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_millis(1200)) { Some(false) } else { voice::game_in_front() });
-                        match (may, self.bindings.combo(&c.action)) {
-                            (Ok(()), Some(codes)) => {
-                                let _ = self.keys.send(Order::Keys(codes, ms));
-                                (format!("pressed {k}"), OK, "done")
-                            }
-                            (Err(_), _) if !set.settings.press => (format!("would press {k}"), OK, "done"),
-                            (Err(why), _) => (format!("not pressed: {why}"), WARN, "no"),
-                            _ => ("no key bound in the game".into(), WARN, "no"),
-                        }
-                    }
-                    // (it says itself how it went, once it's done)
-                    Verdict::Ours => match crate::read_link::read() {
-                        Ok(()) => ("reading it".into(), OK, "ours"),
-                        Err(why) => (format!("not done: {why}"), WARN, "no"),
-                    },
-                    Verdict::Already => ("already so: no key".into(), BLUE, "done"),
-                    Verdict::Unsure => ("not pressed: the game doesn't say if it's on or off".into(), WARN, "no"),
-                    Verdict::Elsewhere(why) => (format!("not pressed: {why}"), WARN, "no"),
-                    Verdict::Unbound => ("no key bound in the game".into(), WARN, "no"),
+                    None => ("already on its way: no key".into(), BLUE, "done"),
                 };
                 (c.name.clone(), format!("{text}  ·  {:.0}% sure", sure * 100.0), col, "command", how)
             }
@@ -291,15 +329,19 @@ impl Hands {
         }
         // what was done about each command, to look back at (never what else was said)
         if kind == "command" {
-            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(voice::folder().join("commands.log")) {
-                let _ = writeln!(f, "{}\t{heard}\t{result}", crate::session::clock(crate::now_secs()));
-            }
+            log(&heard, &result);
         }
         let mut show = shared.show.lock().unwrap();
         if !how.is_empty() {
             show.last = Some((heard.clone(), how, Instant::now()));
         }
         show.rows.push_back(Row { at: crate::session::clock(crate::now_secs()), heard, result, col, kind, mark: Mark::None });
+    }
+}
+
+fn log(heard: &str, result: &str) {
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(voice::folder().join("commands.log")) {
+        let _ = writeln!(f, "{}\t{heard}\t{result}", crate::session::clock(crate::now_secs()));
     }
 }
 
@@ -378,6 +420,7 @@ fn listen(shared: Arc<Shared>, mut hands: Hands, ctx: egui::Context) {
             return fail(x);
         }
         answer(&e);
+        hands.follow(&set, &shared);
         if !want.listen && !talking() {
             std::thread::sleep(Duration::from_millis(15));
             continue;
@@ -430,6 +473,7 @@ fn listen(shared: Arc<Shared>, mut hands: Hands, ctx: egui::Context) {
             for x in got {
                 hands.act(x, &set, &shared);
             }
+            hands.follow(&set, &shared);
             let mut show = shared.show.lock().unwrap();
             // quiet room to loud speech, on a logarithmic scale
             show.level = ((loud.max(1.0).log10() - 1.5) / 2.5).clamp(0.0, 1.0);
@@ -868,19 +912,8 @@ impl VoiceUi {
                 c.say = self.typed.1.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect();
             }
             label(ui, "What it does in the game");
-            let title = self.actions.iter().find(|(a, _)| *a == c.action).map(|(_, t)| t.clone()).unwrap_or_else(|| "Choose…".into());
             ui.horizontal(|ui| {
-                egui::ComboBox::from_id_salt("action").selected_text(title).width(250.0).height(320.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show_ui(ui, |ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search").desired_width(230.0)).request_focus();
-                    let find = self.search.to_lowercase();
-                    for (a, t) in self.actions.iter().filter(|(a, t)| t.to_lowercase().contains(&find) || a.contains(&find)) {
-                        if ui.selectable_label(*a == c.action, t).on_hover_text(*a).clicked() {
-                            c.action = a.to_string();
-                            self.search.clear();
-                            ui.close_menu();
-                        }
-                    }
-                });
+                action_menu(ui, &self.actions, &mut c.action, &mut self.search);
                 match &key {
                     Some(k) => ui.label(RichText::new(k).monospace().color(BLUE)),
                     None if c.action.is_empty() => ui.label(""),
@@ -1154,6 +1187,22 @@ fn bindings() -> Bindings {
     Bindings::new(crate::keys::actionmaps_near(&crate::default_log(crate::find_game().as_ref())))
 }
 
+/// The list of game actions, with a search; a pick closes it.
+fn action_menu(ui: &mut Ui, actions: &[(&'static str, String)], action: &mut String, search: &mut String) {
+    let title = actions.iter().find(|(a, _)| *a == action.as_str()).map(|(_, t)| t.clone()).unwrap_or_else(|| "Choose…".into());
+    egui::ComboBox::from_id_salt("action").selected_text(title).width(250.0).height(320.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show_ui(ui, |ui| {
+        ui.add(egui::TextEdit::singleline(search).hint_text("Search").desired_width(230.0)).request_focus();
+        let find = search.to_lowercase();
+        for (a, t) in actions.iter().filter(|(a, t)| t.to_lowercase().contains(&find) || a.contains(&find)) {
+            if ui.selectable_label(*a == action.as_str(), t).on_hover_text(*a).clicked() {
+                *action = a.to_string();
+                search.clear();
+                ui.memory_mut(|m| m.close_popup()); // (close_menu does nothing in a combo box)
+            }
+        }
+    });
+}
+
 impl VoiceUi {
     pub fn new(ctx: &egui::Context, live: Arc<Mutex<crate::telemetry::Live>>, state: Arc<Mutex<String>>) -> Self {
         let draft = Settings::load();
@@ -1220,7 +1269,7 @@ impl VoiceUi {
             },
             Arc::clone(&shared),
         );
-        let hands = Hands { live: Arc::clone(&self.live), state: Arc::clone(&self.state), bindings: bindings(), deaf: None, keys };
+        let hands = Hands { live: Arc::clone(&self.live), state: Arc::clone(&self.state), bindings: bindings(), deaf: None, keys, ready: Default::default() };
         match voice::link_open() {
             Ok(sock) => {
                 let (shared, ctx) = (Arc::clone(&shared), ctx.clone());
@@ -1409,6 +1458,20 @@ mod tests {
         ]);
         assert_eq!(mics_in(&all), [("alsa_input.headset".to_string(), "Headset".to_string())]);
         assert!(mics_in(&Value::Null).is_empty());
+    }
+
+    #[test]
+    fn picking_an_action_closes_its_list() {
+        let screen = super::super::clicks::Screen::new();
+        let actions = [("v_gear", "Landing gear".to_string()), ("v_lights", "Headlights".to_string())];
+        let (mut action, mut search) = (String::new(), String::new());
+        screen.click("Choose…", &mut |u| action_menu(u, &actions, &mut action, &mut search));
+        assert!(screen.read(&mut |u| action_menu(u, &actions, &mut action, &mut search)).iter().any(|t| t == "Landing gear"), "open");
+        search = "head".into();
+        screen.click("Headlights", &mut |u| action_menu(u, &actions, &mut action, &mut search));
+        assert_eq!((action.as_str(), search.as_str()), ("v_lights", ""));
+        let seen = screen.read(&mut |u| action_menu(u, &actions, &mut action, &mut search));
+        assert!(seen.iter().any(|t| t == "Headlights") && !seen.iter().any(|t| t == "Landing gear"), "closed: {seen:?}");
     }
 
     #[test]

@@ -1133,7 +1133,28 @@
 
     // Smooth camera transition state
     let camAnim = null;
+
+    // Full rate while the map is used and for AWAKE_MS after; then a frame every IDLE_MS, as it
+    // runs beside the game
+    const AWAKE_MS = 3000;
+    const IDLE_MS = 500;
+    let awakeUntil = performance.now() + AWAKE_MS;
+    let idleTimer = 0;
+    function wake() {
+      awakeUntil = performance.now() + AWAKE_MS;
+      if (idleTimer) {
+        clearTimeout(idleTimer);
+        idleTimer = 0;
+        requestAnimationFrame(animate);
+      }
+    }
+    for (const type of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'click', 'input', 'change', 'resize', 'hashchange', 'focus']) {
+      window.addEventListener(type, wake, { capture: true, passive: true });
+    }
+    document.addEventListener('visibilitychange', wake);
+
     function animateCameraTo(targetPos, lookAtPos, duration = 0.85) {
+      wake();
       camAnim = {
         startPos: camera.position.clone(),
         endPos: targetPos.clone(),
@@ -2263,10 +2284,18 @@
     // MAIN ANIMATION LOOP
     // =========================================================================
     const clock = new THREE.Clock();
+    let elapsed = 0;   // the sum of dt: between idle frames things creep on instead of jumping
     function animate() {
-      requestAnimationFrame(animate);
+      if (camAnim || performance.now() < awakeUntil) {
+        requestAnimationFrame(animate);
+      } else {
+        idleTimer = setTimeout(() => {
+          idleTimer = 0;
+          requestAnimationFrame(animate);
+        }, IDLE_MS);
+      }
       const dt = Math.min(0.05, clock.getDelta());
-      const elapsed = clock.getElapsedTime();
+      elapsed += dt;
 
       if (camAnim) {
         camAnim.elapsed += dt;

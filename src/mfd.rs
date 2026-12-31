@@ -31,7 +31,9 @@ const KEEP: usize = 300;
 pub struct Icons {
     dirs: Vec<PathBuf>,
     files: HashMap<String, Option<RgbaImage>>,
-    drawn: HashMap<String, RgbaImage>,
+    /// with when each was last used, in lookups
+    drawn: HashMap<String, (u64, RgbaImage)>,
+    uses: u64,
     /// deck style for the next key: "mfd" (Industrial), "steel", "hud", "crt" or "modern"
     pub style: String,
 }
@@ -47,7 +49,7 @@ impl Icons {
         }
         // running from the source tree (previews, tests)
         dirs.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data"));
-        Icons { dirs, files: HashMap::new(), drawn: HashMap::new(), style: "mfd".into() }
+        Icons { dirs, files: HashMap::new(), drawn: HashMap::new(), uses: 0, style: "mfd".into() }
     }
 
     /// A picture key; None if there's no such picture. `count`: how many are left, shown in the
@@ -79,14 +81,19 @@ impl Icons {
     }
 
     fn keep(&mut self, key: String, make: impl FnOnce(&mut Self) -> Option<RgbaImage>) -> Option<RgbaImage> {
-        if let Some(hit) = self.drawn.get(&key) {
+        self.uses += 1;
+        if let Some((used, hit)) = self.drawn.get_mut(&key) {
+            *used = self.uses;
             return Some(hit.clone());
         }
         let img = make(self)?;
         if self.drawn.len() >= KEEP {
-            self.drawn.clear();
+            // the one unused longest goes; emptying it all had every key drawn again at once
+            if let Some(old) = self.drawn.iter().min_by_key(|(_, (used, _))| *used).map(|(k, _)| k.clone()) {
+                self.drawn.remove(&old);
+            }
         }
-        self.drawn.insert(key, img.clone());
+        self.drawn.insert(key, (self.uses, img.clone()));
         Some(img)
     }
 
@@ -103,5 +110,33 @@ impl Icons {
         let img = own.or_else(|| load("mfd"));
         self.files.insert(key, img.clone());
         img
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Changing numbers push out old pictures, never the ones still shown.
+    #[test]
+    fn a_full_store_drops_the_one_unused_longest() {
+        let mut icons = Icons::new();
+        let made = std::cell::Cell::new(0);
+        let mut ask = |k: String| {
+            icons.keep(k, |_| {
+                made.set(made.get() + 1);
+                Some(RgbaImage::new(1, 1))
+            });
+            icons.drawn.len()
+        };
+        for n in 0..KEEP * 2 {
+            assert!(ask(format!("number {n}")) <= KEEP);
+            ask("shown all the time".into());
+        }
+        assert_eq!(made.get(), KEEP * 2 + 1);
+        ask(format!("number {}", KEEP * 2 - 1)); // recent: still there
+        assert_eq!(made.get(), KEEP * 2 + 1);
+        ask("number 0".into()); // long gone
+        assert_eq!(made.get(), KEEP * 2 + 2);
     }
 }

@@ -270,7 +270,7 @@ impl Book {
         if what.is_empty() {
             return Ok(());
         }
-        st::take(&what)?;
+        let what = st::take(&what)?;
         self.change(|l| {
             l.get(key)?.put(n, &what);
             Ok(())

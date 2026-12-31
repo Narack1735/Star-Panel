@@ -38,13 +38,20 @@ impl Pictures {
     }
 }
 
-/// Draw a picture in a framed box of this width (16:9), with a tip on hover. A click opens it at
-/// full size (as rendered, smaller only if the window is); a click, Escape or a click outside closes it.
-pub fn show(ui: &mut egui::Ui, t: &TextureHandle, width: f32, tip: &str) {
+/// Draw a picture in a framed box of this width (16:9); it can be clicked.
+pub fn framed(ui: &mut egui::Ui, t: &TextureHandle, width: f32) -> egui::Response {
     use egui::{pos2, Rect, Sense, Stroke, Vec2};
     let (r, resp) = ui.allocate_exact_size(Vec2::new(width, width * 9.0 / 16.0), Sense::click());
     ui.painter().rect(r, 4.0, egui::Color32::from_rgb(0x0e, 0x15, 0x1e), Stroke::new(1.0_f32, egui::Color32::from_rgb(0x1e, 0x2b, 0x3b)), egui::StrokeKind::Inside);
     ui.painter().image(t.id(), r.shrink(1.0), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
+    resp
+}
+
+/// Draw a picture in a framed box of this width (16:9), with a tip on hover. A click opens it at
+/// full size (as rendered, smaller only if the window is); a click, Escape or a click outside closes it.
+pub fn show(ui: &mut egui::Ui, t: &TextureHandle, width: f32, tip: &str) {
+    use egui::{Sense, Stroke};
+    let resp = framed(ui, t, width);
     let id = egui::Id::new(("picture-full", t.id()));
     // SC_NETMON_PICTURE_FULL=1 (screenshots): the first picture shown opens full size
     static SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

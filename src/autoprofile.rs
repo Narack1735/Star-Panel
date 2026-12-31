@@ -486,6 +486,7 @@ pub struct AutoProfile {
     pub picks: Picks,
     decider: Decider,
     port: u16,
+    closing: Option<std::thread::JoinHandle<()>>, // the last switch's connection, while OpenDeck closes it
     pub last_switch: Option<(String, Instant)>,
     known: Vec<(String, Vec<String>)>, // each deck's pages, re-read every few seconds
     known_at: Option<Instant>,
@@ -498,7 +499,7 @@ impl AutoProfile {
     pub fn new(port: u16) -> Self {
         // devices OpenDeck knows about, in case it doesn't tell us before the first switch
         let devices = profiles().into_iter().map(|(d, _)| d).collect();
-        AutoProfile { rules: Vec::new(), paused: false, idle_profile: DEFAULT_IDLE_PROFILE.into(), devices, picks: Picks::load(), decider: Decider::default(), port, last_switch: None, known: Vec::new(), known_at: None, folder: crate::dirs::opendeck().join("profiles"), joined: BTreeSet::new(), held: BTreeMap::new() }
+        AutoProfile { rules: Vec::new(), paused: false, idle_profile: DEFAULT_IDLE_PROFILE.into(), devices, picks: Picks::load(), decider: Decider::default(), port, closing: None, last_switch: None, known: Vec::new(), known_at: None, folder: crate::dirs::opendeck().join("profiles"), joined: BTreeSet::new(), held: BTreeMap::new() }
     }
 
     /// Call often. Switches the deck when the character state has changed and held for DEBOUNCE.
@@ -517,7 +518,7 @@ impl AutoProfile {
                 let joined = std::mem::take(&mut self.joined);
                 self.known = profiles_in(&self.folder);
                 let targets = self.targets(s, None, joined.iter());
-                switch(self.port, &targets);
+                self.switch(&targets);
             }
             return;
         };
@@ -528,7 +529,7 @@ impl AutoProfile {
         let idle = (!s.known).then_some(profile.as_str());
         let free = self.devices.iter().filter(|d| idle.is_some() || self.held.get(*d) != Some(&sig));
         let targets = self.targets(s, idle, free);
-        if targets.is_empty() || switch(self.port, &targets) {
+        if targets.is_empty() || self.switch(&targets) {
             self.joined.clear();
             self.held.clear();
             if !targets.is_empty() {
@@ -619,24 +620,38 @@ impl AutoProfile {
         .filter(|d| has_page(&known, d, profile))
         .map(|d| (d, profile.to_string()))
         .collect();
-        let ok = switch(self.port, &targets);
+        let ok = self.switch(&targets);
         if ok {
             self.last_switch = Some((profile.to_string(), Instant::now()));
         }
         ok
     }
+
+    /// OpenDeck lets only one connection at a time hold the profile-switch registration and
+    /// ignores the rest ("already registered; ignoring duplicate registration"). Holding it open
+    /// locked out other plugins' profile keys (SC Keys), so connect, send, and close every time.
+    ///
+    /// `targets` is (deck, page); a deck that isn't listed keeps the page it's on.
+    fn switch(&mut self, targets: &[(String, String)]) -> bool {
+        if targets.is_empty() {
+            return false;
+        }
+        // a switch right after another: the first must be closed, or OpenDeck ignores this one
+        if let Some(t) = self.closing.take() {
+            let _ = t.join();
+        }
+        let Some((ws, ok)) = send_switch(self.port, targets) else { return false };
+        // OpenDeck's answer can take a moment, and key releases and dials wait on this thread
+        self.closing = Some(std::thread::spawn(move || wait_closed(ws)));
+        ok
+    }
 }
 
-/// OpenDeck lets only one connection at a time hold the profile-switch registration and
-/// ignores the rest ("already registered; ignoring duplicate registration"). Holding it open
-/// locked out other plugins' profile keys (SC Keys), so connect, send, and close every time.
-///
-/// `targets` is (deck, page); a deck that isn't listed keeps the page it's on.
-fn switch(port: u16, targets: &[(String, String)]) -> bool {
-    if targets.is_empty() {
-        return false;
-    }
-    let Some(mut ws) = connect(port) else { return false };
+type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
+
+/// Connect, ask for the pages and begin to close. None: OpenDeck didn't answer.
+fn send_switch(port: u16, targets: &[(String, String)]) -> Option<(Socket, bool)> {
+    let mut ws = connect(port)?;
     let mut ok = false;
     for (device, profile) in targets {
         let msg = json!({ "event": "switchProfile", "device": device, "profile": profile });
@@ -644,7 +659,11 @@ fn switch(port: u16, targets: &[(String, String)]) -> bool {
     }
     let _ = ws.flush();
     let _ = ws.close(None);
-    // let OpenDeck see the close so the registration is released before anyone else needs it
+    Some((ws, ok))
+}
+
+/// Let OpenDeck see the close, so the registration is released before anyone else needs it.
+fn wait_closed(mut ws: Socket) {
     let deadline = Instant::now() + Duration::from_millis(300);
     if let MaybeTlsStream::Plain(s) = ws.get_ref() {
         let _ = s.set_read_timeout(Some(Duration::from_millis(50)));
@@ -656,10 +675,9 @@ fn switch(port: u16, targets: &[(String, String)]) -> bool {
             Err(_) => break, // closed
         }
     }
-    ok
 }
 
-fn connect(port: u16) -> Option<WebSocket<MaybeTlsStream<TcpStream>>> {
+fn connect(port: u16) -> Option<Socket> {
     let stream = TcpStream::connect(("127.0.0.1", port)).ok()?;
     let (mut ws, _) = tungstenite::client(format!("ws://127.0.0.1:{port}").as_str(), MaybeTlsStream::Plain(stream)).ok()?;
     ws.send(Message::Text(json!({ "event": "registerPlugin", "uuid": SWITCH_UUID }).to_string().into())).ok()?;
@@ -1196,10 +1214,29 @@ mod three_decks {
         s.expect("folder page", "Star Citizen/Flying", "Systems", "Default");
     }
 
+    /// Key releases and dials wait on the thread that switches: an OpenDeck slow to close the
+    /// connection must not hold it up. The next switch does wait for that close.
+    #[test]
+    fn a_slow_opendeck_does_not_hold_up_the_plugin() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut auto = AutoProfile::new(l.local_addr().unwrap().port());
+        std::thread::spawn(move || {
+            let open: Vec<_> = l.incoming().flatten().filter_map(|c| tungstenite::accept(c).ok()).collect(); // never answers a close
+            drop(open);
+        });
+        let to = [(XL.to_string(), "Default".to_string())];
+        let t = Instant::now();
+        assert!(auto.switch(&to));
+        assert!(t.elapsed() < Duration::from_millis(150), "{:?}", t.elapsed());
+        assert!(auto.switch(&to));
+        assert!(t.elapsed() >= Duration::from_millis(250), "{:?}", t.elapsed());
+    }
+
     #[test]
     fn pause_flicker_and_no_rules() {
         let mut s = Sim::standard("quiet");
         s.hold(pilot("ANVL_Arrow"), 1500);
+        s.at(); // the messages are read on the stand-in's own thread
         let n = s.log.lock().unwrap().len();
         assert_eq!(n, 3, "one message per deck");
         s.hold(foot(), 500); // under a second

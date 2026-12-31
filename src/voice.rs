@@ -14,11 +14,13 @@ use std::ffi::{c_char, c_int, c_short, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::keys::Bindings;
+use crate::opendeck::{startup, too_soon, Startup, ENGINES_FOLLOW, FLIGHT_READY};
 
 pub const RATE: u32 = 16_000;
 /// How long it waits for a command after the wake word, and for "confirm".
@@ -72,8 +74,9 @@ pub const STATES: &[(&str, &str, &str, &[i64])] = &[
 
 /// Ship power: one key for on and off, so it's only pressed when the game says which it is now.
 const POWER: &str = "v_power_toggle";
+const ENGINES: &str = "v_power_toggle_thrusters";
 /// The same for these.
-const SWITCHES: [&str; 4] = [POWER, "v_power_toggle_thrusters", "v_power_toggle_shields", "v_power_toggle_weapons"];
+const SWITCHES: [&str; 4] = [POWER, ENGINES, "v_power_toggle_shields", "v_power_toggle_weapons"];
 
 /// What a command that only taps its key is saved with, in ms, and how long the tap really is: well
 /// over a slow frame, well under the quarter second the game takes for a hold.
@@ -154,8 +157,8 @@ impl Settings {
     pub fn load() -> Self {
         let mut s = std::fs::read(file()).ok().and_then(|b| Self::from_file(&b)).unwrap_or_default();
         s.forget_wakes();
-        // the game's own Flight Ready does nothing (LIVE 4.10, from the keyboard too, 2026-12-14): the
-        // command it started with presses Ship power instead, which turns everything on
+        // the game's own Flight Ready did nothing in 4.10, so the command is saved with Ship power;
+        // Follow presses the game's own where it can (it works in 5.0)
         for c in s.commands.iter_mut().filter(|c| c.action == "v_flightready" && c.name == "Flight ready") {
             (c.action, c.unless) = (POWER.into(), "power_on".into());
         }
@@ -735,8 +738,10 @@ pub fn judge(cmd: &Command, live: &Value, bindings: &mut Bindings, offers: &dyn 
     if already == Some(true) {
         return Verdict::Already;
     }
-    // the action that sets it, where the game has one: no guess about how it is now
-    if let Some(set) = SETS.iter().find(|(s, a, set)| *s == cmd.unless && *a == cmd.action && offers(set)) {
+    // the action that sets it, where the game has one: no guess about how it is now (a called ship on
+    // standby already counts as on for the game, so there it's the switch)
+    let standby = cmd.action == POWER && at("/power/standby") == Some(&Value::Bool(true));
+    if let Some(set) = SETS.iter().filter(|_| !standby).find(|(s, a, set)| *s == cmd.unless && *a == cmd.action && offers(set)) {
         return Verdict::Game(set.2.to_string(), cmd.hold, already == Some(false));
     }
     if already.is_none() && SWITCHES.contains(&cmd.action.as_str()) && !cmd.unless.is_empty() {
@@ -748,6 +753,74 @@ pub fn judge(cmd: &Command, live: &Value, bindings: &mut Bindings, offers: &dyn 
     match bindings.combo(&cmd.action).and_then(|_| bindings.keyboard(&cmd.action)) {
         Some(k) => Verdict::Press(k, cmd.hold),
         None => Verdict::Unbound,
+    }
+}
+
+/// "Flight ready" does what the deck's key does: the game's own Flight Ready where that has a key, else two
+/// steps, the power, and the engines once the ship reports it.
+fn is_ready(c: &Command) -> bool {
+    c.name == "Flight ready" && c.action == POWER && c.unless == "power_on"
+}
+
+#[derive(Default)]
+pub struct Follow {
+    /// it turned the power on (the command, when): the engines are still to start
+    next: Option<(Command, Instant)>,
+    /// the switch it pressed last: the game reports the change a moment later
+    sent: Option<(String, Instant)>,
+}
+
+impl Follow {
+    /// What a spoken command does now: itself, or for "flight ready" its next step. None = that step
+    /// was pressed a moment ago; again would undo it. `own` = the game's own can be pressed.
+    pub fn said(&mut self, c: &Command, live: &Value, own: bool) -> Option<Command> {
+        let step = Self::step(c, live, own);
+        if is_ready(c) && self.sent.as_ref().is_some_and(|(a, at)| too_soon(a, *at, &step.action)) {
+            return None;
+        }
+        if c.action.starts_with("v_power_") {
+            self.next = None; // you are switching things yourself
+        }
+        Some(step)
+    }
+
+    fn step(c: &Command, live: &Value, own: bool) -> Command {
+        match startup(live).filter(|_| is_ready(c)) {
+            Some(Startup::Off | Startup::Standby) if own => Command { action: FLIGHT_READY.into(), ..c.clone() },
+            Some(Startup::Plant) => Command { action: ENGINES.into(), unless: "engines_on".into(), ..c.clone() },
+            _ => c.clone(),
+        }
+    }
+
+    /// `step` of the command went to the game. True = the engines will follow.
+    pub fn went(&mut self, c: &Command, step: &Command, live: &Value) -> bool {
+        if !is_ready(c) {
+            return false;
+        }
+        self.sent = Some((step.action.clone(), Instant::now()));
+        let more = step.action == POWER && matches!(startup(live), Some(Startup::Off | Startup::Standby));
+        self.next = more.then(|| (c.clone(), Instant::now()));
+        more
+    }
+
+    pub fn waiting(&self) -> bool {
+        self.next.is_some()
+    }
+
+    /// The engines' step, once, when the ship reports its power. Dropped when they already run, you
+    /// leave the ship, or it takes too long.
+    pub fn due(&mut self, live: &Value) -> Option<Command> {
+        let (c, at) = self.next.as_ref()?;
+        let now = startup(live);
+        if at.elapsed() <= ENGINES_FOLLOW && matches!(now, Some(Startup::Off | Startup::Standby)) {
+            return None;
+        }
+        let step = (at.elapsed() <= ENGINES_FOLLOW && now == Some(Startup::Plant)).then(|| Self::step(c, live, false));
+        self.next = None;
+        if let Some(s) = &step {
+            self.sent = Some((s.action.clone(), Instant::now()));
+        }
+        step
     }
 }
 
@@ -1608,6 +1681,75 @@ mod tests {
             assert!(STATES.iter().any(|s| s.0 == *state), "{state}");
             assert!(built_in().iter().any(|c| c.unless == *state && c.action == *switch), "no command for {state} by {switch}");
         }
+    }
+
+    /// "Flight ready" on a ship that's off: the power, then the engines by themselves; once only.
+    #[test]
+    fn flight_ready_goes_on_to_the_engines() {
+        let ship = |power: Value| {
+            let mut l = crate::telemetry::sample_50(false);
+            let st = &mut l["sections"]["vehicle"]["data"]["state"];
+            (st["type"], st["power"], st["annunciators"]["thr"]) = (json!(1), power, json!(2));
+            l
+        };
+        let off = ship(json!({ "powerplants": false, "engines": false }));
+        let called = ship(json!({ "powerplants": false, "standby": true, "engines": false }));
+        let plant = ship(json!({ "powerplants": true, "engines": false }));
+        let on = ship(json!({ "powerplants": true, "engines": true }));
+        let mut starting = plant.clone(); // the engine light goes first, the power data later
+        starting["sections"]["vehicle"]["data"]["state"]["annunciators"]["thr"] = json!(6);
+        let list = built_in();
+        let ready = &list[index("Flight ready")];
+        let mut b = Bindings::new(None);
+        let mut go = |c: &Command, live: &Value, game: bool| judge(c, live, &mut b, &|_| game);
+
+        for (from, by_game) in [(&off, "v_power_set_on"), (&called, "v_power_toggle")] {
+            let mut f = Follow::default();
+            let c = f.said(ready, from, false).unwrap();
+            assert_eq!(go(&c, from, false), Verdict::Press("u".into(), 40));
+            assert_eq!(go(&c, from, true), Verdict::Game(by_game.into(), 40, true));
+            assert!(f.went(ready, &c, from));
+            assert_eq!(f.said(ready, from, false), None, "said twice: the second would switch it off");
+            assert_eq!(f.due(from), None, "not reported yet");
+            let e = f.due(&plant).expect("the engines");
+            assert_eq!(go(&e, &plant, false), Verdict::Press("i".into(), 40));
+            assert_eq!(go(&e, &plant, true), Verdict::Game("v_power_set_thrusters_on".into(), 40, true));
+            assert_eq!((f.due(&plant), f.said(ready, &plant, false)), (None, None), "once");
+        }
+        // the game's own, where it has a key: one tap, and nothing after it that could undo it
+        for from in [&off, &called] {
+            let mut f = Follow::default();
+            let c = f.said(ready, from, true).unwrap();
+            assert_eq!(go(&c, from, false), Verdict::Press("ralt+r".into(), 40));
+            assert_eq!(go(&c, from, true), Verdict::Game("v_flightready".into(), 40, true));
+            assert!(!f.went(ready, &c, from) && !f.waiting());
+            assert_eq!((f.said(ready, from, true), f.said(ready, &plant, true)), (None, None));
+        }
+        // sat down in a ship left running: just the engines; and nothing once they start
+        let c = Follow::default().said(ready, &plant, false).unwrap();
+        assert_eq!(go(&c, &plant, false), Verdict::Press("i".into(), 40));
+        assert!(!Follow::default().went(ready, &c, &plant));
+        for live in [&on, &starting] {
+            let c = Follow::default().said(ready, live, false).unwrap();
+            assert_eq!(go(&c, live, false), Verdict::Already);
+        }
+        // dropped: left the ship, engines already on, another power command, too late
+        for k in 0..4 {
+            let mut f = Follow::default();
+            f.went(ready, ready, &off);
+            match k {
+                0 => assert_eq!(f.due(&Value::Null), None),
+                1 => assert_eq!(f.due(&on), None),
+                2 => assert!(f.said(&list[index("Ship power off")], &off, false).is_some()),
+                _ => f.next.as_mut().unwrap().1 = Instant::now().checked_sub(ENGINES_FOLLOW + std::time::Duration::from_secs(1)).unwrap(),
+            }
+            assert_eq!(f.due(&plant), None, "{k}");
+        }
+        // other commands are what they were, and start nothing
+        let lights = &list[index("Engines on")];
+        let mut f = Follow::default();
+        assert_eq!(f.said(lights, &off, false).as_ref(), Some(lights));
+        assert!(!f.went(lights, lights, &off) && !f.waiting());
     }
 
     #[test]

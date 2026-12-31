@@ -19,6 +19,7 @@ import json, os, re, sys
 GROUPS = {'Ship components', 'Ship weapons', 'Mining, salvage and utility', 'FPS weapons and gear', 'Armour', 'Ammo', 'Mission items'}
 # armour: each piece shows its series' picture, the class without its slot word (as tools/extract_craft_items.py)
 SLOTS = {'arms', 'legs', 'core', 'helmet', 'backpack', 'suit'}
+OWN_PICTURE = {'vgl_flightsuit_helmet_01_03_01'}  # (the same list as there, and why)
 SIZED = {'Cooler', 'PowerPlant', 'Shield', 'QuantumDrive', 'Radar'}  # components: their size and grade are real
 TYPES = {'MiningModifier': 'Mining module'}  # the files' type, where a description gives none
 
@@ -72,7 +73,7 @@ for r in rows:
         info['type'] = 'Mission item'  # the files say only "Misc" or "Cargo"
     if r[2] == 'Armour':
         words = r[4].lower().split('_')
-        info['picture'] = '_'.join(w for w in words if w not in SLOTS)
+        info['picture'] = r[4].lower() if r[4].lower() in OWN_PICTURE else '_'.join(w for w in words if w not in SLOTS)
         slot = next((w for w in words if w in SLOTS and w != 'suit'), None)
         if slot:
             info['slot'] = slot.capitalize()

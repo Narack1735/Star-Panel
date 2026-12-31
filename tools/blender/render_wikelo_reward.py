@@ -97,6 +97,30 @@ def bone_world(arm, name):
     pb = arm.pose.bones.get(name)
     return arm.matrix_world @ pb.matrix if pb else None
 
+def ancestors(o):
+    while o:
+        yield o
+        o = o.parent
+
+
+def hang_on_back(arm, loc):
+    """A suit whose core has no backpack bone (the Chiron): where the others carry it, facing away,
+    1.47 m up, on the back's surface."""
+    from mathutils import Matrix
+    dg, z, back = bpy.context.evaluated_depsgraph_get(), 1.47, []
+    for o in scene.objects:
+        if o.type != "MESH" or top(o) is top(arm) or not o.data.polygons:
+            continue
+        inv = o.matrix_world.inverted()
+        hit, at, *_ = o.ray_cast(inv @ Vector((0, -2, z)), inv.to_3x3() @ Vector((0, 1, 0)), depsgraph=dg)
+        if hit:
+            back.append((o.matrix_world @ at).y)
+    if back:  # (a backpack on its own stays as it is)
+        root = top(arm)
+        root.matrix_world = Matrix.Translation((0, min(back), z)) @ Matrix.Rotation(math.pi, 4, "Z") @ bone_world(arm, loc).inverted() @ root.matrix_world
+        bpy.context.view_layer.update()
+        print(f"[attach] {root.name} on the back, at y {min(back):.3f}")
+
 arms = [o for o in scene.objects if o.type == "ARMATURE"]
 bpy.context.view_layer.update()
 for arm in arms:
@@ -106,6 +130,8 @@ for arm in arms:
         want = b.name[:-4] + "_override"
         host = next((h for h in arms if h is not arm and top(h) is not top(arm) and want in h.data.bones), None)
         if not host:
+            if b.name == "backpack_attach_1_loc":
+                hang_on_back(arm, b.name)
             continue
         root = top(arm)
         move = bone_world(host, want) @ bone_world(arm, b.name).inverted()
@@ -113,6 +139,17 @@ for arm in arms:
         bpy.context.view_layer.update()
         print(f"[attach] {root.name} on {host.name}:{want}")
         break
+
+# a skinned part of a helmet (the Deadhead's mohawk) is modelled on a whole body, but the export hangs
+# it on the helmet's head as well: a head's height out of place. Its head goes on the helmet's.
+for arm in arms:
+    host = next((h for h in arms if h is not arm and top(h) is top(arm) and arm.parent and h.parent in ancestors(arm.parent)), None)
+    if host and "Head" in arm.data.bones and "Head" in host.data.bones:
+        move = bone_world(host, "Head") @ bone_world(arm, "Head").inverted()
+        if move.translation.length > 0.2:
+            arm.parent.matrix_world = move @ arm.parent.matrix_world
+            bpy.context.view_layer.update()
+            print(f"[attach] {arm.name}'s head on {host.name}'s")
 
 # ---------------------------------------------------------------- strays on posed rigs
 # A rigged part can follow a bone that doesn't move with the model's own parts (the ATLS's emblem
@@ -244,12 +281,53 @@ def neutral_palette(root):
         print("[materials] no neutral palette:", e)
         return None
 
+def finished(root):
+    """StarBreaker 0.4.1 and later: the export has made the materials, nothing to rebuild."""
+    import json
+    try:
+        return bool(json.loads(root.get("starbreaker_ready") or "{}").get("materials"))
+    except Exception:
+        return False
+
+def wear_variant(root):
+    """A paint variant (Inquisitor Black): StarBreaker 0.4.1 makes its materials but leaves the parts on
+    the base paint's. Put each part's own variant material on it."""
+    import json
+    try:
+        base = root.get("starbreaker_export_root") or export_root(bpy.data.filepath)
+        ent = json.load(open(os.path.join(base, root["starbreaker_scene_path"])))["root_entity"]
+    except Exception as e:
+        print("[materials] no scene.json for the paint:", e)
+        return
+    mtl, side = ent.get("material_path") or "", ent.get("material_sidecar") or ""
+    want = mtl[:-4].lower() + "_tex"
+    if not mtl.lower().endswith(".mtl") or side.lower().startswith(want):
+        return
+    sub = lambda m: m.name.split(":", 1)[-1].split(".")[0]
+    of = lambda m: str(m.get("starbreaker_material_sidecar", "")).replace("\\", "/").lower()
+    paint = {sub(m): m for m in bpy.data.materials if m.get("starbreaker_material_writer") and of(m).startswith(want)}
+    moved = 0
+    for o in root.children_recursive:
+        for slot in getattr(o, "material_slots", []):
+            m = slot.material
+            if m and of(m) == side.lower() and sub(m) in paint:
+                slot.material = paint[sub(m)]
+                moved += 1
+    print(f"[materials] paint variant {os.path.basename(mtl)}: {moved} slots")
+
 HOLO = 0  # Wikelo's cubes: their hologram, rebuilt here (the add-on can't), with its own light and view
 try:
-    import addon_utils
-    addon_utils.enable("starbreaker_addon", default_set=True, persistent=False)
-    from starbreaker_addon.runtime.package_ops import refresh_materials_for_package_root
-    roots = [o for o in bpy.data.objects if o.get(ROOT)]
+    packages = [o for o in bpy.data.objects if o.get(ROOT)]
+    roots = [o for o in packages if not finished(o)]
+    for o in packages:
+        if o not in roots:
+            wear_variant(o)
+    if len(roots) < len(packages):
+        print(f"[materials] {len(packages) - len(roots)} package(s) with the export's own")
+    if roots:  # an older export: only an add-on up to 0.4.0 can build these
+        import addon_utils
+        addon_utils.enable("starbreaker_addon", default_set=True, persistent=False)
+        from starbreaker_addon.runtime.package_ops import refresh_materials_for_package_root
     # a paint variant (a weapon's geometryTags, "engraved01"): StarBreaker 0.4.0 names the variant's
     # material in scene.json but leaves its objects on the base material's sidecar; point them at the
     # variant's, so the add-on builds its paint
@@ -446,11 +524,16 @@ def shoot(view_turn, target_file):
     seen.clear()
     scene.view_settings.exposure = 0.0
     big = max(size)
-    for _ in range(3):
+    for _ in range(8):
         box = visible_box()
         if not box:
             break
         x0, x1, y0, y1 = box
+        if min(x0, y0) < 0.01 or max(x1, y1) > 0.99:  # cut off: its real size isn't known yet, so step back first
+            cam_data.lens *= 0.7
+            cam_data.shift_x *= 0.7
+            cam_data.shift_y *= 0.7
+            continue
         cam_data.shift_x += ((x0 + x1) / 2 - 0.5) * size[0] / big
         cam_data.shift_y += ((y0 + y1) / 2 - 0.5) * size[1] / big
         zoom = min(0.86 / max(x1 - x0, 1e-3), 0.86 / max(y1 - y0, 1e-3))

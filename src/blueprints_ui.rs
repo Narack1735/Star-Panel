@@ -6,11 +6,14 @@ use std::sync::{Arc, Mutex};
 
 use super::*;
 use crate::blueprints::{self as bp, Bp, Owned, Store};
+use crate::craft_plan as cp;
 use crate::storage as st;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
     Owned,
+    Can,    // owned, and your storage has the materials
+    Almost, // owned, and one material short
     Missing,
     All,
 }
@@ -50,10 +53,22 @@ pub struct BlueprintsUi {
     make: u32,
     qualities: std::collections::HashMap<String, u32>,
     q_text: Vec<String>,
+    /// where you're crafting ("" = what has no location): only what's kept there counts, and is used
+    craft_at: String,
+    /// the quality clicked for a material whose quality changes nothing in this item
+    picked: std::collections::HashMap<String, u32>,
     /// what the last "Subtract materials" took, for Undo, and what it says
     storage: storage_ui::StorageUi,
     taken: Option<Vec<st::Stack>>,
     craft_note: Option<(String, Color32)>,
+    /// the craft list, and its entry as it was before the last "Subtract materials"
+    list: craft_list_ui::CraftListUi,
+    unlisted: Option<(usize, cp::Entry)>,
+    /// what your storage can make of what you own (by id), and what that was worked out from
+    can: (Vec<st::Stack>, BTreeSet<String>, std::collections::HashMap<String, cp::Can>),
+    /// the ones you own that are one material short (by id), and the material picked to see only its own
+    almost: std::collections::HashMap<String, cp::Almost>,
+    short_of: Option<String>,
 }
 
 /// One line of the list.
@@ -75,7 +90,7 @@ impl Row<'_> {
     }
 }
 
-fn craft_time(s: u32) -> String {
+pub fn craft_time(s: u32) -> String {
     match s {
         0 => "—".into(),
         s if s < 60 => format!("{s} s"),
@@ -125,15 +140,26 @@ impl BlueprintsUi {
             make: 1,
             qualities: crate::crafting::load_qualities(),
             q_text: Vec::new(),
+            craft_at: String::new(),
+            picked: Default::default(),
             storage: Default::default(),
             taken: None,
             craft_note: None,
+            list: craft_list_ui::CraftListUi::new(),
+            unlisted: None,
+            can: Default::default(),
+            almost: Default::default(),
+            short_of: None,
         }
     }
 
     /// Owned and not hidden (the contract card's checklist).
     pub fn owns(&self, id: &str) -> bool {
         self.store.lock().unwrap().owns(id)
+    }
+
+    pub fn owned_ids(&self) -> BTreeSet<String> {
+        self.store.lock().unwrap().owned_ids()
     }
 
     /// Open on a mission's card (the contract card's "In Blueprints"): the missions of one of
@@ -161,7 +187,7 @@ impl BlueprintsUi {
         }
     }
 
-    pub fn view(&mut self, ui: &mut Ui, full: Vec2, gap: f32) {
+    pub fn view(&mut self, ui: &mut Ui, full: Vec2, gap: f32, wanted: &dyn Fn() -> Vec<(String, f64)>) {
         // SC_NETMON_VIEW=blueprints:missing:<blueprint id> (screenshots): a tab and a pick
         if let Some(v) = std::env::var("SC_NETMON_VIEW").ok().filter(|v| v.starts_with("blueprints:")) {
             if self.selected.is_none() {
@@ -195,9 +221,31 @@ impl BlueprintsUi {
                 }
             }
         }
+        // SC_NETMON_VIEW=blueprints:can / blueprints:almost:<material> / blueprints:list:<id>*<n>,<id>*<n> (screenshots; the list with SC_NETMON_DEMO)
+        if let Ok(v) = std::env::var("SC_NETMON_VIEW") {
+            static ONCE: std::sync::Once = std::sync::Once::new();
+            ONCE.call_once(|| {
+                if v.starts_with("blueprints:can") {
+                    self.tab = Tab::Can;
+                }
+                if let Some(m) = v.strip_prefix("blueprints:almost") {
+                    self.tab = Tab::Almost;
+                    self.short_of = m.strip_prefix(':').map(String::from);
+                }
+                if let Some(l) = v.strip_prefix("blueprints:list") {
+                    self.list.open = true;
+                    for part in l.trim_start_matches(':').split(',').filter(|_| std::env::var_os("SC_NETMON_DEMO").is_some()) {
+                        let (id, n) = part.split_once('*').unwrap_or((part, "1"));
+                        if let Some(b) = bp::by_id(id) {
+                            self.list.change(|l| l.add(&b.id, bp::shown_name(&b.name), n.parse().unwrap_or(1)));
+                        }
+                    }
+                }
+            });
+        }
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-            // back out of the craft view or the missions first, then out of the view
-            if self.craft_of.take().is_none() && self.missions_of.take().is_none() {
+            // back out of the craft view, the missions or the craft list first, then out of the view
+            if self.craft_of.take().is_none() && self.missions_of.take().is_none() && !std::mem::take(&mut self.list.open) {
                 self.open = false;
             }
         }
@@ -218,6 +266,7 @@ impl BlueprintsUi {
             rows.push(Row { key: o.key(), bp: None, hidden: st.hidden.contains(&o.key()), owned: Some(o.clone()) });
         }
         let is_owned = |r: &Row| r.owned.is_some() && !r.hidden;
+        self.find_can(rows.iter().filter(|r| is_owned(r)).filter_map(|r| r.bp).map(|b| b.id.clone()).collect());
 
         let left = 330.0;
         let right = 330.0;
@@ -243,6 +292,13 @@ impl BlueprintsUi {
                 });
                 return;
             }
+            if self.list.open {
+                if let Some((id, n, place, quality)) = self.list.view(ui, full, gap, &wanted(), &|id| st.owns(id)) {
+                    self.open_craft(&id);
+                    self.craft_with(&id, n, place, quality);
+                }
+                return;
+            }
             match self.missions_of.clone().and_then(|id| bp::by_id(&id)) {
                 Some(b) => {
                     // missions for a blueprint: the search / types panel is hidden; the mission list
@@ -261,7 +317,10 @@ impl BlueprintsUi {
                 None => {
                     column(ui, "bp-left", left, full.y, |ui| changed |= self.left_card(ui, &mut st, &rows, &is_owned));
                     column(ui, "bp-mid", mid, full.y, |ui| changed |= self.list_card(ui, &mut st, &rows, &is_owned));
-                    column(ui, "bp-right", right, full.y, |ui| changed |= self.detail_cards(ui, &mut st, &rows, &is_owned));
+                    column(ui, "bp-right", right, full.y, |ui| {
+                        changed |= self.detail_cards(ui, &mut st, &rows, &is_owned);
+                        self.missing_card(ui);
+                    });
                 }
             }
         });
@@ -289,6 +348,10 @@ impl BlueprintsUi {
             });
             let w = ui.available_width();
             ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search all blueprints").desired_width(w - 8.0));
+            let n = self.list.book.list.items.len();
+            if ui.add(egui::Button::new(RichText::new(if n > 0 { format!("Craft list ({n})") } else { "Craft list".into() }).size(13.0).color(BLUE_TXT)).fill(INSET).stroke(Stroke::new(1.0_f32, BLUE_LINE)).min_size(Vec2::new(w, 28.0))).on_hover_text("What you want to make, and the materials you still need for it").clicked() {
+                self.list.open = true;
+            }
             let owned = rows.iter().filter(|r| is_owned(r)).count();
             let total = rows.iter().filter(|r| r.bp.is_some()).count();
             let today = (crate::now_secs() / 86400) as i64;
@@ -401,6 +464,21 @@ impl BlueprintsUi {
             .collect();
         let n_owned = in_view.iter().filter(|r| r.owned.is_some()).count();
         let n_missing = in_view.iter().filter(|r| r.owned.is_none()).count();
+        let n_can = in_view.iter().filter(|r| self.can.2.contains_key(&r.key)).count();
+        // the materials that are the only one missing, the one that finishes the most first
+        let mut only: Vec<(String, u32, f64, u32)> = Vec::new(); // material, blueprints, enough for one of each, its lowest quality
+        for a in in_view.iter().filter_map(|r| self.almost.get(&r.key)) {
+            let n = &a.need;
+            match only.iter_mut().find(|o| o.0 == n.material) {
+                Some(o) => (o.1, o.2, o.3) = (o.1 + 1, o.2 + n.amount, o.3.max(n.min)),
+                None => only.push((n.material.clone(), 1, n.amount, n.min)),
+            }
+        }
+        only.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        let n_almost: u32 = only.iter().map(|o| o.1).sum();
+        if self.short_of.as_ref().is_some_and(|m| !only.iter().any(|o| o.0 == *m)) {
+            self.short_of = None;
+        }
         let title = if !q.is_empty() {
             format!("Search · {}", self.search.trim())
         } else {
@@ -421,17 +499,54 @@ impl BlueprintsUi {
                 }
             });
             ui.horizontal(|ui| {
-                for (t, name, n) in [(Tab::Owned, "Owned", n_owned), (Tab::Missing, "Missing", n_missing), (Tab::All, "All", in_view.len())] {
-                    if ui.selectable_label(self.tab == t, format!("{name} {n}")).clicked() && self.tab != t {
+                for (t, name, n) in [(Tab::Owned, "Owned", n_owned), (Tab::Can, "Can craft", n_can), (Tab::Almost, "Almost there", n_almost as usize), (Tab::Missing, "Missing", n_missing), (Tab::All, "All", in_view.len())] {
+                    let tab = ui.selectable_label(self.tab == t, format!("{name} {n}"));
+                    let tab = match t {
+                        Tab::Can => tab.on_hover_text("The ones you own that your storage has the materials for, and where"),
+                        Tab::Almost => tab.on_hover_text("The ones you own that are only one material short"),
+                        _ => tab,
+                    };
+                    if tab.clicked() && self.tab != t {
                         self.tab = t;
                         self.ticked.clear();
                     }
                 }
             });
+            if self.tab == Tab::Almost && !only.is_empty() {
+                ui.label(label("The one material they're short of"));
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(5.0, 4.0);
+                    for (m, n, ..) in &only {
+                        let on = self.short_of.as_deref() == Some(m.as_str());
+                        let chip = egui::Button::new(RichText::new(format!("{m} {n}")).size(12.0).color(if on { BLUE_TXT } else { TEXT }))
+                            .corner_radius(CornerRadius::same(10))
+                            .stroke(Stroke::new(1.0_f32, if on { BLUE_TXT } else { LINE2 }))
+                            .fill(INSET)
+                            .wrap_mode(egui::TextWrapMode::Extend);
+                        if ui.add(chip).on_hover_text(if on { "Click to see them all" } else { "Click to see only these" }).clicked() {
+                            self.short_of = (!on).then(|| m.clone());
+                        }
+                    }
+                });
+                if let Some((m, n, v, min)) = only.iter().find(|o| self.short_of.as_ref().map_or(o.0 == only[0].0, |s| *s == o.0)) {
+                    let (amount, from) = (st::amount_text(m, *v), cp::from_quality(m, *min));
+                    let t = match (&self.short_of, n) {
+                        (None, 1) => "Each needs a different material.".to_string(),
+                        (None, _) => format!("{m} finishes the most: {amount}{from}, is enough for one of each of the {n}."),
+                        (Some(_), 1) => format!("{amount} of {m}{from}, is enough for it."),
+                        (Some(_), _) => format!("{amount} of {m}{from}, is enough for one of each of the {n}."),
+                    };
+                    let t = if from.is_empty() { t.replace(", is enough", " is enough") } else { t };
+                    ui.add(Label::new(RichText::new(t).size(12.0).color(DIM)).wrap());
+                }
+                ui.add_space(4.0);
+            }
             let mut list: Vec<&Row> = in_view
                 .into_iter()
                 .filter(|r| match self.tab {
                     Tab::Owned => r.owned.is_some(),
+                    Tab::Can => self.can.2.contains_key(&r.key),
+                    Tab::Almost => self.almost.get(&r.key).is_some_and(|a| self.short_of.as_ref().is_none_or(|m| *m == a.need.material)),
                     Tab::Missing => r.owned.is_none(),
                     Tab::All => true,
                 })
@@ -445,8 +560,16 @@ impl BlueprintsUi {
                     d(b).cmp(&d(a)).then_with(|| a.name().to_lowercase().cmp(&b.name().to_lowercase()))
                 });
             }
+            // what's ready where it is comes before what needs something brought
+            if self.tab == Tab::Can {
+                list.sort_by_key(|r| !self.can.2[&r.key].ready());
+            }
+            // by material, as above
+            if self.tab == Tab::Almost {
+                list.sort_by_key(|r| only.iter().position(|o| o.0 == self.almost[&r.key].need.material));
+            }
             let w = ui.available_width();
-            let ticking = self.tab != Tab::Owned;
+            let ticking = matches!(self.tab, Tab::Missing | Tab::All);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 let pad = if ticking { 24.0 } else { 0.0 };
@@ -460,20 +583,41 @@ impl BlueprintsUi {
                 ui.add_space(8.0);
                 ui.label(RichText::new(match self.tab {
                     Tab::Owned => "None owned here yet.",
+                    Tab::Can if st::stacks().is_empty() => "Your storage is empty. Add what you have on the Storage page, and what it can make shows here.",
+                    Tab::Can => "Your storage doesn't have the materials for any you own here.",
+                    Tab::Almost => "None you own here are just one material short.",
                     Tab::Missing => "You own every one here.",
                     Tab::All => "Nothing here.",
                 }).size(12.5).color(DIM));
             }
-            let row_h = 26.0;
+            let row_h = if matches!(self.tab, Tab::Can | Tab::Almost) { 42.0 } else { 26.0 };
             egui::ScrollArea::vertical().id_salt("bp-list").max_height(560.0).auto_shrink([false, true]).show_rows(ui, row_h, list.len(), |ui, range| {
                 for r in &list[range] {
                     let sel = self.selected.as_deref() == Some(r.key.as_str());
-                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, row_h), Sense::click());
+                    let (rect, mut resp) = ui.allocate_exact_size(Vec2::new(w, row_h), Sense::click());
                     let p = ui.painter();
                     if sel {
                         p.rect(rect, CornerRadius::same(4), Color32::from_rgb(0x12, 0x22, 0x30), Stroke::new(1.0_f32, BLUE_TXT), egui::StrokeKind::Inside);
                     } else if resp.hovered() {
                         p.rect_filled(rect, CornerRadius::same(4), INSET);
+                    }
+                    // under the name: where it can be made, or what it's short of
+                    let mut rect = rect;
+                    let under = match self.tab {
+                        Tab::Can => self.can.2.get(&r.key).map(|c| (c.text(), if c.ready() { OK } else { WARN })),
+                        Tab::Almost => self.almost.get(&r.key).map(|a| (a.text(), WARN)),
+                        _ => None,
+                    };
+                    if let Some((text, color)) = under {
+                        let mut job = egui::text::LayoutJob::simple_singleline(text.clone(), FontId::proportional(12.0), color);
+                        job.wrap = egui::text::TextWrapping::truncate_at_width(w - 14.0);
+                        let g = p.layout_job(job);
+                        let cut = g.elided;
+                        p.galley(pos2(rect.left() + 4.0, rect.bottom() - 6.0 - g.size().y), g, TEXT);
+                        if cut {
+                            resp = resp.on_hover_text(text);
+                        }
+                        rect.max.y = rect.top() + 24.0;
                     }
                     let dim = r.owned.is_none() || r.hidden;
                     let mut x = rect.left() + 4.0;
@@ -682,17 +826,29 @@ impl BlueprintsUi {
             // craft view (what material quality does to it)
             if let Some(b) = r.bp {
                 let n = bp::missions_for(b).len();
-                let craft = crate::crafting::craftable(&b.id);
+                let craft = cr::recipe(&b.id).is_some();
                 if n > 0 || craft {
                     ui.horizontal(|ui| {
                         if n > 0 && ui.button(format!("Missions ({n})")).on_hover_text("The missions that can reward this blueprint, with their details").clicked() {
                             self.missions_of = Some(b.id.clone());
                             self.mission = None;
                         }
-                        if craft && ui.button("Craft it").on_hover_text("What your materials' quality does to the item, and where to get them").clicked() {
+                        if craft && ui.button("Craft it").on_hover_text("What it takes from your storage, the finished item's stats, and where to get the materials").clicked() {
                             self.open_craft(&b.id);
+                            if let Some(c) = self.can.2.get(&b.id).cloned() {
+                                self.craft_with(&b.id, 1, Some(c.place), 0);
+                            }
                         }
                     });
+                }
+                if craft {
+                    ui.horizontal(|ui| self.list.add_button(ui, b, 1));
+                    if let Some(c) = self.can.2.get(&b.id) {
+                        ui.add(Label::new(RichText::new(c.text()).size(12.5).color(if c.ready() { OK } else { WARN })).wrap());
+                    }
+                    if let Some(a) = self.almost.get(&b.id) {
+                        ui.add(Label::new(RichText::new(format!("Almost there. {}", a.text())).size(12.5).color(WARN)).wrap());
+                    }
                 }
                 if n == 0 {
                     if let Some(note) = bp::source_note(b) {
@@ -1159,18 +1315,110 @@ fn info_value(v: f64, unit: &str) -> String {
     }
 }
 
+/// A place on the craft view; "" is what has none set.
+fn at_text(place: &str) -> &str {
+    if place.is_empty() { "No location set" } else { place }
+}
+
+/// How much of a material one craft takes (all its slots), and the lowest quality they accept.
+fn needed(r: &cr::Recipe, mat: &str) -> (f64, u32) {
+    r.slots.iter().filter_map(|s| s.options.first().filter(|o| o.0 == mat).map(|o| (o.1, s.min))).fold((0.0, 0), |a, b| (a.0 + b.0, a.1.max(b.1)))
+}
+
+/// Where to craft it: the place with enough of the most materials; the last one used if that's as good.
+fn best_place(r: &cr::Recipe, stacks: &[st::Stack], last: &str) -> String {
+    let mats: BTreeSet<&String> = r.slots.iter().filter_map(|s| s.options.first()).map(|o| &o.0).collect();
+    let covers = |p: &str| {
+        mats.iter().filter(|m| {
+            let (need, min) = needed(r, m);
+            stacks.iter().any(|s| s.material == ***m && s.place == p && s.quality >= min && st::enough(s.amount, need))
+        }).count()
+    };
+    let places: BTreeSet<&str> = stacks.iter().map(|s| s.place.as_str()).collect();
+    places.into_iter().max_by_key(|p| (covers(p), *p == last, !p.is_empty())).unwrap_or_default().to_string()
+}
+
 impl BlueprintsUi {
+    /// Works out what can be crafted of these, when they or your storage changed.
+    fn find_can(&mut self, owned: BTreeSet<String>) {
+        let stacks = st::stacks();
+        if self.can.0 != stacks || self.can.1 != owned {
+            let can = owned.iter().filter_map(|id| Some((id.clone(), cp::can(&cp::needs(cr::recipe(id)?, 0), &stacks, "")?))).collect();
+            self.almost = owned.iter().filter_map(|id| Some((id.clone(), cp::almost(&cp::needs(cr::recipe(id)?, 0), &stacks)?))).collect();
+            self.can = (stacks, owned, can);
+        }
+    }
+
+    /// Almost there: where to get the material the picked blueprint is short of, or the picked material.
+    fn missing_card(&self, ui: &mut Ui) {
+        if self.tab != Tab::Almost {
+            return;
+        }
+        let of = self.selected.as_ref().and_then(|id| self.almost.get(id)).map(|a| &a.need.material);
+        let Some(mat) = of.or(self.short_of.as_ref()) else { return };
+        card(ui, |ui| {
+            header(ui, "Where to get it", |_| {});
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(mat).size(15.0).color(TEXT));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.label(RichText::new(cr::method(mat)).size(11.0).color(DIM));
+                });
+            });
+            craft_list_ui::sources(ui, mat);
+        });
+    }
+
+    /// The craft view set for what's there: how many, where, and qualities there's enough of. The one
+    /// you typed last stays if it will do; else the best.
+    fn craft_with(&mut self, id: &str, n: u32, place: Option<String>, quality: u32) {
+        let Some(r) = cr::recipe(id) else { return };
+        self.make = n.max(1);
+        if let Some(p) = place {
+            self.craft_at = p;
+        }
+        let stacks = st::stacks();
+        for need in cp::needs(r, quality).iter().filter(|x| !cr::any_quality(r, &x.material)) {
+            let amount = need.amount * self.make as f64;
+            let fits = |s: &&st::Stack| s.material == need.material && s.place == self.craft_at && s.quality >= need.min && st::enough(s.amount, amount);
+            let typed = self.qualities.get(&need.material).copied();
+            let best = stacks.iter().filter(fits).map(|s| s.quality).max();
+            if let Some(q) = best.filter(|_| !stacks.iter().filter(fits).any(|s| Some(s.quality) == typed)) {
+                self.qualities.insert(need.material.clone(), q);
+            }
+        }
+        self.q_text.clear();
+    }
+
     fn open_craft(&mut self, id: &str) {
         self.craft_of = Some(id.to_string());
         self.make = 1;
         self.q_text.clear();
+        self.picked.clear();
         self.taken = None;
+        self.unlisted = None;
         self.craft_note = None;
+        if let Some(r) = cr::recipe(id) {
+            self.craft_at = best_place(r, &st::stacks(), &self.craft_at);
+        }
     }
 
-    /// The quality for each slot (the material's last typed quality, 500 if none yet).
+    /// The quality for each slot: the material's last typed quality, 500 if none yet. Where quality
+    /// changes nothing: the one clicked, else the lowest here that's enough, to keep the best.
     fn slot_qualities(&self, r: &cr::Recipe) -> Vec<u32> {
-        r.slots.iter().map(|s| s.options.first().and_then(|o| self.qualities.get(&o.0)).copied().unwrap_or(500)).collect()
+        let stacks = st::stacks();
+        let one = |mat: &String| {
+            if !cr::any_quality(r, mat) {
+                return self.qualities.get(mat).copied().unwrap_or(500);
+            }
+            if let Some(q) = self.picked.get(mat) {
+                return *q;
+            }
+            let (need, min) = needed(r, mat);
+            let need = need * self.make as f64;
+            let here = || stacks.iter().filter(|s| &s.material == mat && s.place == self.craft_at && s.quality >= min);
+            here().filter(|s| st::enough(s.amount, need)).map(|s| s.quality).min().or(here().max_by(|a, b| a.amount.total_cmp(&b.amount)).map(|s| s.quality)).unwrap_or(min.max(500))
+        };
+        r.slots.iter().map(|s| s.options.first().map_or(500, |o| one(&o.0))).collect()
     }
 
     /// What n crafts take from storage at the chosen qualities: one line per material
@@ -1194,16 +1442,18 @@ impl BlueprintsUi {
         r.slots.iter().zip(self.slot_qualities(r)).filter(|(s, q)| *q < s.min).filter_map(|(s, _)| s.options.first().map(|o| format!("{} must be quality {} or better", o.0, s.min))).collect()
     }
 
-    /// Under a slot's amount: what you hold of it. A click uses that quality.
-    fn held_row(&self, ui: &mut Ui, mat: &str, min: u32, stacks: &[st::Stack], needs: &[st::Stack]) -> Option<u32> {
+    /// Under a slot's amount: what you hold of it where you're crafting, and where else if that's too
+    /// little. A click uses that quality.
+    fn held_row(&self, ui: &mut Ui, mat: &str, min: u32, all: &[st::Stack], needs: &[st::Stack]) -> Option<u32> {
+        let stacks: &[st::Stack] = &all.iter().filter(|s| s.place == self.craft_at).cloned().collect::<Vec<_>>();
         let need = needs.iter().find(|n| n.material == mat)?;
         let mut pick = None;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(5.0, 4.0);
-            ui.label(label("You have"));
+            ui.label(label("You have here"));
             let mine: Vec<&st::Stack> = stacks.iter().filter(|s| s.material == mat).collect();
             if mine.is_empty() {
-                ui.label(RichText::new("none in storage").size(12.0).color(FAINT));
+                ui.label(RichText::new("none").size(12.0).color(FAINT));
             }
             for s in &mine {
                 let on = s.quality == need.quality;
@@ -1231,32 +1481,52 @@ impl BlueprintsUi {
                 ui.label(RichText::new(text).size(12.0).color(c));
             }
         });
+        if !st::enough(st::held(stacks, mat, need.quality), need.amount) {
+            let mut other: std::collections::BTreeMap<&str, f64> = Default::default();
+            for s in all.iter().filter(|s| s.material == mat && s.place != self.craft_at && s.quality >= min) {
+                *other.entry(at_text(&s.place)).or_default() += s.amount;
+            }
+            if !other.is_empty() {
+                let t = other.iter().map(|(p, v)| format!("{} ({})", p, st::amount_text(mat, (v * 1e4).round() / 1e4))).collect::<Vec<_>>().join(", ");
+                ui.add(Label::new(RichText::new(format!("Elsewhere: {t}")).size(12.0).color(WARN)).wrap()).on_hover_text("Bring it here and record the move on the Storage page, or craft there");
+            }
+        }
         pick
     }
 
     /// Takes the materials off storage, with Undo.
-    fn subtract_row(&mut self, ui: &mut Ui, stacks: &[st::Stack], needs: &[st::Stack], too_low: &[String]) {
+    fn subtract_row(&mut self, ui: &mut Ui, b: &Bp, stacks: &[st::Stack], needs: &[st::Stack], too_low: &[String]) {
         if needs.is_empty() || (stacks.is_empty() && self.taken.is_none()) {
             return;
         }
+        let stacks: &[st::Stack] = &stacks.iter().filter(|s| s.place == self.craft_at).cloned().collect::<Vec<_>>();
+        let place = if self.craft_at.is_empty() { String::new() } else { format!(" at {}", self.craft_at) };
         ui.add_space(4.0);
         let what = if self.make == 1 { "1 craft".to_string() } else { format!("{} crafts", self.make) };
         let short: Vec<String> = needs.iter().filter(|n| !st::enough(st::held(stacks, &n.material, n.quality), n.amount)).map(|n| n.name()).collect();
         let ok = short.is_empty() && too_low.is_empty();
         let button = egui::Button::new(RichText::new(format!("Subtract materials for {what}")).size(14.0).color(if ok { OK } else { DIM })).fill(if ok { Color32::from_rgb(0x10, 0x34, 0x28) } else { INSET }).min_size(Vec2::new(ui.available_width(), 30.0));
-        if ui.add(button).on_hover_text("Takes what these crafts use off your storage").clicked() {
+        if ui.add(button).on_hover_text(format!("Takes what these crafts use off your storage{place}")).clicked() {
             self.craft_note = Some(if ok {
-                match st::take(needs) {
-                    Ok(()) => {
-                        self.taken = Some(needs.to_vec());
-                        (format!("Took the materials for {what} from storage."), DIM)
+                match st::take_at(needs, &self.craft_at) {
+                    Ok(took) => {
+                        self.taken = Some(took);
+                        // made: off the craft list too
+                        let n = self.make;
+                        self.unlisted = if self.list.book.list.count(&b.id) > 0 { self.list.change(|l| l.made(&b.id, n)).flatten() } else { None };
+                        let list = match (&self.unlisted, self.list.book.list.count(&b.id)) {
+                            (None, _) => String::new(),
+                            (_, 0) => " That's all of it on your craft list.".into(),
+                            (_, n) => format!(" {n} left on your craft list."),
+                        };
+                        (format!("Took the materials for {what} from storage{place}.{list}"), DIM)
                     }
                     Err(e) => (e, BAD),
                 }
             } else if !too_low.is_empty() {
                 (format!("{}.", too_low.join(", ")), BAD)
             } else {
-                (format!("Not enough {}.", short.join(", ")), BAD)
+                (format!("Not enough {}{place}.", short.join(", ")), BAD)
             });
         }
         if self.craft_note.is_none() && self.taken.is_none() {
@@ -1270,6 +1540,9 @@ impl BlueprintsUi {
                 self.craft_note = Some(match st::add(self.taken.as_deref().unwrap_or_default()) {
                     Ok(()) => {
                         self.taken = None;
+                        if let Some(was) = self.unlisted.take() {
+                            self.list.change(|l| l.put_back(was));
+                        }
                         ("Put back in storage.".into(), DIM)
                     }
                     Err(e) => (e, BAD),
@@ -1280,6 +1553,10 @@ impl BlueprintsUi {
 
     /// A quality for a material: every slot that uses it shows the same.
     fn use_quality(&mut self, r: &cr::Recipe, mat: &str, q: u32, but: Option<usize>) {
+        if cr::any_quality(r, mat) {
+            self.picked.insert(mat.to_string(), q);
+            return;
+        }
         self.qualities.insert(mat.to_string(), q);
         for (j, s) in r.slots.iter().enumerate() {
             if Some(j) != but && s.options.first().is_some_and(|o| o.0 == mat) {
@@ -1331,9 +1608,32 @@ impl BlueprintsUi {
                     ui.label(RichText::new(format!("Craft time {}{each}", craft_time(b.seconds * self.make))).size(12.0).color(DIM));
                 }
             });
+            if ui.horizontal(|ui| self.list.add_button(ui, b, self.make)).inner {
+                self.craft_of = None;
+            }
+            if !stacks.is_empty() {
+                ui.horizontal(|ui| {
+                    ui.label(label("Crafting at"));
+                    let before = self.craft_at.clone();
+                    egui::ComboBox::from_id_salt("craft-at").selected_text(at_text(&before)).width(ui.available_width() - 8.0).height(380.0).truncate().show_ui(ui, |ui| {
+                        let mut all = storage_ui::used_places();
+                        if stacks.iter().any(|s| s.place.is_empty()) {
+                            all.push(String::new());
+                        }
+                        for p in all {
+                            ui.selectable_value(&mut self.craft_at, p.clone(), at_text(&p));
+                        }
+                    }).response.on_hover_text("Only what's kept there counts, and is taken off your storage");
+                    if self.craft_at != before {
+                        self.picked.clear();
+                        self.craft_note = None;
+                    }
+                });
+            }
             ui.add_space(4.0);
             let w = ui.available_width();
             let needs = self.from_storage(r);
+            let used = self.slot_qualities(r);
             for (i, s) in r.slots.iter().enumerate() {
                 let Some((mat, amount, count)) = s.options.first().cloned() else { continue };
                 Frame::new().fill(INSET).stroke(Stroke::new(1.0_f32, LINE)).corner_radius(CornerRadius::same(6)).inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
@@ -1356,7 +1656,7 @@ impl BlueprintsUi {
                             ui.label(RichText::new(format!("or {}", alt.join(", "))).size(11.0).color(FAINT));
                         }
                         if s.min > 0 {
-                            let low = self.qualities.get(&mat).copied().unwrap_or(500) < s.min;
+                            let low = used[i] < s.min;
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 ui.label(RichText::new(format!("needs quality {}+", s.min)).size(12.0).color(if low { BAD } else { OK })).on_hover_text("The game refuses anything lower in this slot");
                             });
@@ -1449,7 +1749,7 @@ impl BlueprintsUi {
                     }
                 });
             }
-            self.subtract_row(ui, &stacks, &self.from_storage(r), &self.too_low(r));
+            self.subtract_row(ui, b, &stacks, &self.from_storage(r), &self.too_low(r));
             // which slots deserve the best material
             let outs = cr::outcomes(r, &self.slot_qualities(r));
             if let Some(o) = outs.iter().find(|o| cr::slots_moving(r, &o.stat).len() > 1) {
@@ -1535,16 +1835,21 @@ impl BlueprintsUi {
                 });
             }
             // the item's other stats, at their standard values
-            let other = cr::other_stats(r, &outs);
+            let mut other: Vec<(&str, String)> = cr::other_stats(r, &outs).into_iter().map(|(_, name, v, unit)| (name.as_str(), v.as_f64().map_or_else(|| v.as_str().unwrap_or("").to_string(), |x| info_value(x, unit)))).collect();
+            // an item quality doesn't change (an attachment): what the game's description lists too
+            if outs.is_empty() {
+                let said = bp::item_info(&b.item).map(|i| i.stats.as_slice()).unwrap_or_default();
+                let more: Vec<_> = said.iter().filter(|(k, _)| !other.iter().any(|o| o.0.eq_ignore_ascii_case(k))).map(|(k, v)| (k.as_str(), v.clone())).collect();
+                other.splice(0..0, more);
+                if other.is_empty() {
+                    ui.label(RichText::new("The game lists no stats for it.").size(12.5).color(DIM));
+                }
+            }
             if !other.is_empty() {
                 ui.add_space(4.0);
                 ui.separator();
-                ui.label(label("Other stats"));
-                for (_, name, v, unit) in other {
-                    let shown = match v.as_f64() {
-                        Some(x) => info_value(x, unit),
-                        None => v.as_str().unwrap_or("").to_string(),
-                    };
+                ui.label(label(if outs.is_empty() { "Base stats" } else { "Other stats" }));
+                for (name, shown) in other {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(name).size(12.0).color(DIM));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1554,7 +1859,8 @@ impl BlueprintsUi {
                 }
             }
             ui.add_space(6.0);
-            ui.label(RichText::new("Each material's quality counts as its band's value; slots that move the same stat add up (checked in game). Other stats are the standard item's, from the game files.").size(10.5).color(FAINT));
+            let how = if outs.is_empty() { "From the game files." } else { "Each material's quality counts as its band's value; slots that move the same stat add up (checked in game). Other stats are the standard item's, from the game files." };
+            ui.label(RichText::new(how).size(10.5).color(FAINT));
             if outs.iter().any(|o| o.base.is_none() && o.unit != "pct") {
                 ui.label(RichText::new("Where only a % shows, the standard value isn't read from the game files yet.").size(10.5).color(FAINT));
             }
@@ -1590,18 +1896,7 @@ impl BlueprintsUi {
                         });
                     });
                 };
-                let places = cr::places(&mat, 3);
-                if !places.is_empty() {
-                    ui.label(label("Richest places"));
-                    for (p, v) in &places {
-                        kv_row(ui, p, v, OK);
-                    }
-                }
-                let refs = cr::refineries(&mat, 2);
-                if !refs.is_empty() {
-                    ui.label(label("Refine at (yield bonus)"));
-                    ui.label(RichText::new(refs.iter().map(|(n, b)| format!("{n} +{b} %")).collect::<Vec<_>>().join("  ·  ")).size(12.0).color(BLUE_TXT));
-                }
+                craft_list_ui::sources(ui, &mat);
                 if !s.mods.is_empty() {
                     let q = qs[i];
                     let start = cr::material(&mat).and_then(|m| m.band(q)).map(|b| b[0]).unwrap_or(q);
@@ -1710,6 +2005,16 @@ mod tests {
         ui.open_craft(&b.id);
         ui.qualities = [("Aluminum", 742), ("Hephaestanite", 688), ("Iron", 521)].map(|(m, q)| (m.to_string(), q)).into();
         let screen = super::super::clicks::Screen::new();
+        // the Iron is at MIC-L1: only what's here counts, and it says where the rest is
+        ui.craft_at = String::new();
+        let seen = screen.read(&mut |u| ui.craft_card(u, b));
+        assert!(seen.iter().any(|t| t.starts_with("Elsewhere: ") && t.contains("MIC-L1 (0.4 SCU)")), "{seen:?}");
+        screen.click("Subtract materials for 1 craft", &mut |u| ui.craft_card(u, b));
+        assert_eq!(ui.craft_note.as_ref().unwrap().0, "Not enough Iron at quality 521.");
+        for (m, q, v) in [("Aluminum", 742, 0.31), ("Hephaestanite", 688, 0.05)] {
+            st::relocate(&[st::stack(m, q, v)], "MIC-L1").unwrap();
+        }
+        ui.craft_at = "MIC-L1".into();
         let now = || ["Aluminum", "Hephaestanite", "Iron"].iter().zip([742, 688, 521]).map(|(m, q)| (st::held(&st::stacks(), m, q) * 1000.0).round() as i64).collect::<Vec<_>>();
         assert_eq!(now(), [310, 50, 400]);
         // three need 0.06 Hephaestanite: nothing is taken
@@ -1717,7 +2022,7 @@ mod tests {
         assert!(screen.read(&mut |u| ui.craft_card(u, b)).iter().any(|t| t == "0.01 SCU short"));
         screen.click("Subtract materials for 3 crafts", &mut |u| ui.craft_card(u, b));
         assert_eq!(now(), [310, 50, 400]);
-        assert_eq!(ui.craft_note.as_ref().unwrap().0, "Not enough Hephaestanite at quality 688.");
+        assert_eq!(ui.craft_note.as_ref().unwrap().0, "Not enough Hephaestanite at quality 688 at MIC-L1.");
         // two fit; Undo puts them back, once
         ui.make = 2;
         screen.click("Subtract materials for 2 crafts", &mut |u| ui.craft_card(u, b));
@@ -1725,6 +2030,7 @@ mod tests {
         screen.click("Undo", &mut |u| ui.craft_card(u, b));
         assert_eq!(now(), [310, 50, 400]);
         assert!(!screen.read(&mut |u| ui.craft_card(u, b)).iter().any(|t| t == "Undo"));
+        assert!(st::stacks().iter().any(|s| s.material == "Iron" && s.place == "MIC-L1" && s.amount == 0.4), "back where it was");
     }
 
     #[test]
@@ -1734,20 +2040,152 @@ mod tests {
         let mut ui = BlueprintsUi::with(Default::default());
         ui.open_craft(&b.id);
         st::add(&[st::stack("Iron", 799, 1.0), st::stack("Iron", 800, 1.0), st::stack("Copper", 900, 1.0)]).unwrap();
-        ui.qualities = [("Iron".to_string(), 799), ("Copper".to_string(), 900)].into();
+        ui.craft_at = String::new();
         let screen = super::super::clicks::Screen::new();
         let held = |q| st::held(&st::stacks(), "Iron", q);
-        screen.click("Subtract materials for 1 craft", &mut |u| ui.craft_card(u, b));
-        assert_eq!(ui.craft_note.as_ref().unwrap().0, "Iron must be quality 800 or better.");
-        assert_eq!((held(799), held(800)), (1.0, 1.0));
-        // a pile that's too low can't be picked
+        // quality changes nothing here: the lowest that the slot takes; a pile that's too low can't be picked
         screen.click("799 · ", &mut |u| ui.craft_card(u, b));
-        assert_eq!(ui.qualities["Iron"], 799);
-        ui.qualities.insert("Iron".into(), 800);
+        assert!(ui.picked.is_empty());
         screen.click("Subtract materials for 1 craft", &mut |u| ui.craft_card(u, b));
         assert_eq!((held(799), held(800)), (1.0, 0.8));
         // most recipes take anything
         assert!(cr::recipe("072e8086-c290-4c39-857c-19f657c30d4b").unwrap().slots.iter().all(|s| s.min == 0));
+    }
+
+    #[test]
+    fn every_blueprint_can_be_crafted_and_an_attachment_shows_its_base_stats() {
+        for b in bp::catalog() {
+            assert!(cr::recipe(&b.id).is_some_and(|r| !r.slots.is_empty()), "{}", b.name);
+        }
+        let b = bp::catalog().iter().find(|b| b.item.eq_ignore_ascii_case("arma_barrel_comp_s1")).unwrap();
+        let mut ui = BlueprintsUi::with(Default::default());
+        ui.open_craft(&b.id);
+        let screen = super::super::clicks::Screen::new();
+        let seen = screen.read(&mut |u| ui.result_card(u, b));
+        for t in ["Material quality doesn't change this item.", "BASE STATS", "Aim Recoil", "-30%"] {
+            assert!(seen.iter().any(|x| x == t), "{t}: {seen:?}");
+        }
+    }
+
+    #[test]
+    fn it_starts_where_most_of_the_recipe_is_and_keeps_the_best_material() {
+        let r = cr::recipe("69b3ab1d-034c-4432-b8fb-099f19a3680d").unwrap(); // 0.2 Iron, 0.1 Copper, 800+
+        let at = |m: &str, q, v, p: &str| st::stack(m, q, v).at(p);
+        let stacks = [at("Iron", 900, 1.0, "Lorville"), at("Copper", 700, 1.0, "Lorville"), at("Iron", 850, 1.0, "Orison"), at("Copper", 800, 1.0, "Orison"), at("Iron", 990, 9.0, "")];
+        assert_eq!(best_place(r, &stacks, "Lorville"), "Orison");
+        assert_eq!(best_place(r, &stacks[..2], ""), "Lorville");
+        assert_eq!(best_place(r, &[stacks[0].clone(), stacks[2].clone()], "Lorville"), "Lorville", "as good: the last one used");
+        assert_eq!(best_place(r, &[], "Lorville"), "");
+        // the lowest that's enough, unless another is clicked
+        st::add(&[at("Iron", 810, 0.1, "Craft test"), at("Iron", 850, 1.0, "Craft test"), at("Iron", 990, 1.0, "Craft test")]).unwrap();
+        let mut ui = BlueprintsUi::with(Default::default());
+        (ui.craft_at, ui.make) = ("Craft test".into(), 1);
+        let iron = |ui: &BlueprintsUi| ui.from_storage(r).iter().find(|n| n.material == "Iron").unwrap().quality;
+        assert_eq!(iron(&ui), 850);
+        ui.make = 6;
+        assert_eq!(iron(&ui), 850, "none is enough for six");
+        let typed = ui.qualities.get("Iron").copied();
+        ui.use_quality(r, "Iron", 990, None);
+        assert_eq!((iron(&ui), ui.qualities.get("Iron").copied()), (990, typed), "the typed one is for items it matters to");
+        st::take(&[at("Iron", 810, 0.1, "Craft test"), at("Iron", 850, 1.0, "Craft test"), at("Iron", 990, 1.0, "Craft test")]).unwrap();
+    }
+
+    #[test]
+    fn from_can_craft_to_the_list_to_made_by_clicking() {
+        // armour arms: 0.06 Ouratite and 0.02 Aslarite, which no other test keeps
+        let b = bp::by_id("005d95db-96ca-45b7-9647-7e7537b8fac8").unwrap();
+        let mut store = Store::default();
+        store.owned.push(Owned { id: Some(b.id.clone()), name: b.name.clone(), date: String::new(), source: "added".into() });
+        let mut ui = BlueprintsUi::with(Arc::new(Mutex::new(store)));
+        ui.qualities = [("Ouratite".to_string(), 500), ("Aslarite".to_string(), 500)].into();
+        let screen = super::super::clicks::Screen::new();
+        let size = Vec2::new(980.0, 2300.0);
+        let name = bp::shown_name(&b.name).to_string();
+        macro_rules! page { () => { &mut |u: &mut Ui| ui.view(u, size, 8.0, &|| vec![("Aslarite".to_string(), 1.0)]) } }
+        assert!(screen.read(page!()).iter().any(|t| t == "Can craft 0"));
+        let at = |m: &str, q, v, p: &str| st::stack(m, q, v).at(p);
+        st::add(&[at("Ouratite", 610, 0.13, "Plan A"), at("Aslarite", 700, 0.05, "Plan B")]).unwrap();
+        // the one there's more to bring of doesn't matter: one trip either way
+        screen.click("Can craft 1", page!());
+        let seen = screen.read(page!());
+        assert!(seen.iter().any(|t| t == "At Plan A, if you bring 0.02 SCU of Aslarite from Plan B"), "{seen:?}");
+        st::relocate(&[at("Aslarite", 700, 0.05, "Plan B")], "Plan A").unwrap();
+        assert!(screen.read(page!()).iter().any(|t| t == "Ready at Plan A"));
+        // from any tab, it opens where the card says, with the quality that's there
+        screen.click("Owned 1", page!());
+        screen.click(&name, page!());
+        ui.craft_at = "Plan B".into();
+        screen.click("Craft it", page!());
+        assert_eq!((ui.craft_at.as_str(), ui.qualities["Ouratite"], ui.qualities["Aslarite"]), ("Plan A", 610, 700));
+        screen.click("Back", page!());
+        // onto the list, three of them: Ouratite is short, and Wikelo's Aslarite comes after
+        screen.click("Add to craft list", page!());
+        screen.click("On craft list (1)", page!());
+        screen.click("+", page!());
+        screen.click("+", page!());
+        let seen = screen.read(page!());
+        for t in ["2 of 3 ready at Plan A. Short of Ouratite, Aslarite for the rest", "0.05 SCU short", "Needs 0.18 SCU · you have 0.13 SCU", "Needs 1.06 SCU · you have 0.05 SCU · 1 SCU is for Wikelo"] {
+            assert!(seen.iter().any(|x| x == t), "{t}: {seen:?}");
+        }
+        screen.click("Count your Wikelo", page!());
+        assert!(screen.read(page!()).iter().any(|t| t == "Needs 0.06 SCU · you have 0.05 SCU"));
+        // two can be made: it opens on that, where they are, with a quality there's enough of
+        screen.click("Craft it", page!());
+        let seen = screen.read(page!());
+        assert!(seen.iter().any(|t| t == "Subtract materials for 2 crafts"), "{seen:?}");
+        screen.click("Subtract materials for 2 crafts", page!());
+        let left = || (st::held(&st::stacks(), "Ouratite", 610) * 1000.0).round();
+        assert_eq!(left(), 10.0);
+        let seen = screen.read(page!());
+        assert!(seen.iter().any(|t| t == "Took the materials for 2 crafts from storage at Plan A. 1 left on your craft list."), "{seen:?}");
+        screen.click("Undo", page!());
+        let seen = screen.read(page!());
+        assert_eq!(left(), 130.0);
+        assert!(seen.iter().any(|t| t == "On craft list (3)"), "{seen:?}");
+        // back to the list, then a quality nothing there has
+        screen.click("Back", page!());
+        assert!(screen.read(page!()).iter().any(|t| t == "WHAT IT TAKES" || t == "What it takes"));
+        ui.list.change(|l| l.items[0].quality = 800);
+        let seen = screen.read(page!());
+        assert!(seen.iter().any(|t| t == "Short of Ouratite, Aslarite") && seen.iter().any(|t| t == "0.13 SCU more is too low in quality"), "{seen:?}");
+        screen.click("×", page!());
+        assert!(ui.list.book.list.items.is_empty());
+        st::take(&[at("Ouratite", 610, 0.13, "Plan A"), at("Aslarite", 700, 0.05, "Plan A")]).unwrap();
+    }
+
+    #[test]
+    fn almost_there_by_clicking() {
+        let id = "db3f4c97-8d40-4b36-b397-452dea1594fc"; // 0.39 Stileron and 20 Feynmaline, which no other test keeps
+        let b = bp::by_id(id).unwrap();
+        let mut store = Store::default();
+        store.owned.push(Owned { id: Some(b.id.clone()), name: b.name.clone(), date: String::new(), source: "added".into() });
+        let mut ui = BlueprintsUi::with(Arc::new(Mutex::new(store)));
+        let screen = super::super::clicks::Screen::new();
+        let size = Vec2::new(980.0, 2300.0);
+        macro_rules! page { () => { &mut |u: &mut Ui| ui.view(u, size, 8.0, &Vec::new) } }
+        let has = |seen: &[String], t: &str| assert!(seen.iter().any(|x| x == t), "{t}: {seen:?}");
+        has(&screen.read(page!()), "Almost there 0");
+        let feynmaline = [st::stack("Feynmaline", 640, 20.0).at("Plan C")];
+        st::add(&feynmaline).unwrap();
+        screen.click("Almost there 1", page!());
+        let seen = screen.read(page!());
+        has(&seen, "Stileron 1");
+        has(&seen, "Needs 0.39 SCU of Stileron");
+        // the chip shows where to get it; a blueprint picked says it too
+        screen.click("Stileron 1", page!());
+        let seen = screen.read(page!());
+        has(&seen, "0.39 SCU of Stileron is enough for it.");
+        has(&seen, "Stileron");
+        screen.click(bp::shown_name(&b.name), page!());
+        has(&screen.read(page!()), "Almost there. Needs 0.39 SCU of Stileron");
+        // once there's enough it moves to Can craft
+        let stileron = [st::stack("Stileron", 700, 0.39).at("Plan C")];
+        st::add(&stileron).unwrap();
+        let seen = screen.read(page!());
+        has(&seen, "Almost there 0");
+        has(&seen, "Can craft 1");
+        st::take(&feynmaline).unwrap();
+        st::take(&stileron).unwrap();
     }
 
     #[test]

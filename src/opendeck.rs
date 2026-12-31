@@ -109,7 +109,7 @@ enum Show {
     Locks,                              // locked / unlocked
     Weapons(&'static str),              // weapons settings bool
     Count(i64),                         // countermeasures left of this type (1 decoy, 2 noise)
-    Powered,                            // flight ready: power plant on
+    Ready,                              // flight ready: amber with only the power plant on, lit with the engines too
     Mode(i64),                          // operator mode (5.0)
     Master,                             // master mode NAV / SCM (5.0)
     Tap,                                // a one-shot action: no state to show
@@ -138,8 +138,9 @@ const SHIP_FUNCS: &[(&str, &str, &str, Show)] = &[
     ("noise", "NOISE", "v_weapon_countermeasure_noise_launch", Show::Count(2)),
     ("decoyup", "DECOY BURST +", "v_weapon_countermeasure_decoy_burst_increase", Show::Count(1)),
     ("decoydown", "DECOY BURST −", "v_weapon_countermeasure_decoy_burst_decrease", Show::Count(1)),
-    // (the game's own Flight Ready does nothing in LIVE 4.10: this turns the ship on, see ready_press)
-    ("flightready", "FLIGHT READY", "v_power_toggle", Show::Powered),
+    // (the game's own Flight Ready where the ship is off; without a key for it, the power, then the engines:
+    // see ready_press)
+    ("flightready", "FLIGHT READY", "v_power_toggle", Show::Ready),
     ("scan", "SCAN MODE", "v_toggle_scan_mode", Show::Mode(6)),
     ("cruise", "CRUISE", "v_ifcs_throttle_swap_mode", Show::Assist("ifcs_cruise_mode")),
     ("starmap", "MAP", "v_starmap", Show::Tap),
@@ -418,8 +419,12 @@ struct Input {
     tap_down: Option<(Vec<u16>, Instant)>,
     tap_next: Option<Instant>,
     /// to the voice control window
-    /// is the ship on? None while the game doesn't say
-    powered: Option<bool>,
+    /// how far the ship is started. None while the game doesn't say
+    startup: Option<Startup>,
+    /// the last toggle Flight ready pressed: the game reports the change a moment later
+    ready_pressed: Option<(&'static str, Instant)>,
+    /// Flight ready turned the power on (deck key, when): the engines are still to start
+    engines_next: Option<(String, Instant)>,
     voice: crate::voice::Link,
     voice_state: Value,
     /// to the window, for reading the refinery terminal
@@ -433,28 +438,74 @@ struct Input {
     charging: HashMap<String, (String, Instant)>,
 }
 
-/// What a Flight ready press does. Ship power is one key for on and off, so it's only pressed when
-/// the game says the ship is off.
+/// How far a ship is started, as the game reports it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Startup {
+    Off,
+    /// off, as a called ship stands on its pad (telemetry.rs, settle_power)
+    Standby,
+    /// the power plant runs, the engines don't: a ship left running is like this when you sit down
+    Plant,
+    Ready,
+}
+
+/// From the vehicle's state; None when it has no power data.
+fn startup_of(v: &Value) -> Option<Startup> {
+    if !b(v, "/power/powerplants") {
+        return has(v, "/power").then_some(if b(v, "/power/standby") { Startup::Standby } else { Startup::Off });
+    }
+    // the engines' warning light leaves "off" (2) when they start, two seconds before the power data
+    // says so (MOLE, 2026-12-28). What isn't a ship (type 1) may never report engines
+    let ship = !matches!(i(v, "/type"), 2..);
+    let engines = b(v, "/power/engines") || !matches!(i(v, "/annunciators/thr"), 0 | 2);
+    Some(if engines || !ship { Startup::Ready } else { Startup::Plant })
+}
+
+pub(crate) fn startup(live: &Value) -> Option<Startup> {
+    let v = live.pointer("/sections/vehicle").filter(|s| s["stale"].as_bool() == Some(false))?;
+    startup_of(v.pointer("/data/state")?)
+}
+
+/// What a Flight ready press does.
 #[derive(Debug, PartialEq)]
 enum Ready {
-    Press,
+    /// one of the game's own "set on" actions, which can't turn anything off
+    Set(&'static str),
+    /// one key for on and off: only pressed when the game says it's off
+    Toggle(&'static str),
     AlreadyOn,
     Unsure,
 }
 
-fn ready_press(powered: Option<bool>) -> Ready {
-    match powered {
-        Some(false) => Ready::Press,
-        Some(true) => Ready::AlreadyOn,
+/// `own` = the game's own Flight Ready can be pressed.
+fn ready_press(now: Option<Startup>, own: bool, offered: impl Fn(&str) -> bool) -> Ready {
+    let step = |set, toggle| if offered(set) { Ready::Set(set) } else { Ready::Toggle(toggle) };
+    match now {
+        Some(Startup::Off | Startup::Standby) if own => Ready::Toggle(FLIGHT_READY),
+        Some(Startup::Off) => step("v_power_set_on", "v_power_toggle"),
+        // the plant already counts as on there, so "set on" may do nothing; one toggle starts it
+        Some(Startup::Standby) => Ready::Toggle("v_power_toggle"),
+        Some(Startup::Plant) => step("v_power_set_thrusters_on", "v_power_toggle_thrusters"),
+        Some(Startup::Ready) => Ready::AlreadyOn,
+        None if offered("v_power_set_on") => Ready::Set("v_power_set_on"),
         None => Ready::Unsure,
     }
 }
 
-/// Is the ship on, as the game reports it now?
-fn ship_powered(live: &Value) -> Option<bool> {
-    let v = live.pointer("/sections/vehicle").filter(|s| s["stale"].as_bool() == Some(false))?;
-    v.pointer("/data/state/power/powerplants")?.as_bool()
+/// The game takes a few seconds to report a change: the same toggle again before that would undo it.
+const READY_AGAIN: Duration = Duration::from_secs(5);
+/// The game's own Flight Ready: one tap for the power and the engines. It did nothing in 4.10; it works in
+/// 5.0. Whether a tap on a running ship would switch it off isn't known, so it's only for one that's off.
+pub(crate) const FLIGHT_READY: &str = "v_flightready";
+
+/// Was this pressed so lately that `next` could undo it? The game's own Flight Ready starts the engines
+/// a while after the power, so their switch is left alone longer.
+pub(crate) fn too_soon(last: &str, at: Instant, next: &str) -> bool {
+    last == next && at.elapsed() < READY_AGAIN || last == FLIGHT_READY && at.elapsed() < ENGINES_FOLLOW
 }
+
+/// Without a key for it, Flight ready turns the power on, and starts the engines too if the ship reports its power on within this long.
+pub(crate) const ENGINES_FOLLOW: Duration = Duration::from_secs(10);
 
 /// A Voice control key: "talk" (held while you speak) or "listen" (the microphone on / off). `v` =
 /// what the voice window answers, null while it isn't open.
@@ -538,6 +589,59 @@ impl Input {
                 Some(codes) => self.down(ctx, codes),
                 None => false,
             },
+        }
+    }
+
+    /// The Flight ready key goes down: the power on, and the engines once the ship reports it
+    /// (engines_follow). Some(true) = pressed, Some(false) = nothing to do, None = can't tell, or no
+    /// key for it.
+    fn flight_ready(&mut self, ctx: &str) -> Option<bool> {
+        let off = matches!(self.startup, Some(Startup::Off | Startup::Standby));
+        let done = self.ready_step(ctx);
+        if off && done == Some(true) && self.ready_pressed.is_none_or(|(a, _)| a != FLIGHT_READY) {
+            self.engines_next = Some((ctx.to_string(), Instant::now()));
+        }
+        done
+    }
+
+    /// After a Flight ready press turned the power on: start the engines, once, when the ship reports
+    /// its power. Dropped when they already run, you leave the ship, or it takes too long.
+    fn engines_follow(&mut self) {
+        let Some((ctx, at)) = self.engines_next.clone() else { return };
+        match self.startup {
+            _ if at.elapsed() > ENGINES_FOLLOW => {}
+            Some(Startup::Off | Startup::Standby) => return,
+            // the power key is still down
+            Some(Startup::Plant) if self.held.contains_key(&ctx) || self.charging.contains_key(&ctx) => return,
+            Some(Startup::Plant) => {
+                let key = format!("{ctx}#engines");
+                if self.ready_step(&key) == Some(true) {
+                    // a tap: let go by expire(), or at once where the game takes its own action
+                    if self.held.contains_key(&key) {
+                        self.hold_until.insert(key, Instant::now() + MIN_PRESS);
+                    } else {
+                        self.up(&key);
+                    }
+                }
+            }
+            Some(Startup::Ready) | None => {}
+        }
+        self.engines_next = None;
+    }
+
+    /// The ship's next step on, pressed.
+    fn ready_step(&mut self, ctx: &str) -> Option<bool> {
+        let own = !self.unbound(FLIGHT_READY);
+        match ready_press(self.startup, own, |a| self.actions.offers(a).is_some()) {
+            Ready::Set(a) => self.press(ctx, a).then_some(true),
+            Ready::Toggle(a) => {
+                if self.ready_pressed.is_some_and(|(last, at)| too_soon(last, at, a)) {
+                    return Some(false);
+                }
+                self.press(ctx, a).then(|| self.ready_pressed = Some((a, Instant::now()))).map(|_| true)
+            }
+            Ready::AlreadyOn => Some(false),
+            Ready::Unsure => None,
         }
     }
 
@@ -629,6 +733,7 @@ impl Input {
     }
 
     fn release_all(&mut self) {
+        self.engines_next = None;
         self.charging.clear(); // OpenDeck went away: nothing more goes to the game
         let all: Vec<String> = self.held.keys().cloned().collect();
         for ctx in all {
@@ -734,7 +839,7 @@ pub fn run(m: Monitor, interval: u64) {
 
     let mut keys: HashMap<String, Key> = HashMap::new();
     let actionmaps = keys::actionmaps_near(&crate::default_log(crate::find_game().as_ref()));
-    let mut input = Input { keyboard: None, bindings: Bindings::new(actionmaps), held: HashMap::new(), taps: Default::default(), tap_down: None, tap_next: None, hold_until: HashMap::new(), powered: None, voice: Default::default(), voice_state: Value::Null, reader: Default::default(), reader_state: Value::Null, actions: crate::actions::GameActions::start(), charging: HashMap::new() };
+    let mut input = Input { keyboard: None, bindings: Bindings::new(actionmaps), held: HashMap::new(), taps: Default::default(), tap_down: None, tap_next: None, hold_until: HashMap::new(), startup: None, ready_pressed: None, engines_next: None, voice: Default::default(), voice_state: Value::Null, reader: Default::default(), reader_state: Value::Null, actions: crate::actions::GameActions::start(), charging: HashMap::new() };
     let mut dials: HashMap<String, Dial> = HashMap::new();
     let mut drawn_at = Instant::now() - Duration::from_secs(1);
     let mut auto = AutoProfile::new(a.port);
@@ -777,7 +882,8 @@ pub fn run(m: Monitor, interval: u64) {
         // redraw keys whose picture changed
         let live_v = live.lock().map(|l| l.to_value()).unwrap_or(Value::Null);
         let snap_v = snap.lock().map(|s| s.clone()).unwrap_or(Value::Null);
-        input.powered = ship_powered(&live_v);
+        input.startup = startup(&live_v);
+        input.engines_follow();
         // the bindings belong to the game that's running: LIVE or PTU, on any drive
         if let Some(log) = snap_v["log"].as_str() {
             input.bindings.follow(std::path::Path::new(log));
@@ -806,7 +912,7 @@ pub fn run(m: Monitor, interval: u64) {
                     power(&mut icons, &key.which, unbound, &state)
                 }
                 "ship" | "foot" => {
-                    let unbound = input.unbound(func(&key.action, &key.which).2);
+                    let unbound = input.unbound(func(&key.action, &key.which).2) && (key.which != "flightready" || input.unbound(FLIGHT_READY));
                     func_key(&mut icons, &key.action, &key.which, unbound, &state)
                 }
                 "gear" => gear_key(&mut icons, &state),
@@ -911,21 +1017,18 @@ fn handle(
             // the game key goes down with the deck key and comes up with it, so the game sees a
             // tap or a hold exactly as you press (decoy bursts, delayed presses, held functions)
             let which = keys.get(&ctx).map(|k| k.which.clone()).unwrap_or_default();
-            if action == "ship" && which == "flightready" && input.actions.offers("v_power_set_on").is_some() {
-                // the game's own "power on" can't turn the ship off: no need to know how it is now
-                if !input.press(&ctx, "v_power_set_on") {
-                    send(ws, json!({ "event": "showAlert", "context": ctx }));
-                }
-                return;
-            }
             if action == "ship" && which == "flightready" {
-                match ready_press(input.powered) {
-                    Ready::Press => {}
-                    Ready::AlreadyOn => return send(ws, json!({ "event": "showOk", "context": ctx })),
-                    Ready::Unsure => return send(ws, json!({ "event": "showAlert", "context": ctx })),
-                }
+                let done = match input.flight_ready(&ctx) {
+                    Some(true) => return,
+                    Some(false) => "showOk",
+                    None => "showAlert",
+                };
+                return send(ws, json!({ "event": done, "context": ctx }));
             }
             let game_action = if action == "power" { power_key(&which).2 } else { func(&action, &which).2 };
+            if game_action.starts_with("v_power_") {
+                input.engines_next = None; // you are switching things yourself
+            }
             if !input.press(&ctx, game_action) {
                 send(ws, json!({ "event": "showAlert", "context": ctx })); // unbound, or no keyboard access (/dev/uinput on Linux)
             } else if let Some(line) = press_line(game_action) {
@@ -1244,7 +1347,12 @@ fn func_look(which: &str, show: Show, st: &State) -> (Look, Option<i64>) {
             let look = if matches!(which, "decoyup" | "decoydown") { Look::Plain } else if left == 0 { Look::Red } else { Look::Lit };
             return (look, Some(left));
         }
-        Show::Powered => on_off(!has(v, "/power") || b(v, "/power/powerplants")),
+        Show::Ready => match startup_of(v) {
+            Some(Startup::Ready) => Look::Lit,
+            Some(Startup::Plant) => Look::Amber,
+            Some(Startup::Off | Startup::Standby) => Look::Unlit,
+            None => Look::Dim,
+        },
         // (LIVE 4.10 doesn't send the operator mode or the master mode)
         Show::Mode(m) => match st.section("actor").and_then(|a| a.pointer("/state/operator_mode")).and_then(Value::as_i64) {
             Some(now) => on_off(now == m),
@@ -1481,14 +1589,14 @@ fn picture_key(icons: &mut Icons, icon: &str, title: &str, look: Look, count: Op
     icons.picture(icon, look, count, unbound).unwrap_or_else(|| icons.face(&Face::Tile { name: String::new(), word: title.into(), lit: None, quiet: None }))
 }
 
-/// A Power key: on or off from the ship's power state.
+/// A Power key: on or off from the ship's power state; dimmed when the game doesn't send it.
 fn power(icons: &mut Icons, which: &str, unbound: bool, st: &State) -> RgbaImage {
     let (_, title, _, field) = *power_key(which);
     let icon = if matches!(which, "engines" | "shields" | "weapons") { which } else { "power" };
     let look = match st.section("vehicle") {
         Some(v) if b(&v["state"], &format!("/power/{field}")) => Look::Lit,
-        Some(_) => Look::Unlit,
-        None => Look::Dim,
+        Some(v) if has(&v["state"], "/power") => Look::Unlit,
+        _ => Look::Dim,
     };
     picture_key(icons, icon, title, look, None, unbound)
 }
@@ -1899,6 +2007,12 @@ pub fn preview(dir: &str) {
         for p in POWER_KEYS {
             save(power(&mut icons, p.0, false, &st), format!("power_{}", p.0));
         }
+        for (name, p) in [("off", json!({ "powerplants": false })), ("plant", json!({ "powerplants": true, "engines": false })), ("ready", json!({ "powerplants": true, "engines": true })), ("unknown", Value::Null)] {
+            let lv = json!({ "sections": { "vehicle": { "stale": false, "data": { "state": { "type": 1, "power": p, "annunciators": { "thr": 0 } } } } } });
+            let s = State { live: &lv, snap: &snap, flash_on: true, ins: &ins, sess: &sess };
+            save(func_key(&mut icons, "ship", "flightready", false, &s), format!("start_{name}_flightready"));
+            save(power(&mut icons, "ship", false, &s), format!("start_{name}_power"));
+        }
         // the moving parts in each position (1 up / flat / open, 2 and 4 moving, 3 down / vertical)
         for k in 1..=4 {
             let mut lv = live.clone();
@@ -2094,7 +2208,7 @@ mod hold_tests {
     }
 
     fn input(rec: &Recorder) -> Input {
-        Input { keyboard: Some(Box::new(rec.clone())), bindings: Bindings::new(None), held: HashMap::new(), taps: Default::default(), tap_down: None, tap_next: None, hold_until: HashMap::new(), powered: None, voice: Default::default(), voice_state: Value::Null, reader: Default::default(), reader_state: Value::Null, actions: crate::actions::GameActions::idle(), charging: HashMap::new() }
+        Input { keyboard: Some(Box::new(rec.clone())), bindings: Bindings::new(None), held: HashMap::new(), taps: Default::default(), tap_down: None, tap_next: None, hold_until: HashMap::new(), startup: None, ready_pressed: None, engines_next: None, voice: Default::default(), voice_state: Value::Null, reader: Default::default(), reader_state: Value::Null, actions: crate::actions::GameActions::idle(), charging: HashMap::new() }
     }
 
     /// Run the tap queue until it is empty (or a time limit), as the plugin loop does.
@@ -2238,15 +2352,167 @@ mod hold_tests {
         assert_eq!(dial("weapon").click(true, &mut b), None);
     }
 
+    /// The deck's hands with no key for the game's own Flight Ready.
+    fn no_flight_ready(rec: &Recorder) -> Input {
+        let mut inp = input(rec);
+        inp.bindings.unbind(FLIGHT_READY);
+        inp
+    }
+
+    /// The ship's state as the MOLE sent it on 2026-12-28, and what the key shows and presses.
     #[test]
-    fn flight_ready_never_turns_the_ship_off() {
-        let mut live = crate::telemetry::sample_50(false);
-        assert_eq!(ready_press(ship_powered(&live)), Ready::AlreadyOn);
-        live["sections"]["vehicle"]["data"]["state"]["power"]["powerplants"] = json!(false);
-        assert_eq!(ready_press(ship_powered(&live)), Ready::Press);
-        live["sections"]["vehicle"]["stale"] = json!(true);
-        assert_eq!(ready_press(ship_powered(&live)), Ready::Unsure);
-        assert_eq!(ready_press(ship_powered(&Value::Null)), Ready::Unsure);
+    fn flight_ready_starts_the_ship_and_never_turns_it_off() {
+        let ship = |power: Value, thr: i64| json!({ "sections": { "vehicle": { "stale": false, "data": { "state": { "type": 1, "power": power, "annunciators": { "thr": thr } } } } } });
+        let on = |plant: bool, engines: bool| json!({ "powerplants": plant, "engines": engines });
+        let (snap, ins, sess) = (json!({}), crate::smart::Insights::default(), crate::session::Session::default());
+        let look = |live: &Value| func_look("flightready", Show::Ready, &State { live, snap: &snap, flash_on: true, ins: &ins, sess: &sess }).0;
+        let keys = |_: &str| false;
+        let game = |_: &str| true;
+
+        let cold = ship(on(false, false), 2);
+        assert_eq!((look(&cold), ready_press(startup(&cold), false, keys)), (Look::Unlit, Ready::Toggle("v_power_toggle")));
+        assert_eq!(ready_press(startup(&cold), false, game), Ready::Set("v_power_set_on"));
+        let called = ship(json!({ "powerplants": false, "standby": true, "engines": false }), 2);
+        assert_eq!((look(&called), ready_press(startup(&called), false, keys), ready_press(startup(&called), false, game)), (Look::Unlit, Ready::Toggle("v_power_toggle"), Ready::Toggle("v_power_toggle")));
+        // the game's own, one tap for both: only on a ship that's off
+        for live in [&cold, &called] {
+            assert_eq!((ready_press(startup(live), true, keys), ready_press(startup(live), true, game)), (Ready::Toggle(FLIGHT_READY), Ready::Toggle(FLIGHT_READY)));
+        }
+        let left_running = ship(on(true, false), 2);
+        for (live, does) in [(&left_running, Ready::Toggle("v_power_toggle_thrusters")), (&ship(on(true, true), 1), Ready::AlreadyOn), (&Value::Null, Ready::Unsure)] {
+            assert_eq!(ready_press(startup(live), true, keys), does);
+        }
+        assert_eq!((look(&left_running), ready_press(startup(&left_running), false, keys)), (Look::Amber, Ready::Toggle("v_power_toggle_thrusters")));
+        assert_eq!(ready_press(startup(&left_running), false, game), Ready::Set("v_power_set_thrusters_on"));
+        // the engine light goes first, the power data two seconds later
+        for live in [ship(on(true, false), 6), ship(on(true, false), 1), ship(on(true, true), 1)] {
+            assert_eq!((look(&live), ready_press(startup(&live), false, keys), ready_press(startup(&live), false, game)), (Look::Lit, Ready::AlreadyOn, Ready::AlreadyOn));
+        }
+        // a ground vehicle that never reports engines
+        let mut rover = left_running.clone();
+        rover["sections"]["vehicle"]["data"]["state"]["type"] = json!(2);
+        assert_eq!((look(&rover), ready_press(startup(&rover), false, keys)), (Look::Lit, Ready::AlreadyOn));
+        // nothing said about power, or an old frame: no key is pressed on a guess
+        let mut old = cold.clone();
+        old["sections"]["vehicle"]["stale"] = json!(true);
+        for live in [ship(Value::Null, 2), old, Value::Null] {
+            assert_eq!((look(&live), ready_press(startup(&live), false, keys)), (Look::Dim, Ready::Unsure));
+            assert_eq!(ready_press(startup(&live), false, game), Ready::Set("v_power_set_on"));
+        }
+    }
+
+    /// Pressing again before the game has reported the engines must not switch them off.
+    #[test]
+    fn flight_ready_twice_is_one_toggle() {
+        let rec = Recorder::default();
+        let mut inp = no_flight_ready(&rec);
+        let downs = |rec: &Recorder| rec.0.lock().unwrap().iter().filter(|e| e.0 == "down").map(|e| e.1.clone()).collect::<Vec<_>>();
+        let (power, engines) = (keys::parse_combo("u").unwrap(), keys::parse_combo("i").unwrap());
+        inp.startup = Some(Startup::Off);
+        assert_eq!((inp.flight_ready("k"), inp.flight_ready("k")), (Some(true), Some(false)));
+        inp.startup = Some(Startup::Plant); // just switched on: the next press starts the engines
+        assert_eq!((inp.flight_ready("k"), inp.flight_ready("k")), (Some(true), Some(false)));
+        inp.ready_pressed = None; // later, sat down in a ship left running
+        assert_eq!(inp.flight_ready("k"), Some(true));
+        inp.up("k");
+        let engines_twice = [engines.clone(), engines];
+        inp.startup = Some(Startup::Ready);
+        assert_eq!(inp.flight_ready("k"), Some(false));
+        inp.startup = None;
+        assert_eq!(inp.flight_ready("k"), None);
+        assert_eq!(downs(&rec), [vec![power], engines_twice.to_vec()].concat());
+    }
+
+    /// One press: the power, then the engines by themselves when the ship reports it; once only.
+    #[test]
+    fn flight_ready_goes_on_to_the_engines() {
+        let (power, engines) = (keys::parse_combo("u").unwrap(), keys::parse_combo("i").unwrap());
+        let downs = |rec: &Recorder| rec.0.lock().unwrap().iter().filter(|e| e.0 == "down").map(|e| e.1.clone()).collect::<Vec<_>>();
+        for from in [Startup::Off, Startup::Standby] {
+            let rec = Recorder::default();
+            let mut inp = no_flight_ready(&rec);
+            let see = |inp: &mut Input, s| { inp.startup = s; inp.engines_follow(); };
+            see(&mut inp, Some(from));
+            assert_eq!(inp.flight_ready("k"), Some(true));
+            see(&mut inp, Some(from)); // not reported yet
+            see(&mut inp, Some(Startup::Plant)); // the deck key is still down
+            assert_eq!(downs(&rec), [power.clone()]);
+            inp.up("k");
+            for _ in 0..3 {
+                see(&mut inp, Some(Startup::Plant));
+            }
+            assert_eq!(inp.flight_ready("k"), Some(false), "a press while they start undoes nothing");
+            see(&mut inp, Some(Startup::Ready));
+            std::thread::sleep(MIN_PRESS);
+            inp.expire();
+            assert_eq!(downs(&rec), [power.clone(), engines.clone()]);
+            assert!(inp.held.is_empty(), "nothing stays down");
+        }
+        // left the ship, engines already on, too late, or power that Flight ready didn't turn on
+        for (seen, late, pressed) in [(None, false, true), (Some(Startup::Ready), false, true), (Some(Startup::Plant), true, true), (Some(Startup::Plant), false, false)] {
+            let rec = Recorder::default();
+            let mut inp = no_flight_ready(&rec);
+            inp.startup = Some(Startup::Off);
+            if pressed {
+                assert_eq!(inp.flight_ready("k"), Some(true));
+                inp.up("k");
+            }
+            if late {
+                inp.engines_next.as_mut().unwrap().1 = Instant::now().checked_sub(ENGINES_FOLLOW + Duration::from_secs(1)).unwrap();
+            }
+            for s in [seen, Some(Startup::Plant)] {
+                inp.startup = s;
+                inp.engines_follow();
+            }
+            assert_eq!(downs(&rec).len(), pressed as usize, "{seen:?} late {late}");
+        }
+    }
+
+    /// The game's own Flight Ready: one tap, and nothing after it that could undo it.
+    #[test]
+    fn flight_ready_is_the_games_own_where_it_has_a_key() {
+        let rec = Recorder::default();
+        let mut inp = input(&rec);
+        inp.startup = Some(Startup::Standby);
+        assert_eq!(inp.flight_ready("k"), Some(true));
+        inp.up("k");
+        for s in [Startup::Standby, Startup::Plant, Startup::Plant, Startup::Ready] {
+            inp.startup = Some(s);
+            inp.engines_follow();
+            assert_eq!(inp.flight_ready("k"), Some(false), "{s:?}");
+        }
+        let downs = || rec.0.lock().unwrap().iter().filter(|e| e.0 == "down").map(|e| e.1.clone()).collect::<Vec<_>>();
+        assert_eq!(downs(), [keys::parse_combo("ralt+r").unwrap()]);
+        // only the power came on: a later press starts the engines
+        inp.startup = Some(Startup::Plant);
+        inp.ready_pressed.as_mut().unwrap().1 = Instant::now().checked_sub(ENGINES_FOLLOW).unwrap();
+        assert_eq!(inp.flight_ready("k"), Some(true));
+        assert_eq!(downs()[1], keys::parse_combo("i").unwrap());
+    }
+
+    /// A recording (SC_REPLAY=<file>, of record_the_ship or of whole frames): each change of the Flight ready key.
+    #[test]
+    #[ignore = "needs a recording"]
+    fn flight_ready_through_a_recording() {
+        let (mut last, mut t0) = (None, None);
+        for l in std::fs::read_to_string(std::env::var("SC_REPLAY").unwrap()).unwrap().lines() {
+            let r: Value = serde_json::from_str(l).unwrap();
+            let veh = r.pointer("/v/sections/vehicle").cloned().unwrap_or_else(|| match r.get("s") {
+                Some(x) => json!({ "stale": false, "data": { "state": { "type": 1, "class_name": x["class"], "power": x["power"], "annunciators": x["lights"] } } }),
+                None => Value::Null,
+            });
+            let mut live = json!({ "sections": { "vehicle": veh } });
+            if let Some(st) = live.pointer_mut("/sections/vehicle/data/state").and_then(Value::as_object_mut) {
+                crate::telemetry::settle_power(st);
+            }
+            let now = startup(&live);
+            let t = r["t"].as_f64().unwrap();
+            let t0 = *t0.get_or_insert(t);
+            if last != Some(now) {
+                println!("{:7.1} s  {:<16} {now:?}", t - t0, live.pointer("/sections/vehicle/data/state/class_name").and_then(Value::as_str).unwrap_or("-"));
+                last = Some(now);
+            }
+        }
     }
 
     #[test]

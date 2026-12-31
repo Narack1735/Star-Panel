@@ -150,6 +150,16 @@ for k, t in enumerate(trades, 1):
         jobs[key] = (t, png, cmd, views, label)
 
 
+def unfit(png):
+    """Why a picture can't be used: nothing on it, or the model cut off by its edge ('' if it can)."""
+    from PIL import Image
+    im = Image.open(png).convert('RGBA')
+    box = im.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
+    if not box:
+        return 'an empty picture'
+    return 'cut off at the edge' if box[0] == 0 or box[1] == 0 or box[2] == im.width or box[3] == im.height else ''
+
+
 def render(job):
     """Run one Blender; (ok, why, seconds)."""
     t, png, cmd, views, label = job
@@ -157,6 +167,11 @@ def render(job):
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
         ok = r.returncode == 0 and all(os.path.exists(v) for v in views)
+        bad = next((b for b in map(unfit, views) if b), '') if ok else ''
+        if ok and '[materials] not rebuilt' in r.stdout:  # an export from before StarBreaker 0.4.1: plain grey
+            bad = 'no materials (an old export? export it again with --redo)'
+        if bad:
+            return False, bad, round(time.time() - t0)
         if ok and '[hologram]' in r.stdout:
             glow(png)
         why = '' if ok else ' | '.join([l for l in (r.stdout + r.stderr).splitlines() if 'rror' in l or l.startswith('nothing')][-3:])

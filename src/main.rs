@@ -55,6 +55,7 @@ mod resources;
 mod refinery;
 mod refinery_calc;
 mod crafting;
+mod craft_plan;
 mod deckbuild;
 mod deckstyle;
 mod shields;
@@ -521,7 +522,12 @@ impl LogState {
         let start = buf.len();
         match f.read_to_end(&mut buf) {
             Ok(n) => self.offset += n as u64,
-            Err(_) => return events,
+            Err(_) => {
+                // read again from the same place next time: keep the half line, not what came after it
+                buf.truncate(start);
+                self.carry = buf;
+                return events;
+            }
         }
         if buf.len() == start && start == 0 {
             return events;
@@ -1250,5 +1256,21 @@ fn main() {
         // clear screen + home cursor, then draw
         print!("\x1b[2J\x1b[H{screen}");
         thread::sleep(Duration::from_secs(args.interval));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod log_read_tests {
+    use super::*;
+
+    /// A read that fails (here: a folder in the log's place) keeps the half line from before.
+    #[test]
+    fn a_failed_read_keeps_the_half_line() {
+        let dir = std::env::temp_dir().join(format!("sp-log-read-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let mut log = LogState { ino: file_id(&fs::metadata(&dir).unwrap()), carry: b"<2026-12-29T03:58".to_vec(), ..LogState::new(dir.clone()) };
+        assert!(log.poll().is_empty());
+        assert_eq!((log.carry.as_slice(), log.offset), (b"<2026-12-29T03:58".as_slice(), 0));
+        let _ = fs::remove_dir(&dir);
     }
 }

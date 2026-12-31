@@ -287,6 +287,12 @@ impl Bindings {
         parse_combo(&self.keyboard(action)?)
     }
 
+    /// As if the action had no key.
+    #[cfg(test)]
+    pub fn unbind(&mut self, action: &str) {
+        self.overrides.insert(action.into(), String::new());
+    }
+
     /// Re-read actionmaps.xml when it changes (the game rewrites it when you rebind).
     fn refresh(&mut self) {
         let Some(file) = &self.file else { return };

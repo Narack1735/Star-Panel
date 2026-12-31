@@ -215,6 +215,22 @@ fn settle_vtol(class: &str, ship: &str, st: &mut serde_json::Map<String, Value>)
     }
 }
 
+/// A ship called to a pad stands there switched off, but the game says its power plant is on, with the
+/// coolers and life support (Nomad, 2026-12-29); switched off from the seat, everything is off. With
+/// nothing else running the plant is given as off, and "standby" says why. One press of ship power
+/// starts it. Only ships (type 1): what a ground vehicle sends there isn't known.
+pub(crate) fn settle_power(st: &mut serde_json::Map<String, Value>) {
+    if st.get("type").and_then(Value::as_i64) != Some(1) {
+        return;
+    }
+    let Some(p) = st.get_mut("power").and_then(Value::as_object_mut) else { return };
+    let is = |k: &str, on: bool| p.get(k).and_then(Value::as_bool) == Some(on);
+    if is("powerplants", true) && ["sensors", "weapons", "shield_generators", "shield_emitters", "engines"].iter().all(|k| is(k, false)) {
+        p.insert("powerplants".into(), json!(false));
+        p.insert("standby".into(), json!(true));
+    }
+}
+
 /// With its engines off the game sends no quantum fuel and 0 hydrogen, whatever is in the tanks: keep
 /// what this ship last had ("fuel_held"), or say nothing if that isn't known.
 fn settle_fuel(ship: &str, st: &mut serde_json::Map<String, Value>) {
@@ -246,6 +262,7 @@ fn name_vehicle(v: &mut Value) {
     let mfr = if mfr_raw.is_empty() { hit.map(|h| h.1.to_string()).unwrap_or_default() } else { names.manufacturer(&mfr_raw).to_string() };
     settle_vtol(&class, &raw, st);
     settle_fuel(&raw, st);
+    settle_power(st);
     st.insert("name_raw".into(), Value::String(raw));
     st.insert("name".into(), Value::String(display));
     st.insert("manufacturer".into(), Value::String(mfr));
@@ -746,6 +763,36 @@ mod record_tool {
                 writeln!(out, "{}", json!({ "t": t0.elapsed().as_secs_f64(), "s": now })).unwrap();
                 last = now;
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod power_tests {
+    use super::*;
+
+    /// What the game sent on 2026-12-28 and 29, and what counts as the ship being on.
+    #[test]
+    fn a_called_ship_on_standby_is_off() {
+        const ALL: [&str; 9] = ["powerplants", "engines", "weapons", "coolers", "life_support", "gravity_generators", "sensors", "shield_generators", "shield_emitters"];
+        let ship = |kind: i64, on: &[&str]| {
+            let power: serde_json::Map<String, Value> = ALL.iter().map(|k| (k.to_string(), json!(on.contains(k)))).collect();
+            let mut st = json!({ "type": kind, "power": power });
+            settle_power(st.as_object_mut().unwrap());
+            (st["power"]["powerplants"] == json!(true), st["power"]["standby"] == json!(true))
+        };
+        let called = ["powerplants", "coolers", "life_support"];
+        assert_eq!(ship(1, &called), (false, true), "Nomad, just called");
+        assert_eq!(ship(1, &[]), (false, false), "Spirit, switched off from the seat");
+        assert_eq!(ship(1, &["powerplants", "coolers", "life_support", "sensors", "weapons", "shield_generators", "shield_emitters"]), (true, false), "Nomad after one press");
+        assert_eq!(ship(1, &["powerplants", "coolers", "life_support", "sensors", "weapons"]), (true, false), "MOLE parked in NAV");
+        assert_eq!(ship(1, &["powerplants", "engines"]), (true, false), "the rest switched off by hand");
+        assert_eq!(ship(2, &called), (true, false), "a ground vehicle: as sent");
+        // nothing sent, or only part of it: as it is
+        for power in [Value::Null, json!({ "powerplants": true })] {
+            let mut st = json!({ "type": 1, "power": power });
+            settle_power(st.as_object_mut().unwrap());
+            assert_eq!(st["power"], power);
         }
     }
 }

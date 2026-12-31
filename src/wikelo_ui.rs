@@ -61,6 +61,12 @@ fn item_name(ui: &Ui, r: Rect, item: &str, c: Color32) {
 }
 
 impl WikeloUi {
+    /// The recipe materials your tracked trades still need, for the craft list.
+    pub fn wanted(&self) -> Vec<(String, f64)> {
+        let made_of = |item: &str, scu: bool| st::materials().iter().any(|m| m.0 == item && m.1 != scu);
+        self.book.lists.missing().into_iter().filter(|(item, _, _, scu)| made_of(item, *scu)).map(|(item, have, need, _)| (item, need - have)).collect()
+    }
+
     pub fn load() -> Self {
         let mut s = WikeloUi { open: false, pictures: Default::default(), book: Book::open(), picked: None, edit: None, note: None };
         // SC_NETMON_VIEW=wikelo (with SC_NETMON_DEMO, which saves nothing): a few trades half done;

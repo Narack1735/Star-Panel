@@ -203,6 +203,33 @@ pub fn type_label(kind: &str) -> String {
     }
 }
 
+/// One group's blueprints that use a material (the Storage page).
+#[derive(Debug, PartialEq)]
+pub struct Use {
+    pub group: &'static str,
+    pub used: usize,
+    /// how many of those you own
+    pub owned: usize,
+    /// all the group's blueprints
+    pub of: usize,
+}
+
+/// How much of each group uses a material: all of GROUPS, in order. Counted as the Blueprints page does: the
+/// blueprints the game gives out, and any you own.
+pub fn uses(material: &str, owned: &BTreeSet<String>) -> Vec<Use> {
+    let mut all: Vec<Use> = GROUPS.iter().map(|g| Use { group: g, used: 0, owned: 0, of: 0 }).collect();
+    for b in catalog() {
+        let mine = owned.contains(&b.id);
+        let Some(u) = all.iter_mut().find(|u| u.group == b.group).filter(|_| b.receivable || mine) else { continue };
+        u.of += 1;
+        if crate::crafting::recipe(&b.id).is_some_and(|r| r.slots.iter().flat_map(|s| &s.options).any(|o| o.0 == material)) {
+            u.used += 1;
+            u.owned += mine as usize;
+        }
+    }
+    all
+}
+
 /// "Frame=Iron 0.36 SCU;Emitter=Sadaryx x7" -> [("Frame", "Iron 0.36 SCU"), ("Emitter", "Sadaryx ×7")]
 pub fn recipe(bp: &Bp) -> Vec<(String, String)> {
     bp.recipe
@@ -746,6 +773,11 @@ impl Store {
         }
     }
 
+    /// The catalog ids of all you own, without the hidden ones.
+    pub fn owned_ids(&self) -> BTreeSet<String> {
+        self.owned.iter().filter_map(|o| o.id.clone()).filter(|id| !self.hidden.contains(id)).collect()
+    }
+
     /// Owned and not hidden.
     pub fn owns(&self, id: &str) -> bool {
         self.owned.iter().any(|o| o.id.as_deref() == Some(id)) && !self.hidden.contains(id)
@@ -951,6 +983,29 @@ mod tests {
         assert_eq!(type_label("fpsgear/weapons/$templates"), "Other weapons");
         let k = catalog().iter().find(|b| b.recipe.contains(" x")).unwrap();
         assert!(recipe(k).iter().any(|(_, w)| w.contains('×')));
+    }
+
+    #[test]
+    fn what_a_material_is_used_in() {
+        let sum = |u: &[Use]| (u.iter().map(|g| g.used).sum::<usize>(), u.iter().map(|g| g.owned).sum::<usize>());
+        let uses_iron = |b: &&Bp| recipe(b).iter().any(|(_, w)| w.starts_with("Iron "));
+        // the older recipe text says the same, and each group is as big as the Blueprints page has it
+        let none = uses("Iron", &BTreeSet::new());
+        assert_eq!(sum(&none), (catalog().iter().filter(|b| b.receivable).filter(uses_iron).count(), 0));
+        for g in &none {
+            assert_eq!(g.of, catalog().iter().filter(|b| b.receivable && b.group == g.group).count());
+            assert!(g.used <= g.of);
+        }
+        // one you own counts as owned; one nothing gives out counts once it's yours; others don't matter
+        let a = catalog().iter().filter(uses_iron).find(|b| b.receivable).unwrap();
+        let b = catalog().iter().filter(uses_iron).find(|b| !b.receivable).unwrap();
+        let c = catalog().iter().find(|b| !uses_iron(b)).unwrap();
+        let u = uses("Iron", &[a, b, c].map(|b| b.id.clone()).into());
+        assert_eq!(sum(&u), (sum(&none).0 + 1, 2));
+        assert!(u.iter().any(|g| g.group == a.group && g.owned > 0));
+        // every group is there, used or not
+        let no = uses("No such thing", &BTreeSet::new());
+        assert!(no.iter().map(|g| g.group).eq(GROUPS.iter().copied()) && no.iter().all(|g| g.used == 0 && g.of > 0), "{no:?}");
     }
 
     #[test]

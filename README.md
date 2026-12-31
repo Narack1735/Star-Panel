@@ -207,6 +207,12 @@ every recipe in the craft view.
   1000) isn't known, it asks first. **Discard** clears a job without saving (you sold it, say), and **Undo**
   brings either back.
 - **Add what you have** by hand: ore, gems (counted in pieces) and anything else a recipe uses.
+- **Where it is:** a collected job's ore is kept at that job's station. When you've hauled it somewhere else,
+  click its location, or press **I moved something…** on the Storage page: tick what you moved (all of a line or
+  part of it) and choose where it is now, from the list or typed, like a ship's name. **Set missing locations**
+  does the same for what has none yet. Do it after you unload, so your list matches what you've done in the game.
+- **Click a material** on the Storage page to see how many blueprints use it, by type, and how many of those
+  you own. Click its picture for a window with a bar for each type: how much of it uses the material.
 - Amounts can be corrected or removed at any time. Star-Panel can't read your inventory from the
   game, so it knows only what you save here.
 
@@ -232,6 +238,12 @@ Every crafting blueprint you've been rewarded, kept for good. The **Blueprints**
   magazine size, rate of fire …), with the maker as the game names it.
 - And **what it takes to craft**, slot by slot (mineral and SCU, or item and count), and the
   craft time.
+- **Can craft** lists the ones you own that your Storage has the materials for, and where: "Ready at
+  Lorville", or what to bring from where. One craft takes a material at one quality, so small piles of
+  different quality don't add up.
+- **Almost there** lists the ones you own that are just one material short, and how much of it you need.
+  The buttons above the list name the materials, the one that finishes the most first; click one to see
+  only its blueprints, how much makes one of each, and where to get it.
 - **Receivable only** (the default) limits the lists to blueprints the game actually rewards.
 - **Export / import** your list as JSON, to move it to another PC or keep a backup.
 
@@ -262,23 +274,42 @@ one for the full mission card:
 Blueprints that no mission gives (event rewards such as ORS or XenoThreat) show a short note
 instead.
 
-#### Craft it: what your materials' quality does
+#### Craft it: what it takes and what your materials' quality does
 
-**Craft it** on a blueprint opens the craft view:
+**Craft it** is on every blueprint and opens the craft view:
 
 ![The craft view](docs/images/craft-view.png)
 
 - **Craft**: set how many to make (amounts and craft time scale with it), and type the quality
   of each material from your scanner. It shows the value that quality counts as, and what each
   slot does to each stat.
-- **You have**: the qualities and amounts in your Storage. Click one to use it, see what would be
-  left, and **Subtract materials** (with Undo) when you've crafted.
+- **Crafting at**: the place you're crafting. Only what your Storage has there counts and is used up; if
+  it's too little, it says where you have more.
+- **You have here**: the qualities and amounts at that place. Click one to use it, see what would be
+  left, and **Subtract materials** (with Undo) when you've crafted. Where quality doesn't matter, it uses
+  the lowest that's enough.
 - Slots where the game asks for a **minimum quality** say so, and refuse anything lower.
 - **Result**: the finished item's stats against a standard one, as a value or a %, on a bar
   from worst to best materials, then the item's **other stats** (damage, ranges, fire modes,
-  magazine, regeneration, cooldown, damage reduction …) at their standard values.
+  magazine, regeneration, cooldown, damage reduction …) at their standard values. Items that quality
+  doesn't change, like attachments and magazines, show their **base stats**.
 - **Where to get it**: how each material is gathered, the richest places on the harvestable map,
   the refineries with the best yield bonus, and the chance a rock is as good as your quality.
+
+#### The craft list
+
+**Add to craft list** is on every blueprint. The **Craft list** button opens the list:
+
+- **How many** of each to make, and the lowest **quality** you want where it changes the item.
+- Under each: where it's ready to make, what to bring from where, or what it's short of. The top of the list
+  gets its materials first, so nothing is counted twice.
+- **What it takes**: each material for the whole list, what you have and what you're short of. If you track
+  Wikelo trades that need the same materials, they can be counted too, after the crafts.
+- **Where to get what's short**: the richest places on the map and the best refineries for it.
+- **Craft it** opens the craft view where the materials are. **Subtract materials** takes the ones you made off
+  the list too, and **Undo** puts both back.
+
+#### How quality is worked out
 
 The maths follows the game, checked with test crafts: a material's quality counts as its quality
 band's value, each slot scales its stats in a straight line, and slots that move the same stat
@@ -536,8 +567,8 @@ turn on **Game Telemetry Actions** in the game (Options > FOIP, at the bottom). 
 command whose action the game offers asks the game instead of pressing a key:
 
 - it works with no key bound, without the game window in front, and from another PC;
-- voice commands like "gear up" or "flight ready" use the game's own *set* actions (retract the gear,
-  power on), so they work even when the game doesn't say how things are now;
+- voice commands like "gear up" or "engines on" use the game's own *set* actions (retract the gear,
+  thrusters on), so they work even when the game doesn't say how things are now;
 - a held deck key holds the action as long (where the game lets it be held, up to 10 seconds).
 
 Everything the game doesn't offer (on-foot keys, turrets, targeting, views, dials) is still a key

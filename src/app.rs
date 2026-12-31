@@ -28,6 +28,8 @@ mod keybinds_ui;
 mod refinery_ui;
 #[path = "voice_ui.rs"]
 mod voice_ui;
+#[path = "craft_list_ui.rs"]
+mod craft_list_ui;
 #[path = "blueprints_ui.rs"]
 mod blueprints_ui;
 
@@ -1033,7 +1035,7 @@ impl Cockpit {
             }
             if self.blueprints.open {
                 let full = ui.available_size();
-                self.blueprints.view(ui, full, 8.0);
+                self.blueprints.view(ui, full, 8.0, &|| self.wikelo.wanted());
                 return;
             }
             if self.map.open {
@@ -1047,7 +1049,7 @@ impl Cockpit {
             }
             if self.store.open {
                 let full = ui.available_size();
-                self.store.page(ui, full);
+                self.store.page(ui, full, &|| self.blueprints.owned_ids());
                 return;
             }
             if self.keybinds.open {
@@ -1278,9 +1280,13 @@ fn bar(ui: &mut Ui, frac: f64, color: Color32) {
 /// At or below this a food, water, hydrogen or quantum fuel bar flashes.
 const FLASH_AT: f64 = 0.15;
 
+/// Between frames of what moves by itself (the heartbeat, a low bar's flash): about 10 a second.
+/// Each one draws the whole window again, beside the game. egui takes a frame's time off the delay.
+const MOVING: std::time::Duration = std::time::Duration::from_millis(100);
+
 /// The flash pulse, 0..1, about 1.5 times a second (keeps the window repainting while used).
 fn flash_pulse(ui: &Ui) -> f32 {
-    ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+    ui.ctx().request_repaint_after(MOVING);
     let t = ui.input(|i| i.time) as f32;
     0.5 + 0.5 * (t * std::f32::consts::TAU * 1.5).sin()
 }
@@ -2187,7 +2193,7 @@ fn heartbeat(ui: &Ui, r: Rect, bpm: f64) {
         })
         .collect();
     p.add(Shape::line(pts, Stroke::new(1.6_f32, HEART)));
-    ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+    ui.ctx().request_repaint_after(MOVING);
 }
 
 fn eta_color(l: crate::smart::Level) -> Color32 {
@@ -4597,6 +4603,18 @@ mod clicks {
             self.frame(vec![egui::Event::PointerMoved(pos)], body);
             self.frame(vec![button(true)], body);
             self.frame(vec![button(false)], body);
+        }
+
+        pub fn key(&self, key: egui::Key, body: &mut dyn FnMut(&mut Ui)) {
+            self.frame(vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }], body);
+        }
+
+        /// Clicks the last text that is this: a window's button, drawn over the page.
+        pub fn click_last(&self, text: &str, body: &mut dyn FnMut(&mut Ui)) {
+            self.frame(vec![], body);
+            let seen = self.frame(vec![], body);
+            let pos = seen.iter().rfind(|t| t.0 == text).unwrap_or_else(|| panic!("no {text:?} in {seen:?}")).1;
+            self.click_at(pos, body);
         }
 
         /// Clicks the first text that starts like this.

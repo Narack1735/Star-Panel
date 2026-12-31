@@ -188,6 +188,12 @@ for m in re.finditer(r'<Contract id=.*?</Contract>', gen, re.S):
     trades.append({'id': head['id'], 'title': title, 'name': name, 'kind': kind, 'classes': [i['class'] for i in subject], 'gives': items,
                    'bare': [i['class'] for i in subject if i.get('brings')]})
 
+# armour that leaves the body showing is pictured over an undersuit (as tools/extract_craft_items.py)
+UNDERSUITS = [('grin_utility_medium_', 'cds_undersuit_02_04_03')]  # Strata: TCS-4 Dark Gray
+for t in trades:
+    if t['kind'] == 'armour':
+        t['classes'] += [u for k, u in UNDERSUITS if t['classes'][0].startswith(k)]
+
 # a paint variant (a weapon's geometryTags, "engraved01"): exported with that tag, so it has its own paint
 for t in trades:
     if t['kind'] != 'armour':

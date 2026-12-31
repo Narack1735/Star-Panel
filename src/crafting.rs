@@ -107,9 +107,9 @@ pub fn recipe(blueprint_id: &str) -> Option<&'static Recipe> {
     data().blueprints.get(blueprint_id)
 }
 
-/// The blueprint has slots where quality matters (the Craft it button).
-pub fn craftable(blueprint_id: &str) -> bool {
-    recipe(blueprint_id).map(|r| r.slots.iter().any(|s| !s.mods.is_empty())).unwrap_or(false)
+/// The quality of this material changes nothing here (a magazine, an attachment).
+pub fn any_quality(r: &Recipe, mat: &str) -> bool {
+    !r.slots.iter().any(|s| !s.mods.is_empty() && s.options.first().is_some_and(|o| o.0 == mat))
 }
 
 pub fn material(name: &str) -> Option<&'static Material> {

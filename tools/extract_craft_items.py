@@ -116,8 +116,68 @@ for i in items:
 # and cds_armor_heavy_core_01_01_01 are cds_armor_heavy_01_01_01 (the ADP-mk4 Woodland). The picture
 # has every piece of the series the files have, blueprint or not, so the suit is whole.
 SLOTS = {'arms', 'legs', 'core', 'helmet', 'backpack', 'suit'}
+# numbered as a suit it doesn't belong to, and both are crafted (the Tailwind Raider Camo suit has another
+# helmet): a picture of its own (tools/gen_items.py has the same list)
+OWN_PICTURE = {'vgl_flightsuit_helmet_01_03_01'}  # Tailwind Big Bite
+
+PLAIN = 'cds_undersuit_02_04_03'  # TCS-4 Dark Gray
+UNDERSUITS = [  # the start of a set's id, its undersuit
+    ('rsi_explorer_armor_light_', 'rsi_explorer_undersuit_01_01_01'),    # Venture
+    ('ruso_armor_light_', 'rsi_explorer_undersuit_01_01_ruso'),          # Venture "Rust Society"
+    ('rsi_deckcrew_armor_light_', 'rsi_deckcrew_undersuit_01_01_01'),    # Horizon: Beacon
+    ('cds_combat_light_02_02_01', 'cds_undersuit_01_02_02'),             # FBL-8a SecondWind: FBL-8u
+    ('vgl_armor_light_01_01_02', 'vgl_undersuit_01_01_02'),              # Argus Red/Silver: ForceFlex
+    ('vgl_armor_light_', 'vgl_undersuit_01_01_11'),                      # Argus: ForceFlex Greys
+    ('slaver_armor_light_', 'slaver_undersuit_01_01_01'),                # Calico: Stoneskin
+    ('slaver_armor_medium_', 'slaver_undersuit_01_01_01'),               # DustUp: Stoneskin
+    ('cds_legacy_armor_light_', PLAIN),                                  # CBH-3
+    ('cds_legacy_armor_medium_', PLAIN),                                 # G-2
+    ('outlaw_legacy_armor_light_', PLAIN),                               # Lynx
+    ('kap_combat_light_01_', PLAIN),                                     # Geist
+]
+
+# pieces that share a set's number but not its paint: what the set wears there instead (None: nothing)
+OTHER_PAINT = {
+    ('cds_combat_light_02_02_01', 'cds_combat_light_backpack_02_02_01'): None,        # FBL-8a SecondWind: Forest Camo
+    ('cds_combat_medium_01_02_01', 'cds_combat_medium_backpack_01_02_01'): None,      # ORC-mkX SecondWind: Epoque
+}
+
+# armour made by the piece, and the rest of the suit it belongs to: what an NPC wears with it
+# (Scripts/Loadouts/Character in the p4k, the loadout bundles), or the armour that comes in the same paints
+CARNIFEX = ['gys_jacket_01_01_01', 'gys_pants_01_01_01', 'srvl_helmet_01_01_01', 'gys_undersuit_01_01_01']
+DUST_DEVIL = ['srvl_armor_heavy_arms_02_01_01', 'srvl_armor_heavy_core_02_01_01', 'srvl_armor_heavy_legs_02_01_01',
+              'ksar_armor_heavy_helmet_01_01_01', 'srvl_undersuit_02_01_02']
+PIECEMEAL = ['srvl_combat_light_arms_01_01_01', 'srvl_combat_light_core_01_01_01', 'srvl_combat_light_legs_01_01_01',
+             'clda_combat_light_helmet_01_01_01', 'ksar_undersuit_01_01_01']
+BELLATOR = ['hdtc_jacket_01_01_01', 'hdtc_shirt_02_01_01', 'hdtc_pants_01_01_01', 'hdtc_shoes_01_01_01']
+strata = lambda n, helmet: [f'grin_utility_medium_{p}_{n}' for p in ('arms', 'backpack', 'core', 'legs')] + [helmet, PLAIN]
+WHOLE_SUIT = {  # a set's id: everything in its picture
+    'gys_jacket_01_01_01': CARNIFEX, 'gys_pants_01_01_01': CARNIFEX,                   # + Deadhead Helmet: headhunter_boss_01
+    'srvl_armor_heavy_02_01_01': DUST_DEVIL, 'ksar_armor_heavy_01_01_01': DUST_DEVIL,  # + Manticore: dusters_grunt_legendary_01
+    'srvl_combat_light_01_01_01': PIECEMEAL, 'clda_combat_light_01_01_01': PIECEMEAL,  # + Badami: DustersMedium_01
+    'hdtc_jacket_01_01_01': BELLATOR, 'hdtc_shirt_02_01_01': BELLATOR,                 # Bellator and Spettro: the same paints
+    'hdtc_pants_01_01_01': BELLATOR, 'hdtc_shoes_01_01_01': BELLATOR,
+    'grin_utility_medium_02_01_01': strata('02_01_01', 'fta_medium_helmet_01_01_05'),  # Strata: thecollector_ad2_molten
+    'grin_utility_medium_03_05_16': strata('03_05_16', 'fta_medium_helmet_01_15_16'),  # Levski Edition
+    'fta_medium_01_15_16': strata('03_05_16', 'fta_medium_helmet_01_15_16'),
+    'fta_medium_01_01_01': strata('02_01_12', 'fta_medium_helmet_01_01_01'),           # Shooting Star + Lodestar: Levski_Miner_12
+    'qrt_specialist_medium_01_9tails_01': [                                            # Artimex (Modified): NineTails_Medium_01
+        'qrt_specialist_medium_arms_01_9tails_01', 'qrt_specialist_medium_core_01_9tails_01',
+        'outlaw_legacy_armor_medium_helmet_01_9tails_01', 'outlaw_legacy_armor_medium_legs_01_9tails_01', 'qrt_mantis_undersuit_01_05_01'],
+    # Warden backpacks and Monde armour, Novikov backpacks and Corbel armour: the same paints
+    'vgl_combat_heavy_01_12_01': [f'kap_combat_heavy_{p}_02_09_01' for p in ('arms', 'core', 'helmet', 'legs')] + ['vgl_combat_heavy_backpack_01_12_01'],
+    **{f'clda_env_heavy_01_02_{n}': [f'omc_utility_heavy_{p}_01_01_{n}' for p in ('arms', 'core', 'helmet', 'legs')] + [f'clda_env_heavy_backpack_01_02_{n}']
+       for n in ('01', '04', '16', '17')},
+    # the Tailwind helmets' paints have no flight suit of their own: the plain one (Raider Camo has one)
+    **{f'vgl_flightsuit_01_{n:02}_01': ['vgl_flightsuit_01_01_01', f'vgl_flightsuit_helmet_01_{n:02}_01'] for n in range(4, 11)},
+    'vgl_flightsuit_helmet_01_03_01': ['vgl_flightsuit_01_01_01', 'vgl_flightsuit_helmet_01_03_01'],  # Big Bite
+    'vgl_flightsuit_01_03_01': ['vgl_flightsuit_01_03_01', 'vgl_flightsuit_helmet_01_11_01'],
+    'vgl_flightsuit_01_11_01': ['vgl_flightsuit_01_03_01', 'vgl_flightsuit_helmet_01_11_01'],
+}
 
 def set_key(cls):
+    if cls.lower() in OWN_PICTURE:
+        return cls.lower()
     return '_'.join(t for t in cls.lower().split('_') if t not in SLOTS)
 
 if any(i['group'] == 'Armour' for i in items):
@@ -132,6 +192,34 @@ if any(i['group'] == 'Armour' for i in items):
                                 'pieces': sorted(worn.get(k) or [i['class']]),
                                 'name': re.sub(r'\s+', ' ', re.sub(r'\b(Arms|Legs|Core|Helmet|Backpack)\b', '', i['name'])).strip()})
         s['items'].append(i['class'])
+    # one suit in two series (the Chiron Purgatory Camo's helmet and backpack are 01_05_01, the rest
+    # 01_04_01): the same maker, kind and name, and no slot crafted in both. Each is pictured as the
+    # whole suit, the crafted pieces before a series' other ones.
+    slot = lambda c: next((t for t in c.lower().split('_') if t in SLOTS), '')
+    family = lambda s: (re.split(r'_\d', s['id'])[0], s['name'])
+    for s in sets.values():
+        kin = [o for o in sets.values() if o is not s and family(o) == family(s)
+               and not {slot(c) for c in o['items']} & {slot(c) for c in s['items']}]
+        if kin:
+            suit = {}
+            both = sorted([s, *kin], key=lambda o: o['id'])
+            for c in [c.lower() for o in both for c in o['items']] + [c for o in both for c in sorted(worn.get(o['id'], []))]:
+                suit.setdefault(slot(c), c)
+            s['suit'] = sorted(os.path.basename(recs[c.lower()])[:-4] for c in suit.values())
+    for s in sets.values():
+        s['pieces'] = s.pop('suit', s['pieces'])
+        s['pieces'] = [q for q in (OTHER_PAINT.get((s['id'], p.lower()), p) for p in s['pieces']) if q]
+    # armour that leaves the body showing (no waist, upper arms or feet) is pictured over an undersuit:
+    # its own maker's match where the game has one, else a plain dark grey one
+    for s in sets.values():
+        under = next((u for k, u in UNDERSUITS if s['id'].startswith(k)), None)
+        if under:
+            s['pieces'] = s['pieces'] + [under]
+        s['pieces'] = [os.path.basename(recs[c])[:-4] for c in WHOLE_SUIT.get(s['id'], [])] or s['pieces']
+    for s in sets.values():
+        gone = {c.lower() for c in s['items']} - {p.lower() for p in s['pieces']}
+        if gone:
+            sys.exit(f"{s['id']}: its picture lacks {', '.join(sorted(gone))}")
     items = [i for i in items if i['group'] != 'Armour'] + sorted(sets.values(), key=lambda s: s['name'])
 
 # a paint variant: a weapon's geometryTags ("engraved01") picks its paint from the model's SubGeometry;
@@ -185,7 +273,7 @@ done = 0
 for k, t in enumerate(items, 1):
     folder = os.path.join(a.out, t['class'])
     t['folder'] = t['class']
-    label = f'[{k}/{len(items)}] {t["type"]:28} {t["name"]}  ({t["class"]})'
+    label = f'[{k}/{len(items)}] {t["type"]:28} {t["name"]}  ({" + ".join(t.get("pieces", [t["class"]]))})'
     if a.dry_run:
         print(label)
         continue
@@ -210,10 +298,18 @@ for k, t in enumerate(items, 1):
             pf = os.path.join(folder, 'pieces', c)
             os.makedirs(pf, exist_ok=True)
             cmd = [sb, 'entity', 'export', c, pf, '--p4k', a.p4k, '--kind', 'decomposed', '--format', 'blend', '--mip', '2', '--lod', '0']
+            if '_suit_' in c.lower() and len(t['pieces']) > 1:
+                cmd.append('--no-attachments')  # (the BUL-H4's has its arms and legs built in: they are pieces here)
             r = run([*cmd, '--geometry-tag', 'Male'])
+            if (r.returncode != 0 or not made(pf)) and 'No root geometry variant tagged' not in r.stdout + r.stderr:
+                # it has a male body but the export failed: once more (untagged it is a crate on the floor)
+                shutil.rmtree(pf); os.makedirs(pf)
+                r = run([*cmd, '--geometry-tag', 'Male'])
             if r.returncode != 0 or not made(pf):
                 shutil.rmtree(pf); os.makedirs(pf)
                 r = run(cmd)
+                if '_backpack_' not in c.lower():
+                    print(f'   {c}: NOT AS WORN (no male body exported), check its picture', file=sys.stderr, flush=True)
             if not made(pf):
                 print(f'   {c}: no export', flush=True)
                 shutil.rmtree(pf)
